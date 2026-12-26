@@ -90,9 +90,12 @@ internal static class TypeFormat
         }
     }
 
+    // Cached formatted names per Type. ConditionalWeakTable allows collectible plugin assemblies to unload.
+    private static readonly ConditionalWeakTable<Type, string> s_formattedNames = new();
+
     public static string ToString(Type type)
     {
-        return new TypeNameFormatter(type).Format();
+        return s_formattedNames.GetValue(type, static t => new TypeNameFormatter(t).Format());
     }
 
     // The former names FormerPersistedNameAttribute gives type. One that is not written as the attribute describes

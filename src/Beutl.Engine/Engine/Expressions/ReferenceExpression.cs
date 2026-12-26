@@ -5,6 +5,9 @@ namespace Beutl.Engine.Expressions;
 public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReferenceExpression, IObjectCachingExpression
 {
     private ICoreObject? _cachedObject;
+    private IProperty? _cachedProperty;
+    private PropertyLookup? _cachedLookup;
+    private bool _cachedInLocalScope;
 
     public ReferenceExpression(Guid objectId)
     {
@@ -36,7 +39,13 @@ public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReference
 
     ICoreObject? IObjectCachingExpression.CachedObject => _cachedObject;
 
-    void IObjectCachingExpression.ForgetCachedObject() => _cachedObject = null;
+    void IObjectCachingExpression.ForgetCachedObject()
+    {
+        _cachedObject = null;
+        _cachedProperty = null;
+        _cachedLookup = null;
+        _cachedInLocalScope = false;
+    }
 
     public string ExpressionString =>
         HasPropertyPath ? $"{ObjectId}.{PropertyPath}" : ObjectId.ToString();
@@ -44,15 +53,28 @@ public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReference
     public T Evaluate(ExpressionContext context)
     {
         // キャッシュの有効性チェック
-        // HierarchicalRootがnullになった場合（オブジェクトがシーンから削除された場合など）は再検索
-        if (_cachedObject is IHierarchical hierarchical && hierarchical.HierarchicalRoot == null)
+        // HierarchicalRootがnullになった場合（オブジェクトがシーンから削除された場合など）、
+        // または別シーンのオブジェクトを参照している場合（自シーンに同一IDのオブジェクトが追加され得る）や
+        // PropertyLookupスコープが変わった場合は再検索する。
+        if (_cachedObject is not null)
         {
-            _cachedObject = null;
+            if ((_cachedObject is IHierarchical hierarchical && hierarchical.HierarchicalRoot == null)
+                || !_cachedInLocalScope
+                || !ReferenceEquals(_cachedLookup, context.PropertyLookup))
+            {
+                _cachedObject = null;
+                _cachedProperty = null;
+                _cachedLookup = null;
+                _cachedInLocalScope = false;
+            }
         }
 
         if (_cachedObject == null)
         {
             _cachedObject = context.PropertyLookup.FindById(ObjectId);
+            _cachedProperty = null;
+            _cachedLookup = context.PropertyLookup;
+            _cachedInLocalScope = _cachedObject is not null && context.PropertyLookup.IsInLocalScope(_cachedObject);
         }
 
         if (_cachedObject == null)
@@ -60,10 +82,39 @@ public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReference
 
         if (HasPropertyPath)
         {
-            // PropertyLookup resolves only a direct property of the object.
-            if (context.PropertyLookup.TryGetPropertyValue(ObjectId, PropertyPath, context, out T? value))
+            if (_cachedObject is CoreObject coreObject)
             {
-                return value!;
+                IProperty? property = _cachedProperty;
+                if (property == null)
+                {
+                    IReadOnlyList<IProperty> properties = coreObject.Properties;
+                    for (int i = 0; i < properties.Count; i++)
+                    {
+                        IProperty candidate = properties[i];
+                        if (string.Equals(candidate.Name, PropertyPath, StringComparison.OrdinalIgnoreCase))
+                        {
+                            property = candidate;
+                            _cachedProperty = candidate;
+                            break;
+                        }
+                    }
+                }
+
+                if (property is IProperty<T> typedProperty)
+                {
+                    return typedProperty is IExpressionProperty<T> expressionProperty
+                        ? expressionProperty.Evaluate(context)
+                        : typedProperty.Value;
+                }
+
+                // Expressions saved before #2885 read times as TimeSpan.
+                if (typeof(T) == typeof(TimeSpan) && property is IProperty<MediaTime> timeProperty)
+                {
+                    MediaTime time = timeProperty is IExpressionProperty<MediaTime> expressionTime
+                        ? expressionTime.Evaluate(context)
+                        : timeProperty.Value;
+                    return (T)(object)time.ToTimeSpan();
+                }
             }
             return default!;
         }

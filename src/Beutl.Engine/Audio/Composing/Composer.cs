@@ -465,14 +465,14 @@ public partial class Composer : IComposer
                     continue;
                 }
 
+                if (buffer == null || sampleCount <= 0)
+                    continue;
+
                 for (int ch = 0; ch < mixedBuffer.ChannelCount; ch++)
                 {
                     Span<float> mixedChannel = mixedBuffer.GetChannelData(ch);
-                    ReadOnlySpan<float> sourceChannel = buffer != null ? buffer.GetChannelData(ch)[..sampleCount] : default;
-                    for (int i = 0; i < sampleCount; i++)
-                    {
-                        mixedChannel[i] += sourceChannel[i];
-                    }
+                    ReadOnlySpan<float> sourceChannel = buffer.GetChannelData(ch)[..sampleCount];
+                    AudioMath.Add(mixedChannel, sourceChannel);
                 }
             }
 
@@ -491,21 +491,9 @@ public partial class Composer : IComposer
     // The master stage of a mix, also applied by waveform previews that process a sound without a composer.
     internal static void ApplyMasterStage(AudioBuffer buffer, float gain, bool clampToFullScale)
     {
-        // Apply master limiter to prevent clipping
         for (int ch = 0; ch < buffer.ChannelCount; ch++)
         {
-            var channelData = buffer.GetChannelData(ch);
-            if (gain != 1f)
-            {
-                foreach (ref float sample in channelData)
-                    sample *= gain;
-            }
-
-            AudioMath.ApplyLimiter(channelData, 1.0f, 10.0f);
-            // The limiter's soft ratio still lets a loud mix, such as a large gain or a delay fed back at
-            // 100%, far past full scale, and it lets NaN through.
-            if (clampToFullScale)
-                AudioMath.ClampToFullScale(channelData);
+            AudioMath.ApplyMasterStage(buffer.GetChannelData(ch), gain, clampToFullScale);
         }
     }
 

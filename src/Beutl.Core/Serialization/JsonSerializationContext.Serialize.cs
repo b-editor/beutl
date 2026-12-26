@@ -36,12 +36,26 @@ public partial class JsonSerializationContext
         return JsonSerializer.SerializeToNode(value, baseType, JsonHelper.SerializerOptions);
     }
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Type, object> s_hasOwnJsonConverterCache = new();
+    private static readonly object s_boxedTrue = true;
+    private static readonly object s_boxedFalse = false;
+
     // Whether System.Text.Json converts the type with a converter from the options or from [JsonConverter] on the
     // type itself (it does not look the attribute up on base types), rather than with a built-in one.
     internal static bool HasOwnJsonConverter(Type type)
     {
-        return JsonHelper.SerializerOptions.Converters.Any(converter => converter.CanConvert(type))
-               || type.IsDefined(typeof(JsonConverterAttribute), inherit: false);
+        object cached = s_hasOwnJsonConverterCache.GetValue(type, static t =>
+        {
+            IList<JsonConverter> converters = JsonHelper.SerializerOptions.Converters;
+            for (int i = 0; i < converters.Count; i++)
+            {
+                if (converters[i].CanConvert(t))
+                    return s_boxedTrue;
+            }
+
+            return t.IsDefined(typeof(JsonConverterAttribute), inherit: false) ? s_boxedTrue : s_boxedFalse;
+        });
+        return ReferenceEquals(cached, s_boxedTrue);
     }
 
     private static JsonNode? SerializeCoreSerializable(

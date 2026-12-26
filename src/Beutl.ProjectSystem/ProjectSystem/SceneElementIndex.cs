@@ -117,6 +117,34 @@ internal sealed class SceneElementIndex
         lock (_sync) return _entries[left].Order.CompareTo(_entries[right].Order);
     }
 
+    public void SortBySceneOrder(PooledList<Element> elements)
+    {
+        if (elements.Count <= 1) return;
+        lock (_sync)
+        {
+            elements.Span.Sort((left, right) =>
+            {
+                int leftOrder = _entries.TryGetValue(left, out Entry a) ? a.Order : int.MaxValue;
+                int rightOrder = _entries.TryGetValue(right, out Entry b) ? b.Order : int.MaxValue;
+                return leftOrder.CompareTo(rightOrder);
+            });
+        }
+    }
+
+    public void SortBySceneOrder<T>(List<T> items, Func<T, Element> selector)
+    {
+        if (items.Count <= 1) return;
+        lock (_sync)
+        {
+            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(items).Sort((left, right) =>
+            {
+                int leftOrder = _entries.TryGetValue(selector(left), out Entry a) ? a.Order : int.MaxValue;
+                int rightOrder = _entries.TryGetValue(selector(right), out Entry b) ? b.Order : int.MaxValue;
+                return leftOrder.CompareTo(rightOrder);
+            });
+        }
+    }
+
     public void Sort(PooledList<Element> elements)
     {
         lock (_sync)

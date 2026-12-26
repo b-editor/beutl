@@ -249,18 +249,37 @@ public sealed class ResampleNode : AudioNode, IAudioSampleRateConversionNode
         public AudioBuffer Read(int sampleCount)
         {
             var output = new AudioBuffer(_targetSampleRate, _channelCount, sampleCount);
+            int totalSamples = sampleCount * _channelCount;
+            float[] buffer = System.Buffers.ArrayPool<float>.Shared.Rent(totalSamples);
             try
             {
-                var buffer = new float[sampleCount * _channelCount];
-                int samplesRead = _wdlResampler!.Read(buffer.AsSpan());
+                int samplesRead = _wdlResampler!.Read(buffer.AsSpan(0, totalSamples));
+                int framesRead = samplesRead / _channelCount;
 
                 // Copy interleaved samples back to AudioBuffer
-                for (int ch = 0; ch < _channelCount; ch++)
+                if (_channelCount == 2)
                 {
-                    var channelData = output.GetChannelData(ch);
-                    for (int i = 0; i < samplesRead / _channelCount; i++)
+                    Span<float> ch0 = output.GetChannelData(0);
+                    Span<float> ch1 = output.GetChannelData(1);
+                    for (int i = 0, s = 0; i < framesRead; i++, s += 2)
                     {
-                        channelData[i] = buffer[i * _channelCount + ch];
+                        ch0[i] = buffer[s];
+                        ch1[i] = buffer[s + 1];
+                    }
+                }
+                else if (_channelCount == 1)
+                {
+                    buffer.AsSpan(0, framesRead).CopyTo(output.GetChannelData(0));
+                }
+                else
+                {
+                    for (int ch = 0; ch < _channelCount; ch++)
+                    {
+                        Span<float> channelData = output.GetChannelData(ch);
+                        for (int i = 0; i < framesRead; i++)
+                        {
+                            channelData[i] = buffer[i * _channelCount + ch];
+                        }
                     }
                 }
 
@@ -271,6 +290,10 @@ public sealed class ResampleNode : AudioNode, IAudioSampleRateConversionNode
                 // Dispose the output the caller never received rather than leak it.
                 output.Dispose();
                 throw;
+            }
+            finally
+            {
+                System.Buffers.ArrayPool<float>.Shared.Return(buffer);
             }
         }
 
@@ -332,12 +355,32 @@ public sealed class ResampleNode : AudioNode, IAudioSampleRateConversionNode
                     continue;
                 }
 
-                for (int i = 0; i < samplesToRead; i++)
+                int channels = ChannelCount;
+                if (channels == 2)
                 {
-                    for (int ch = 0; ch < ChannelCount; ch++)
+                    ReadOnlySpan<float> ch0 = _currentBuffer.GetChannelData(0).Slice(_position, samplesToRead);
+                    ReadOnlySpan<float> ch1 = _currentBuffer.GetChannelData(1).Slice(_position, samplesToRead);
+                    for (int i = 0, dst = total; i < samplesToRead; i++, dst += 2)
                     {
-                        buffer[total + i * ChannelCount + ch]
-                            = _currentBuffer.GetChannelData(ch)[_position + i];
+                        buffer[dst] = ch0[i];
+                        buffer[dst + 1] = ch1[i];
+                    }
+                }
+                else if (channels == 1)
+                {
+                    _currentBuffer.GetChannelData(0).Slice(_position, samplesToRead).CopyTo(buffer.Slice(total, samplesToRead));
+                }
+                else
+                {
+                    ReadOnlySpan<float> raw = _currentBuffer.GetRawSpan();
+                    int stride = _currentBuffer.SampleCount;
+                    for (int ch = 0; ch < channels; ch++)
+                    {
+                        ReadOnlySpan<float> src = raw.Slice(ch * stride + _position, samplesToRead);
+                        for (int i = 0, dst = total + ch; i < samplesToRead; i++, dst += channels)
+                        {
+                            buffer[dst] = src[i];
+                        }
                     }
                 }
 

@@ -89,6 +89,9 @@ public static class ContourTracer
         var outerContourMapSpan = outerContourMap.Span;
         outerContourMapSpan.Fill(-1);
 
+        // Reuse a single BFS queue across all outer-contour, background, and hole flood fills.
+        var bfsQueue = new Queue<PixelPoint>();
+
         // Phase 1: Find outer contours.
         // After each outer contour is traced, flood-fill the entire connected fg component
         // so that inner walls (e.g. the inner right wall of a hollow square) are marked
@@ -115,13 +118,13 @@ public static class ContourTracer
                     // Flood-fill the whole connected fg component seeded from all contour
                     // pixels so interior pixels (not on the traced boundary) are also marked.
                     // This prevents inner walls of ring-shaped regions from being re-traced.
-                    FloodFillContourMap(fgSpan, outerContourMapSpan, width, height, contour, contourIdx);
+                    FloodFillContourMap(fgSpan, outerContourMapSpan, width, height, contour, contourIdx, bfsQueue);
                 }
             }
         }
 
         // Identify external background pixels (connected to image boundary)
-        using var externalBg = FloodFillExternalBackground(fgSpan, width, height);
+        using var externalBg = FloodFillExternalBackground(fgSpan, width, height, bfsQueue);
         var externalBgSpan = externalBg.Span;
 
         // Phase 2: Find hole contours.
@@ -129,33 +132,56 @@ public static class ContourTracer
         // find all fg pixels 8-adjacent to that component (adjFg). Tracing with adjFg as the
         // mask prevents the tracer from "escaping" from the inner wall to the outer wall of
         // ring-shaped fg regions (e.g. the outer frame of 国).
+        // A single lazily allocated generation-stamped int array avoids O(holes * W * H) clears.
         using var holeVisited = new PooledArray<bool>(height * width);
         Span<bool> holeVisitedSpan = holeVisited.Span;
         holeVisitedSpan.Clear();
 
-        for (int y = 0; y < height; y++)
+        PooledArray<int> adjFgGen = default;
+        bool hasAdjFgGen = false;
+        int holeGen = 0;
+        try
         {
-            for (int x = 0; x < width; x++)
+            for (int y = 0; y < height; y++)
             {
-                int idx = y * width + x;
-                if (fgSpan[idx] || externalBgSpan[idx] || holeVisitedSpan[idx])
-                    continue;
-
-                // New internal bg region found. Flood-fill it and collect adjacent fg pixels.
-                using var adjFgArr = new PooledArray<bool>(height * width);
-                Span<bool> adjFgSpan = adjFgArr.Span;
-                adjFgSpan.Clear();
-                FloodFillAndMarkAdjFg(fgSpan, externalBgSpan, holeVisitedSpan, adjFgSpan, width, height, x, y);
-
-                // The fg pixel directly above the topmost-leftmost bg pixel starts the trace.
-                if (y > 0 && fgSpan[(y - 1) * width + x])
+                for (int x = 0; x < width; x++)
                 {
-                    int parentIdx = outerContourMapSpan[(y - 1) * width + x];
-                    using var rawContour = TraceBorder(adjFgSpan, width, height, x, y - 1, startDir: 2);
-                    contours.Add(ApproxSimple(rawContour));
-                    parentIndices.Add(parentIdx);
+                    int idx = y * width + x;
+                    if (fgSpan[idx] || externalBgSpan[idx] || holeVisitedSpan[idx])
+                        continue;
+
+                    if (!hasAdjFgGen)
+                    {
+                        adjFgGen = new PooledArray<int>(height * width);
+                        adjFgGen.Span.Clear();
+                        hasAdjFgGen = true;
+                    }
+
+                    Span<int> adjFgSpan = adjFgGen.Span;
+                    if (++holeGen == int.MaxValue)
+                    {
+                        adjFgSpan.Clear();
+                        holeGen = 1;
+                    }
+
+                    // New internal bg region found. Flood-fill it and stamp adjacent fg pixels with holeGen.
+                    FloodFillAndMarkAdjFg(fgSpan, externalBgSpan, holeVisitedSpan, adjFgSpan, holeGen, width, height, x, y, bfsQueue);
+
+                    // The fg pixel directly above the topmost-leftmost bg pixel starts the trace.
+                    if (y > 0 && fgSpan[(y - 1) * width + x])
+                    {
+                        int parentIdx = outerContourMapSpan[(y - 1) * width + x];
+                        using var rawContour = TraceBorderStamped(adjFgSpan, holeGen, width, height, x, y - 1, startDir: 2);
+                        contours.Add(ApproxSimple(rawContour));
+                        parentIndices.Add(parentIdx);
+                    }
                 }
             }
+        }
+        finally
+        {
+            if (hasAdjFgGen)
+                adjFgGen.Dispose();
         }
     }
 
@@ -168,9 +194,9 @@ public static class ContourTracer
     /// </summary>
     private static void FloodFillContourMap(
         Span<bool> fg, Span<int> contourMap, int width, int height,
-        PooledList<PixelPoint> seeds, int label)
+        PooledList<PixelPoint> seeds, int label, Queue<PixelPoint> queue)
     {
-        Queue<PixelPoint> queue = new();
+        queue.Clear();
         foreach (PixelPoint p in seeds)
             queue.Enqueue(p);
 
@@ -198,12 +224,12 @@ public static class ContourTracer
     /// Flood fills from all image boundary background pixels to identify external background.
     /// Uses 4-connectivity for background (complementary to 8-connected foreground).
     /// </summary>
-    private static PooledArray<bool> FloodFillExternalBackground(Span<bool> fg, int width, int height)
+    private static PooledArray<bool> FloodFillExternalBackground(Span<bool> fg, int width, int height, Queue<PixelPoint> queue)
     {
         var visited = new PooledArray<bool>(height * width);
         var visitedSpan = visited.Span;
         visitedSpan.Fill(false);
-        Queue<PixelPoint> queue = new();
+        queue.Clear();
 
         // Seed from all edge background pixels
         for (int x = 0; x < width; x++)
@@ -363,17 +389,103 @@ public static class ContourTracer
     }
 
     /// <summary>
+    /// Traces a hole contour border over a generation-stamped adjacency mask without per-hole array clears.
+    /// </summary>
+    private static PooledList<PixelPoint> TraceBorderStamped(
+        Span<int> stamped, int stamp, int width, int height,
+        int startX, int startY, int startDir)
+    {
+        int firstDir = -1;
+        int firstX = -1, firstY = -1;
+
+        for (int i = 0; i < 8; i++)
+        {
+            int dir = (startDir + i) & 7;
+            int nx = startX + s_dx[dir];
+            int ny = startY + s_dy[dir];
+
+            if (nx >= 0 && nx < width && ny >= 0 && ny < height && stamped[ny * width + nx] == stamp)
+            {
+                firstDir = dir;
+                firstX = nx;
+                firstY = ny;
+                break;
+            }
+        }
+
+        if (firstDir == -1)
+            return [new PixelPoint(startX, startY)];
+
+        PooledList<PixelPoint> contour = [new PixelPoint(startX, startY)];
+        int curX = firstX, curY = firstY;
+        int prevDir = firstDir;
+        int maxIter = width * height * 2;
+        int iter = 0;
+
+        while (iter++ < maxIter)
+        {
+            if (curX == startX && curY == startY)
+            {
+                int checkStart = (prevDir + 5) & 7;
+                for (int i = 0; i < 8; i++)
+                {
+                    int dir = (checkStart + i) & 7;
+                    int nx = curX + s_dx[dir];
+                    int ny = curY + s_dy[dir];
+                    if (nx >= 0 && nx < width && ny >= 0 && ny < height && stamped[ny * width + nx] == stamp)
+                    {
+                        if (nx == firstX && ny == firstY)
+                            return contour;
+
+                        break;
+                    }
+                }
+            }
+
+            contour.Add(new PixelPoint(curX, curY));
+
+            int searchStart = (prevDir + 5) & 7;
+            int nextDir = -1;
+            int nextX = -1, nextY = -1;
+
+            for (int i = 0; i < 8; i++)
+            {
+                int dir = (searchStart + i) & 7;
+                int nx = curX + s_dx[dir];
+                int ny = curY + s_dy[dir];
+
+                if (nx >= 0 && nx < width && ny >= 0 && ny < height && stamped[ny * width + nx] == stamp)
+                {
+                    nextDir = dir;
+                    nextX = nx;
+                    nextY = ny;
+                    break;
+                }
+            }
+
+            if (nextDir == -1)
+                break;
+
+            prevDir = nextDir;
+            curX = nextX;
+            curY = nextY;
+        }
+
+        return contour;
+    }
+
+    /// <summary>
     /// BFS flood fills an internal background region starting from (startX, startY).
-    /// Marks all bg pixels in the component in <paramref name="visited"/> and marks
-    /// all fg pixels 8-adjacent to the component in <paramref name="adjFg"/>.
+    /// Marks all bg pixels in the component in <paramref name="visited"/> and stamps
+    /// all fg pixels 8-adjacent to the component in <paramref name="adjFg"/> with <paramref name="stamp"/>.
     /// Using adjFg as the tracing mask prevents the Moore tracer from escaping from
     /// a hole's inner boundary to the outer boundary of a ring-shaped fg region.
     /// </summary>
     private static void FloodFillAndMarkAdjFg(
-        Span<bool> fg, Span<bool> externalBg, Span<bool> visited, Span<bool> adjFg,
-        int width, int height, int startX, int startY)
+        Span<bool> fg, Span<bool> externalBg, Span<bool> visited, Span<int> adjFg, int stamp,
+        int width, int height, int startX, int startY, Queue<PixelPoint> queue)
     {
-        Queue<PixelPoint> queue = new();
+        queue.Clear();
         visited[startY * width + startX] = true;
         queue.Enqueue(new PixelPoint(startX, startY));
 
@@ -390,7 +502,7 @@ public static class ContourTracer
                     continue;
                 int nIdx = ny * width + nx;
                 if (fg[nIdx])
-                    adjFg[nIdx] = true;
+                    adjFg[nIdx] = stamp;
             }
 
             // BFS expand to 4-connected internal bg neighbors

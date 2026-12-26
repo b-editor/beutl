@@ -8,9 +8,14 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
     private readonly OperationQueue _operationQueue = new();
     private readonly TimerQueue _timerQueue = new(timeProvider);
 
+    private const int WaitStateNone = 0;
+    private const int WaitStateMonitor = 1;
+    private const int WaitStateToken = 2;
+
     // _running and the shutdown flags below are written on one thread and read on others without the lock;
     // volatile stops a stale read that misses a shutdown on weak-memory architectures.
     private volatile bool _running;
+    private int _waitState;
     private CancellationTokenSource? _waitToken;
 
     private volatile bool _hasShutdownFinished;
@@ -54,6 +59,10 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
         {
             HasShutdownStarted = true;
             _running = false;
+            if (_waitState == WaitStateMonitor)
+            {
+                Monitor.PulseAll(this);
+            }
             _waitToken?.Cancel();
         }
 
@@ -89,22 +98,40 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
         if (!_running)
             return;
 
-        CancellationTokenSource cts;
+        CancellationTokenSource? cts = null;
         lock (this)
         {
-            // Shutdown() may have cleared _running since the check above; bail out so we
-            // don't arm a _waitToken nothing cancels and block on WaitOne() forever.
-            if (!_running)
-                return;
+            // Publish WaitStateMonitor with a full fence before re-checking the queues so any concurrent
+            // Post/PostDelayed either becomes visible here or observes the wait state and wakes us.
+            Interlocked.Exchange(ref _waitState, WaitStateMonitor);
 
-            // An operation may have been posted before we took the lock; re-check.
-            if (_operationQueue.Any(DispatchPriority.Low))
+            // Shutdown() may have cleared _running since the check above; bail out so we
+            // don't block forever.
+            if (!_running || _operationQueue.Any(DispatchPriority.Low))
             {
+                Volatile.Write(ref _waitState, WaitStateNone);
                 return;
             }
 
-            cts = CreateWaitTokenSource();
-            _waitToken = cts;
+            if (_timerQueue.Next is { } next)
+            {
+                cts = CreateWaitTokenSource(next);
+                _waitToken = cts;
+                Volatile.Write(ref _waitState, WaitStateToken);
+            }
+            else
+            {
+                try
+                {
+                    Monitor.Wait(this);
+                }
+                finally
+                {
+                    Volatile.Write(ref _waitState, WaitStateNone);
+                }
+
+                return;
+            }
         }
 
         cts.Token.WaitHandle.WaitOne();
@@ -112,6 +139,7 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
         lock (this)
         {
             _waitToken = null;
+            Volatile.Write(ref _waitState, WaitStateNone);
         }
 
         // Dispose after clearing _waitToken: other threads see null and won't cancel it.
@@ -119,48 +147,41 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
     }
 
     // Called with the lock on this held.
-    private CancellationTokenSource CreateWaitTokenSource()
+    private CancellationTokenSource CreateWaitTokenSource(DateTimeOffset next)
     {
         CancellationTokenSource cts;
-        if (_timerQueue.Next is { } next)
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        TimeSpan delay = next - now;
+        if (delay <= TimeSpan.Zero)
         {
-            DateTimeOffset now = timeProvider.GetUtcNow();
-            TimeSpan delay = next - now;
-            if (delay <= TimeSpan.Zero)
-            {
-                // The deadline has already passed; wake immediately without arming a timer.
-                cts = new CancellationTokenSource();
-                cts.Cancel();
-            }
-            else
-            {
-                TimeSpan waitDelay = delay < s_maxWaitDelay ? delay : s_maxWaitDelay;
-                cts = new CancellationTokenSource(waitDelay, timeProvider);
-                DateTimeOffset wakeAt = now + waitDelay;
-                DateTimeOffset armedAt = now;
-                while (!cts.IsCancellationRequested)
-                {
-                    DateTimeOffset currentTime = timeProvider.GetUtcNow();
-                    if (wakeAt <= currentTime)
-                    {
-                        cts.Cancel();
-                        break;
-                    }
-                    // Cancellation timers have millisecond precision. Do not chase the
-                    // sub-millisecond cost of reading a continuously advancing system clock.
-                    if (currentTime - armedAt < TimeSpan.FromMilliseconds(1))
-                        break;
-
-                    // Timer creation and Change both start a relative delay. Recheck after
-                    // each arm so a clock advance in either operation cannot extend the deadline.
-                    armedAt = currentTime;
-                    cts.CancelAfter(wakeAt - currentTime);
-                }
-            }
+            // The deadline has already passed; wake immediately without arming a timer.
+            cts = new CancellationTokenSource();
+            cts.Cancel();
         }
         else
         {
-            cts = new CancellationTokenSource();
+            TimeSpan waitDelay = delay < s_maxWaitDelay ? delay : s_maxWaitDelay;
+            cts = new CancellationTokenSource(waitDelay, timeProvider);
+            DateTimeOffset wakeAt = now + waitDelay;
+            DateTimeOffset armedAt = now;
+            while (!cts.IsCancellationRequested)
+            {
+                DateTimeOffset currentTime = timeProvider.GetUtcNow();
+                if (wakeAt <= currentTime)
+                {
+                    cts.Cancel();
+                    break;
+                }
+                // Cancellation timers have millisecond precision. Do not chase the
+                // sub-millisecond cost of reading a continuously advancing system clock.
+                if (currentTime - armedAt < TimeSpan.FromMilliseconds(1))
+                    break;
+
+                // Timer creation and Change both start a relative delay. Recheck after
+                // each arm so a clock advance in either operation cannot extend the deadline.
+                armedAt = currentTime;
+                cts.CancelAfter(wakeAt - currentTime);
+            }
         }
 
         return cts;
@@ -229,9 +250,22 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
 
     private void WakeDispatcher()
     {
+        // Full fence ensures our preceding queue enqueue is globally visible before checking _waitState.
+        Interlocked.MemoryBarrier();
+        if (Volatile.Read(ref _waitState) == WaitStateNone)
+            return;
+
         lock (this)
         {
-            _waitToken?.Cancel();
+            int state = _waitState;
+            if (state == WaitStateMonitor)
+            {
+                Monitor.Pulse(this);
+            }
+            else if (state == WaitStateToken)
+            {
+                _waitToken?.Cancel();
+            }
         }
     }
 

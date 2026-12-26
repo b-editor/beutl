@@ -83,7 +83,7 @@ public partial class ImmediateCanvas
         {
             // The destination outlives the replay, so state the callback left pushed has to be unwound here;
             // an execution view gets the same treatment from CloseWithoutFlush.
-            while (_states.Count > _callbackStateFloor && _states.TryPop(out CanvasPushedState? state))
+            while (_states.Count > _callbackStateFloor && _states.TryPop(out CanvasStateEntry state))
                 state.Pop(this);
         }
         finally

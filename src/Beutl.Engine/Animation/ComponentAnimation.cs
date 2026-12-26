@@ -157,7 +157,15 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
     TComponent IComponentInterpolator<TComponent>.Interpolate(KeyFrameAnimation<TComponent> animation,
         float progress, TComponent oldValue, TComponent newValue, MediaTime previousTime, MediaTime nextTime, MediaTime time)
     {
-        int index = Array.FindIndex(_components, property => ReferenceEquals(property.GetKeyFrameAnimation(), animation));
+        int index = -1;
+        for (int i = 0; i < _components.Length; i++)
+        {
+            if (ReferenceEquals(_components[i].GetKeyFrameAnimation(), animation))
+            {
+                index = i;
+                break;
+            }
+        }
         var definition = s_set.Components[index];
         T previous = BaseValue.Value, next = previous;
         if (UnitSource.Value is { } source)

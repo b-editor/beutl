@@ -57,6 +57,7 @@ public sealed partial class AudioSpectrogramDrawable : AudioVisualizerDrawable
         private int[] _rowBinLo = [];
         private int[] _rowBinHi = [];
         private SKPaint? _paint;
+        private SKBitmap? _cellBitmap;
         private float _sampleWindowSeconds;
 
         // The base composes the sample window before this class reconciles WindowSeconds.
@@ -76,11 +77,28 @@ public sealed partial class AudioSpectrogramDrawable : AudioVisualizerDrawable
             if (disposing)
             {
                 _paint?.Dispose();
+                _cellBitmap?.Dispose();
             }
             _paint = null;
+            _cellBitmap = null;
         }
 
-        protected override void RenderForeground(ImmediateCanvas canvas, Rect bounds)
+        private SKBitmap EnsureCellBitmap(int width, int height, SKColorType colorType)
+        {
+            if (_cellBitmap is not null
+                && _cellBitmap.Width == width
+                && _cellBitmap.Height == height
+                && _cellBitmap.ColorType == colorType)
+            {
+                return _cellBitmap;
+            }
+
+            _cellBitmap?.Dispose();
+            _cellBitmap = new SKBitmap(new SKImageInfo(width, height, colorType, SKAlphaType.Premul));
+            return _cellBitmap;
+        }
+
+        protected override unsafe void RenderForeground(ImmediateCanvas canvas, Rect bounds)
         {
             if (CachedSampleLength == 0 || CachedSampleRate <= 0 || Fill is null) return;
 
@@ -91,11 +109,13 @@ public sealed partial class AudioSpectrogramDrawable : AudioVisualizerDrawable
             int bins = fftSize / 2;
             float width = (float)bounds.Width;
             float height = (float)bounds.Height;
-            float colWidth = width / columns;
+            if (width <= 0f || height <= 0f) return;
+
             float reference = fftSize * 0.5f;
             float gain = Math.Max(0f, Gain);
             // FloorDb は Range(-200, 0) だが、0 に設定されると (0 - floorDb) が 0 除算になるため -0.001 以下にクランプする
             float floorDb = MathF.Min(FloorDb, -0.001f);
+            float invNegFloorDb = 1f / (0f - floorDb);
             FrequencyScale freqScale = FrequencyScale;
 
             if (_fftReal.Length < fftSize) _fftReal = new float[fftSize];
@@ -108,7 +128,7 @@ public sealed partial class AudioSpectrogramDrawable : AudioVisualizerDrawable
             ReadOnlySpan<float> samples = CachedSampleSpan;
             int sampleCount = samples.Length;
 
-            // 高強度 (normalized=1) 相当の Fill を 1 度構築し、各セルは Alpha のみ書き換える。
+            // 高強度 (normalized=1) 相当の Fill を 1 度構築する。
             _paint ??= new SKPaint();
             VisualizerPaint.ConfigureFill(_paint, canvas, bounds, Fill);
             SKColor baseColor = _paint.Color;
@@ -123,48 +143,115 @@ public sealed partial class AudioSpectrogramDrawable : AudioVisualizerDrawable
             int pixelRows = density == 1f
                 ? Math.Max(1, (int)MathF.Ceiling(height))
                 : Math.Min(Math.Max(1, (int)MathF.Ceiling(height * density)), bins);
-            float rowHeight = height / pixelRows;
-            // Extend each row by half a device px (floored at one) to avoid seams between rows. Loop-invariant.
-            float rowFill = MathF.Max(1f / density, rowHeight + 0.5f / density);
 
             PrepareRowBins(pixelRows, bins, freqScale, in axis);
 
-            for (int col = 0; col < columns; col++)
+            bool isSolidColor = _paint.Shader is null && _paint.ColorFilter is null;
+            if (isSolidColor)
             {
-                float normalizedT = (col + 0.5f) / columns;
-                int centerSample = (int)(normalizedT * sampleCount);
-
-                imag.Clear();
-                SoundSamplingHelper.ExtractWindow(samples, centerSample, real);
-                Fft.ApplyHann(real);
-                Fft.Forward(real, imag);
-                Fft.Magnitudes(real, imag, mags);
-
-                float colX = (float)bounds.X + col * colWidth;
-                float drawColWidth = MathF.Max(1f, colWidth + 0.5f);
-
-                for (int row = 0; row < pixelRows; row++)
+                // Precompute premultiplied BGRA8888 lookup table for each alpha [0..255].
+                Span<uint> colorLut = stackalloc uint[256];
+                colorLut[0] = 0u;
+                uint r = baseColor.Red;
+                uint g = baseColor.Green;
+                uint b = baseColor.Blue;
+                for (uint a = 1; a < 256; a++)
                 {
-                    int bLo = _rowBinLo[row];
-                    int bHi = _rowBinHi[row];
-
-                    // bin 範囲内の最大マグニチュードで代表させる（ピーク可視化優先）
-                    float peak = PeakMagnitude(mags, bLo, bHi);
-
-                    float db = Fft.MagnitudeToDb(peak * gain, reference);
-                    float normalized = (db - floorDb) / (0f - floorDb);
-                    normalized = Math.Clamp(normalized, 0f, 1f);
-                    if (normalized <= 0f) continue;
-
-                    byte alpha = (byte)(baseAlpha * normalized);
-                    if (alpha == 0) continue;
-                    _paint.Color = baseColor.WithAlpha(alpha);
-
-                    float y = (float)bounds.Y + row * rowHeight;
-                    canvas.Canvas.DrawRect(
-                        new SKRect(colX, y, colX + drawColWidth, y + rowFill),
-                        _paint);
+                    uint pb = (b * a + 127) / 255;
+                    uint pg = (g * a + 127) / 255;
+                    uint pr = (r * a + 127) / 255;
+                    colorLut[(int)a] = pb | (pg << 8) | (pr << 16) | (a << 24);
                 }
+
+                SKBitmap bitmap = EnsureCellBitmap(columns, pixelRows, SKColorType.Bgra8888);
+                byte* dstBase = (byte*)bitmap.GetPixels();
+                int rowBytes = bitmap.RowBytes;
+                new Span<byte>(dstBase, rowBytes * pixelRows).Clear();
+
+                for (int col = 0; col < columns; col++)
+                {
+                    float normalizedT = (col + 0.5f) / columns;
+                    int centerSample = (int)(normalizedT * sampleCount);
+
+                    imag.Clear();
+                    SoundSamplingHelper.ExtractWindow(samples, centerSample, real);
+                    Fft.ApplyHann(real);
+                    Fft.Forward(real, imag);
+                    Fft.Magnitudes(real, imag, mags);
+
+                    byte* colPtr = dstBase + (col * 4);
+                    for (int row = 0; row < pixelRows; row++)
+                    {
+                        float peak = PeakMagnitude(mags, _rowBinLo[row], _rowBinHi[row]);
+                        float db = Fft.MagnitudeToDb(peak * gain, reference);
+                        float normalized = (db - floorDb) * invNegFloorDb;
+                        if (normalized <= 0f) continue;
+                        if (normalized > 1f) normalized = 1f;
+
+                        byte alpha = (byte)(baseAlpha * normalized);
+                        if (alpha == 0) continue;
+                        *(uint*)(colPtr + (long)row * rowBytes) = colorLut[alpha];
+                    }
+                }
+
+                bitmap.NotifyPixelsChanged();
+                using SKImage image = SKImage.FromBitmap(bitmap);
+                canvas.Canvas.DrawImage(image, bounds.ToSKRect(),
+                    new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None));
+            }
+            else
+            {
+                // Shader/gradient/image brush: rasterize intensities into an Alpha8 mask and draw once.
+                SKBitmap maskBitmap = EnsureCellBitmap(columns, pixelRows, SKColorType.Alpha8);
+                byte* dstBase = (byte*)maskBitmap.GetPixels();
+                int rowBytes = maskBitmap.RowBytes;
+                new Span<byte>(dstBase, rowBytes * pixelRows).Clear();
+
+                for (int col = 0; col < columns; col++)
+                {
+                    float normalizedT = (col + 0.5f) / columns;
+                    int centerSample = (int)(normalizedT * sampleCount);
+
+                    imag.Clear();
+                    SoundSamplingHelper.ExtractWindow(samples, centerSample, real);
+                    Fft.ApplyHann(real);
+                    Fft.Forward(real, imag);
+                    Fft.Magnitudes(real, imag, mags);
+
+                    byte* colPtr = dstBase + col;
+                    for (int row = 0; row < pixelRows; row++)
+                    {
+                        float peak = PeakMagnitude(mags, _rowBinLo[row], _rowBinHi[row]);
+                        float db = Fft.MagnitudeToDb(peak * gain, reference);
+                        float normalized = (db - floorDb) * invNegFloorDb;
+                        if (normalized <= 0f) continue;
+                        if (normalized > 1f) normalized = 1f;
+
+                        byte alpha = (byte)(baseAlpha * normalized);
+                        if (alpha == 0) continue;
+                        *(colPtr + (long)row * rowBytes) = alpha;
+                    }
+                }
+
+                maskBitmap.NotifyPixelsChanged();
+                var maskMatrix = SKMatrix.CreateScaleTranslation(
+                    width / columns, height / pixelRows, (float)bounds.X, (float)bounds.Y);
+                using SKImage maskImage = SKImage.FromBitmap(maskBitmap);
+                using SKShader maskShader = maskImage.ToShader(
+                    SKShaderTileMode.Clamp, SKShaderTileMode.Clamp,
+                    new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None),
+                    maskMatrix);
+                SKShader? fillShader = _paint.Shader;
+                using SKShader? fallbackColorShader = fillShader is null
+                    ? SKShader.CreateColor(baseColor.WithAlpha(255))
+                    : null;
+                using SKShader composedShader = SKShader.CreateCompose(
+                    fillShader ?? fallbackColorShader!, maskShader, SKBlendMode.DstIn);
+                _paint.Shader = composedShader;
+                _paint.Color = SKColors.White;
+                canvas.Canvas.DrawRect(bounds.ToSKRect(), _paint);
+                _paint.Shader = fillShader;
+                _paint.Color = baseColor;
             }
         }
 

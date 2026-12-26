@@ -190,4 +190,30 @@ public class AnimationSamplerTests
             Assert.That(buffer[i], Is.EqualTo(100f).Within(1e-3));
         }
     }
+
+    [Test]
+    public void SampleBuffer_MultiKeyFrameWithFlatAndDuplicateSegments_MatchesEvaluateAt()
+    {
+        var sampler = new AnimationSampler();
+        var anim = new KeyFrameAnimation<float>();
+        anim.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.2) }, Value = { Value = 10f } });
+        anim.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.4) }, Value = { Value = 50f } });
+        anim.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.6) }, Value = { Value = 50f } });
+        anim.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.6) }, Value = { Value = 80f } });
+        anim.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.8) }, Value = { Value = 20f } });
+
+        var property = Property.CreateAnimatable(0f);
+        property.SetAttributes("Value", []);
+        property.SetKeyFrameAnimation(anim);
+
+        const int sampleRate = 100;
+        Span<float> buffer = stackalloc float[100];
+        sampler.SampleBuffer(property, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), sampleRate, buffer);
+
+        for (int i = 0; i < buffer.Length; i++)
+        {
+            float expected = anim.GetAnimatedValue(MediaTime.FromSeconds(i / (double)sampleRate));
+            Assert.That(buffer[i], Is.EqualTo(expected).Within(1e-5f), $"mismatch at sample {i}");
+        }
+    }
 }

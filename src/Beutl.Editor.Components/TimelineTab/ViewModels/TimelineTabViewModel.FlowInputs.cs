@@ -24,16 +24,46 @@ public sealed partial class TimelineTabViewModel
         {
             warning = cached;
         }
-        else if (element.Objects.Any(obj => obj is IFlowInputOperator))
+        else
         {
-            IReadOnlyList<EngineObject> missing = FlowInputDiagnostics.FindMissingInputs(Scene, element);
-            warning = missing.Count == 0 ? null : string.Join("\n\n", missing.Select(obj =>
-                FormatMissingInputMessage((IFlowInputOperator)obj, TypeDisplayHelpers.GetLocalizedName(obj.GetType()))));
+            bool hasFlowOp = false;
+            var objects = element.Objects;
+            for (int i = 0; i < objects.Count; i++)
+            {
+                if (objects[i] is IFlowInputOperator)
+                {
+                    hasFlowOp = true;
+                    break;
+                }
+            }
+
+            if (hasFlowOp)
+            {
+                IReadOnlyList<EngineObject> missing = FlowInputDiagnostics.FindMissingInputs(Scene, element);
+                warning = missing.Count == 0 ? null : string.Join("\n\n", missing.Select(obj =>
+                    FormatMissingInputMessage((IFlowInputOperator)obj, TypeDisplayHelpers.GetLocalizedName(obj.GetType()))));
+            }
+
             _flowInputWarnings.Add(element, warning);
         }
 
-        if (GraphicsContextFactory.Predict3DRenderingSupport()
-            || !element.Objects.Any(static obj => obj is Scene3D { IsEnabled.Value: true }))
+        if (GraphicsContextFactory.Predict3DRenderingSupport())
+        {
+            return warning;
+        }
+
+        bool hasEnabledScene3D = false;
+        var elementObjects = element.Objects;
+        for (int i = 0; i < elementObjects.Count; i++)
+        {
+            if (elementObjects[i] is Scene3D { IsEnabled.Value: true })
+            {
+                hasEnabledScene3D = true;
+                break;
+            }
+        }
+
+        if (!hasEnabledScene3D)
         {
             return warning;
         }

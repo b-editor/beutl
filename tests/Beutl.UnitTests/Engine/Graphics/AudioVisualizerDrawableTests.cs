@@ -656,4 +656,29 @@ public class AudioVisualizerDrawableTests
             }
         });
     }
+
+    [Test]
+    public void Spectrogram_WithGradientBrush_RendersNonEmpty()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            var drawable = CreateSpectrogram();
+            var gradient = new LinearGradientBrush();
+            gradient.GradientStops.Add(new GradientStop(Colors.Cyan, 0f));
+            gradient.GradientStops.Add(new GradientStop(Colors.Magenta, 1f));
+            drawable.Fill.Value = gradient;
+            AttachSyntheticSource(drawable);
+
+            using Bitmap bitmap = RenderWithSamples(drawable, new PixelSize(320, 80), 1f);
+            var pixels = bitmap.GetPixelSpan<Beutl.Media.Pixel.Bgra8888>();
+            int nonZeroAlpha = 0;
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                if (pixels[i].A > 0) nonZeroAlpha++;
+            }
+
+            Assert.That(nonZeroAlpha, Is.GreaterThan(0));
+        });
+    }
 }

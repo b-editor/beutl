@@ -18,6 +18,20 @@ public class PropertyLookup(ICoreObject root)
         return _anchor is null ? _root.FindById(id) : ReferenceScope.Find(_anchor, id, _root);
     }
 
+    // Whether target lives in the same ProjectItem as this lookup's anchor (so no local same-ID object can shadow it).
+    internal bool IsInLocalScope(ICoreObject target)
+    {
+        if (_anchor is null)
+            return true;
+
+        ProjectItem? anchorItem = _anchor.FindHierarchicalParent<ProjectItem>(includeSelf: true);
+        if (anchorItem is null)
+            return true;
+
+        ProjectItem? targetItem = (target as IHierarchical)?.FindHierarchicalParent<ProjectItem>(includeSelf: true);
+        return ReferenceEquals(anchorItem, targetItem);
+    }
+
     // Splits a path as expressions write it: the object's Id, a dot and the property's name.
     internal static bool TryParsePath(string path, out Guid objectId, [NotNullWhen(true)] out string? propertyName)
     {
@@ -28,8 +42,7 @@ public class PropertyLookup(ICoreObject root)
         if (dotIndex < 0)
             return false;
 
-        string objectIdentifier = path[..dotIndex];
-        if (!Guid.TryParse(objectIdentifier, out objectId))
+        if (!Guid.TryParse(path.AsSpan(0, dotIndex), out objectId))
             return false;
 
         propertyName = path[(dotIndex + 1)..];
@@ -38,8 +51,19 @@ public class PropertyLookup(ICoreObject root)
 
     // The property of owner that a path names, whose case does not count.
     internal static IProperty? FindProperty(CoreObject owner, string propertyName)
-        => owner.Properties.FirstOrDefault(p =>
-            string.Equals(p.Name, propertyName, StringComparison.OrdinalIgnoreCase));
+    {
+        IReadOnlyList<IProperty> properties = owner.Properties;
+        for (int i = 0; i < properties.Count; i++)
+        {
+            IProperty property = properties[i];
+            if (string.Equals(property.Name, propertyName, StringComparison.OrdinalIgnoreCase))
+            {
+                return property;
+            }
+        }
+
+        return null;
+    }
 
     public bool TryGetPropertyValue<T>(string path, ExpressionContext context, out T? value)
     {

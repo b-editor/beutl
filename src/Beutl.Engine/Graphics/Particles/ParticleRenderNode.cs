@@ -158,34 +158,56 @@ internal sealed class ParticleRenderNode(ParticleEmitter.Resource particle) : Re
         Particle[] particles)
     {
         Point center = input.Placement.LogicalBounds.Center;
-        for (int i = 0; i < particles.Length; i++)
+        using var paint = new SKPaint { IsAntialias = true };
+        Dictionary<uint, SKColorFilter>? colorFilters = null;
+        try
         {
-            ref readonly Particle particle = ref particles[i];
-            if (!IsVisibleParticle(in particle, out float scale, out float opacity))
-                continue;
+            for (int i = 0; i < particles.Length; i++)
+            {
+                ref readonly Particle particle = ref particles[i];
+                if (!IsVisibleParticle(in particle, out float scale, out float opacity))
+                    continue;
 
-            float rotation = particle.Rotation * MathF.PI / 180f;
-            Matrix transform = Matrix.CreateTranslation(-center.X, -center.Y)
-                               * Matrix.CreateScale(scale, scale)
-                               * Matrix.CreateRotation(rotation)
-                               * Matrix.CreateTranslation(particle.X, particle.Y);
-            Color color = particle.CurrentColor;
-            using SKColorFilter? colorFilter = color == s_untintedParticle
-                ? null
-                : SKColorFilter.CreateBlendMode(
-                    new SKColor(color.R, color.G, color.B, color.A),
-                    SKBlendMode.Modulate);
-            using (canvas.PushTransform(transform))
-            using (var paint = new SKPaint
+                float rotation = particle.Rotation * MathF.PI / 180f;
+                Matrix transform = Matrix.CreateTranslation(-center.X, -center.Y)
+                                   * Matrix.CreateScale(scale, scale)
+                                   * Matrix.CreateRotation(rotation)
+                                   * Matrix.CreateTranslation(particle.X, particle.Y);
+                Color color = particle.CurrentColor;
+                SKColorFilter? colorFilter = null;
+                if (color != s_untintedParticle)
+                {
+                    uint key = color.ToUint32();
+                    colorFilters ??= new Dictionary<uint, SKColorFilter>(16);
+                    if (!colorFilters.TryGetValue(key, out colorFilter))
+                    {
+                        colorFilter = SKColorFilter.CreateBlendMode(
+                            new SKColor(color.R, color.G, color.B, color.A),
+                            SKBlendMode.Modulate);
+                        colorFilters.Add(key, colorFilter);
+                    }
+                }
+
+                paint.ColorFilter = colorFilter;
+                paint.Color = s_opaqueWhite.WithAlpha(
+                    (byte)Math.Clamp(MathF.Round(opacity * byte.MaxValue), 0, byte.MaxValue));
+
+                using (canvas.PushTransform(transform))
+                {
+                    // The blit resamples the source under the particle transform; see s_particleSampling.
+                    input.Draw(canvas, paint, s_particleSampling);
+                }
+            }
+        }
+        finally
+        {
+            paint.ColorFilter = null;
+            if (colorFilters is not null)
             {
-                IsAntialias = true,
-                ColorFilter = colorFilter,
-                Color = s_opaqueWhite.WithAlpha(
-                           (byte)Math.Clamp(MathF.Round(opacity * byte.MaxValue), 0, byte.MaxValue)),
-            })
-            {
-                // The blit resamples the source under the particle transform; see s_particleSampling.
-                input.Draw(canvas, paint, s_particleSampling);
+                foreach (SKColorFilter filter in colorFilters.Values)
+                {
+                    filter.Dispose();
+                }
             }
         }
     }

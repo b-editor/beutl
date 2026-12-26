@@ -40,7 +40,7 @@ public sealed class GainNode : AudioNode
                 while (processed < input.SampleCount)
                 {
                     int chunkSize = System.Math.Min(gains.Length, input.SampleCount - processed);
-                    var chunkGains = gains.Slice(0, chunkSize);
+                    Span<float> chunkGains = gains.Slice(0, chunkSize);
 
                     var chunkRange = context.GetChunkRange(processed, chunkSize);
 
@@ -51,20 +51,13 @@ public sealed class GainNode : AudioNode
                         chunkGains);
 
                     // Convert from percentage (0-100) to factor (0-1)
-                    for (int i = 0; i < chunkSize; i++)
-                    {
-                        chunkGains[i] /= 100f;
-                    }
+                    AudioMath.ScaleInPlace(chunkGains, 0.01f);
 
                     for (int ch = 0; ch < input.ChannelCount; ch++)
                     {
-                        var inData = input.GetChannelData(ch).Slice(processed, chunkSize);
-                        var outData = output.GetChannelData(ch).Slice(processed, chunkSize);
-
-                        for (int i = 0; i < chunkSize; i++)
-                        {
-                            outData[i] = inData[i] * chunkGains[i];
-                        }
+                        ReadOnlySpan<float> inData = input.GetChannelData(ch).Slice(processed, chunkSize);
+                        Span<float> outData = output.GetChannelData(ch).Slice(processed, chunkSize);
+                        AudioMath.Multiply(inData, chunkGains, outData);
                     }
 
                     processed += chunkSize;
@@ -92,17 +85,7 @@ public sealed class GainNode : AudioNode
         using (input)
         {
             var output = new AudioBuffer(input.SampleRate, input.ChannelCount, input.SampleCount);
-            for (int ch = 0; ch < input.ChannelCount; ch++)
-            {
-                var inData = input.GetChannelData(ch);
-                var outData = output.GetChannelData(ch);
-
-                for (int i = 0; i < input.SampleCount; i++)
-                {
-                    outData[i] = inData[i] * gain;
-                }
-            }
-
+            AudioMath.Scale(input.GetRawSpan(), output.GetRawSpan(), gain);
             return output;
         }
     }

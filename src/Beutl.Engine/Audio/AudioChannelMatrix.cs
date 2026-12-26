@@ -268,9 +268,8 @@ public sealed class AudioChannelMatrix
                 float gain = _coefficients[row, channel];
                 if (gain == 0)
                     continue;
-                Span<float> source = input.GetChannelData(channel)[..count];
-                for (int i = 0; i < source.Length; i++)
-                    destination[i] += source[i] * gain;
+                ReadOnlySpan<float> source = input.GetChannelData(channel)[..count];
+                Graph.AudioMath.AddScaled(destination, source, gain);
             }
         }
     }

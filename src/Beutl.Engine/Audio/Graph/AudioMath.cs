@@ -73,16 +73,38 @@ public static class AudioMath
     /// </summary>
     public static void ApplyLimiter(Span<float> buffer, float threshold = 1.0f, float ratio = 10.0f)
     {
-        for (int i = 0; i < buffer.Length; i++)
+        float invRatio = 1f / ratio;
+        int i = 0;
+        if (Vector.IsHardwareAccelerated && buffer.Length >= Vector<float>.Count)
+        {
+            int vectorSize = Vector<float>.Count;
+            int limit = buffer.Length - vectorSize;
+            var vThreshold = new Vector<float>(threshold);
+            var vInvRatio = new Vector<float>(invRatio);
+            var vZero = Vector<float>.Zero;
+
+            for (; i <= limit; i += vectorSize)
+            {
+                var sample = new Vector<float>(buffer.Slice(i, vectorSize));
+                var abs = Vector.Abs(sample);
+                var mask = Vector.GreaterThan(abs, vThreshold);
+                if (mask != Vector<int>.Zero)
+                {
+                    var newAbs = vThreshold + ((abs - vThreshold) * vInvRatio);
+                    var signed = Vector.ConditionalSelect(Vector.GreaterThanOrEqual(sample, vZero), newAbs, -newAbs);
+                    Vector.ConditionalSelect(mask, signed, sample).CopyTo(buffer.Slice(i, vectorSize));
+                }
+            }
+        }
+
+        for (; i < buffer.Length; i++)
         {
             float sample = buffer[i];
             float abs = MathF.Abs(sample);
 
             if (abs > threshold)
             {
-                float excess = abs - threshold;
-                float compressedExcess = excess / ratio;
-                float newAbs = threshold + compressedExcess;
+                float newAbs = threshold + ((abs - threshold) * invRatio);
                 buffer[i] = sample >= 0 ? newAbs : -newAbs;
             }
         }
@@ -124,10 +146,235 @@ public static class AudioMath
     /// </summary>
     internal static void ClampToFullScale(Span<float> buffer)
     {
-        for (int i = 0; i < buffer.Length; i++)
+        int i = 0;
+        if (Vector.IsHardwareAccelerated && buffer.Length >= Vector<float>.Count)
+        {
+            int vectorSize = Vector<float>.Count;
+            int limit = buffer.Length - vectorSize;
+            var vNegOne = new Vector<float>(-1f);
+            var vOne = Vector<float>.One;
+            var vInf = new Vector<float>(float.PositiveInfinity);
+            var vZero = Vector<float>.Zero;
+
+            for (; i <= limit; i += vectorSize)
+            {
+                var sample = new Vector<float>(buffer.Slice(i, vectorSize));
+                // Fast skip when every lane is finite and already within [-1, 1] (NaN makes both comparisons false).
+                if (Vector.GreaterThanOrEqualAll(sample, vNegOne) && Vector.LessThanOrEqualAll(sample, vOne))
+                    continue;
+
+                var isFinite = Vector.LessThan(Vector.Abs(sample), vInf);
+                var clamped = Vector.Min(Vector.Max(sample, vNegOne), vOne);
+                Vector.ConditionalSelect(isFinite, clamped, vZero).CopyTo(buffer.Slice(i, vectorSize));
+            }
+        }
+
+        for (; i < buffer.Length; i++)
         {
             float sample = buffer[i];
             buffer[i] = float.IsFinite(sample) ? Math.Clamp(sample, -1f, 1f) : 0f;
+        }
+    }
+
+    /// <summary>
+    /// Fused master stage: applies <paramref name="gain"/>, soft limiter (threshold 1.0, ratio 10.0),
+    /// and optional full-scale clamp in a single memory pass.
+    /// </summary>
+    internal static void ApplyMasterStage(Span<float> buffer, float gain, bool clampToFullScale)
+    {
+        const float threshold = 1.0f;
+        const float invRatio = 0.1f;
+        bool applyGain = gain != 1f;
+
+        int i = 0;
+        if (Vector.IsHardwareAccelerated && buffer.Length >= Vector<float>.Count)
+        {
+            int vectorSize = Vector<float>.Count;
+            int limit = buffer.Length - vectorSize;
+            var vGain = new Vector<float>(gain);
+            var vOne = Vector<float>.One;
+            var vNegOne = new Vector<float>(-1f);
+            var vInvRatio = new Vector<float>(invRatio);
+            var vZero = Vector<float>.Zero;
+            var vInf = new Vector<float>(float.PositiveInfinity);
+
+            for (; i <= limit; i += vectorSize)
+            {
+                Span<float> slice = buffer.Slice(i, vectorSize);
+                var sample = new Vector<float>(slice);
+                if (applyGain)
+                    sample *= vGain;
+
+                // Common fast path: finite samples within [-1, 1] need neither limiter nor clamp.
+                if (Vector.GreaterThanOrEqualAll(sample, vNegOne) && Vector.LessThanOrEqualAll(sample, vOne))
+                {
+                    if (applyGain)
+                        sample.CopyTo(slice);
+                    continue;
+                }
+
+                var abs = Vector.Abs(sample);
+                var overMask = Vector.GreaterThan(abs, vOne);
+                if (overMask != Vector<int>.Zero)
+                {
+                    var newAbs = vOne + ((abs - vOne) * vInvRatio);
+                    var signed = Vector.ConditionalSelect(Vector.GreaterThanOrEqual(sample, vZero), newAbs, -newAbs);
+                    sample = Vector.ConditionalSelect(overMask, signed, sample);
+                }
+
+                if (clampToFullScale)
+                {
+                    var isFinite = Vector.LessThan(Vector.Abs(sample), vInf);
+                    var clamped = Vector.Min(Vector.Max(sample, vNegOne), vOne);
+                    sample = Vector.ConditionalSelect(isFinite, clamped, vZero);
+                }
+
+                sample.CopyTo(slice);
+            }
+        }
+
+        for (; i < buffer.Length; i++)
+        {
+            float sample = applyGain ? buffer[i] * gain : buffer[i];
+            float abs = MathF.Abs(sample);
+            if (abs > threshold)
+            {
+                float newAbs = threshold + ((abs - threshold) * invRatio);
+                sample = sample >= 0 ? newAbs : -newAbs;
+            }
+
+            if (clampToFullScale)
+                sample = float.IsFinite(sample) ? Math.Clamp(sample, -1f, 1f) : 0f;
+
+            buffer[i] = sample;
+        }
+    }
+
+    internal static void Add(Span<float> destination, ReadOnlySpan<float> source)
+    {
+        int i = 0;
+        if (Vector.IsHardwareAccelerated && source.Length >= Vector<float>.Count)
+        {
+            int vectorSize = Vector<float>.Count;
+            int limit = source.Length - vectorSize;
+            for (; i <= limit; i += vectorSize)
+            {
+                Span<float> dstSlice = destination.Slice(i, vectorSize);
+                (new Vector<float>(dstSlice) + new Vector<float>(source.Slice(i, vectorSize))).CopyTo(dstSlice);
+            }
+        }
+
+        for (; i < source.Length; i++)
+        {
+            destination[i] += source[i];
+        }
+    }
+
+    internal static void AddScaled(Span<float> destination, ReadOnlySpan<float> source, float gain)
+    {
+        if (gain == 1f)
+        {
+            Add(destination, source);
+            return;
+        }
+
+        int i = 0;
+        if (Vector.IsHardwareAccelerated && source.Length >= Vector<float>.Count)
+        {
+            int vectorSize = Vector<float>.Count;
+            int limit = source.Length - vectorSize;
+            var vGain = new Vector<float>(gain);
+            for (; i <= limit; i += vectorSize)
+            {
+                Span<float> dstSlice = destination.Slice(i, vectorSize);
+                (new Vector<float>(dstSlice) + (new Vector<float>(source.Slice(i, vectorSize)) * vGain)).CopyTo(dstSlice);
+            }
+        }
+
+        for (; i < source.Length; i++)
+        {
+            destination[i] += source[i] * gain;
+        }
+    }
+
+    internal static void Scale(ReadOnlySpan<float> source, Span<float> destination, float gain)
+    {
+        int i = 0;
+        if (Vector.IsHardwareAccelerated && source.Length >= Vector<float>.Count)
+        {
+            int vectorSize = Vector<float>.Count;
+            int limit = source.Length - vectorSize;
+            var vGain = new Vector<float>(gain);
+            for (; i <= limit; i += vectorSize)
+            {
+                (new Vector<float>(source.Slice(i, vectorSize)) * vGain).CopyTo(destination.Slice(i, vectorSize));
+            }
+        }
+
+        for (; i < source.Length; i++)
+        {
+            destination[i] = source[i] * gain;
+        }
+    }
+
+    internal static void Multiply(ReadOnlySpan<float> source, ReadOnlySpan<float> factors, Span<float> destination)
+    {
+        int i = 0;
+        if (Vector.IsHardwareAccelerated && factors.Length >= Vector<float>.Count)
+        {
+            int vectorSize = Vector<float>.Count;
+            int limit = factors.Length - vectorSize;
+            for (; i <= limit; i += vectorSize)
+            {
+                (new Vector<float>(source.Slice(i, vectorSize)) * new Vector<float>(factors.Slice(i, vectorSize)))
+                    .CopyTo(destination.Slice(i, vectorSize));
+            }
+        }
+
+        for (; i < factors.Length; i++)
+        {
+            destination[i] = source[i] * factors[i];
+        }
+    }
+
+    internal static void ScaleInPlace(Span<float> buffer, float gain)
+    {
+        int i = 0;
+        if (Vector.IsHardwareAccelerated && buffer.Length >= Vector<float>.Count)
+        {
+            int vectorSize = Vector<float>.Count;
+            int limit = buffer.Length - vectorSize;
+            var vGain = new Vector<float>(gain);
+            for (; i <= limit; i += vectorSize)
+            {
+                Span<float> slice = buffer.Slice(i, vectorSize);
+                (new Vector<float>(slice) * vGain).CopyTo(slice);
+            }
+        }
+
+        for (; i < buffer.Length; i++)
+        {
+            buffer[i] *= gain;
+        }
+    }
+
+    internal static void MultiplyInPlace(Span<float> buffer, ReadOnlySpan<float> factors)
+    {
+        int i = 0;
+        if (Vector.IsHardwareAccelerated && factors.Length >= Vector<float>.Count)
+        {
+            int vectorSize = Vector<float>.Count;
+            int limit = factors.Length - vectorSize;
+            for (; i <= limit; i += vectorSize)
+            {
+                Span<float> slice = buffer.Slice(i, vectorSize);
+                (new Vector<float>(slice) * new Vector<float>(factors.Slice(i, vectorSize))).CopyTo(slice);
+            }
+        }
+
+        for (; i < factors.Length; i++)
+        {
+            buffer[i] *= factors[i];
         }
     }
 
@@ -135,32 +382,27 @@ public static class AudioMath
 
     private static double CalculateRmsVectorized(ReadOnlySpan<float> samples)
     {
-        double sum = 0.0;
         int vectorSize = Vector<float>.Count;
-        int vectorCount = samples.Length / vectorSize;
+        int limit = samples.Length - vectorSize;
+        var sumLo = Vector<double>.Zero;
+        var sumHi = Vector<double>.Zero;
+        int i = 0;
 
-        for (int i = 0; i < vectorCount; i++)
+        for (; i <= limit; i += vectorSize)
         {
-            int offset = i * vectorSize;
-            var vector = new Vector<float>(samples.Slice(offset, vectorSize));
+            var vector = new Vector<float>(samples.Slice(i, vectorSize));
             var squared = vector * vector;
-
-            for (int j = 0; j < vectorSize; j++)
-            {
-                sum += squared[j];
-            }
+            Vector.Widen(squared, out Vector<double> lo, out Vector<double> hi);
+            sumLo += lo;
+            sumHi += hi;
         }
 
-        // Handle remaining elements
-        int remaining = samples.Length % vectorSize;
-        if (remaining > 0)
+        double sum = Vector.Sum(sumLo + sumHi);
+
+        for (; i < samples.Length; i++)
         {
-            int offset = vectorCount * vectorSize;
-            for (int i = offset; i < samples.Length; i++)
-            {
-                float sample = samples[i];
-                sum += sample * sample;
-            }
+            float sample = samples[i];
+            sum += sample * sample;
         }
 
         return sum;
@@ -168,34 +410,32 @@ public static class AudioMath
 
     private static float FindPeakVectorized(ReadOnlySpan<float> samples)
     {
-        float peak = 0f;
         int vectorSize = Vector<float>.Count;
-        int vectorCount = samples.Length / vectorSize;
+        int limit = samples.Length - vectorSize;
+        var vPeak = Vector<float>.Zero;
+        int i = 0;
 
-        for (int i = 0; i < vectorCount; i++)
+        for (; i <= limit; i += vectorSize)
         {
-            int offset = i * vectorSize;
-            var vector = new Vector<float>(samples.Slice(offset, vectorSize));
+            var vector = new Vector<float>(samples.Slice(i, vectorSize));
             var abs = Vector.Abs(vector);
-
-            for (int j = 0; j < vectorSize; j++)
-            {
-                if (abs[j] > peak)
-                    peak = abs[j];
-            }
+            // GreaterThan returns false when abs is NaN, preserving any prior finite peak across platforms.
+            vPeak = Vector.ConditionalSelect(Vector.GreaterThan(abs, vPeak), abs, vPeak);
         }
 
-        // Handle remaining elements
-        int remaining = samples.Length % vectorSize;
-        if (remaining > 0)
+        float peak = 0f;
+        for (int j = 0; j < vectorSize; j++)
         {
-            int offset = vectorCount * vectorSize;
-            for (int i = offset; i < samples.Length; i++)
-            {
-                float abs = MathF.Abs(samples[i]);
-                if (abs > peak)
-                    peak = abs;
-            }
+            float lane = vPeak[j];
+            if (lane > peak)
+                peak = lane;
+        }
+
+        for (; i < samples.Length; i++)
+        {
+            float abs = MathF.Abs(samples[i]);
+            if (abs > peak)
+                peak = abs;
         }
 
         return peak;
