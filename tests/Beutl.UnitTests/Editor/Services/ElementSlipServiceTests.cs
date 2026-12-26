@@ -72,6 +72,26 @@ public class ElementSlipServiceTests
         static SourceVideo BackVideo(Element back) => back.Objects.OfType<SourceVideo>().Single();
     }
 
+    [Test]
+    public void Slip_SplitVideoUnderFrameRateControllerToTheLeftPastItsLimit_Finishes()
+    {
+        var rate = new Rational(30);
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(8));
+        element.Objects.Add(new SourceVideo
+        {
+            Source = { Value = CreateVideoSource(60) },
+            Speed = { Value = 66.7f },
+        });
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        _split.Split(_scene, [element], MediaTime.FromFrames(28, rate));
+        Element back = _scene.Children.Single(child => child != element);
+
+        Task<bool> slip = Task.Run(() => _service.Slip(_scene, [back], MediaTime.FromFrames(-200, rate)));
+
+        Assert.That(slip.Wait(TimeSpan.FromSeconds(5)), Is.True, "The slip search did not finish.");
+        Assert.That(slip.Result, Is.True);
+    }
+
     // Adds the SourceVideo, SourceSound or SceneSound that mediaType names without a source, so its length is unknown.
     private static IProperty<MediaTime> AddMediaWithoutSource(Element element, string mediaType)
     {

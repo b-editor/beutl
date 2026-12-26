@@ -2210,6 +2210,106 @@ public class ElementResizeServiceTests
         });
     }
 
+    [TestCase(false, 157)]
+    [TestCase(true, 127)]
+    public void ResizeToOriginalDuration_ReversedElementUnderController_UsesMainLength(bool video, int frames)
+    {
+        var rate = new Rational(30);
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(3));
+        Drawable target;
+        if (video)
+        {
+            target = new SourceVideo
+            {
+                Source = { Value = CreateVideoSource(5) },
+                OffsetPosition = { Value = MediaTime.FromSeconds(1) },
+            };
+        }
+        else
+        {
+            var scene = new Scene { Duration = { Value = MediaTime.FromSeconds(5) } };
+            target = new SceneDrawable { ReferencedScene = { Value = scene } };
+        }
+
+        element.Objects.Add(target);
+        element.Objects.Add(new DrawableTimeController
+        {
+            Target = { Value = target },
+            Reverse = { Value = true },
+            Speed = { Value = 50f },
+            OffsetPosition = { Value = MediaTime.FromSeconds(0.5) },
+        });
+
+        bool resized = _service.ResizeToOriginalDuration(_scene, element);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resized, Is.True);
+            Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromFrames(frames, rate)));
+        });
+    }
+
+    [TestCase(-10)]
+    [TestCase(10)]
+    public void Resize_RightEdgeOfSplitVideoWhereVideoBegins_AllowsRequestedLength(int frameDelta)
+    {
+        var rate = new Rational(30);
+        Element back = SplitVideoWhereVideoBeginsUnderController();
+        Assert.That(back.Length.Value, Is.EqualTo(MediaTime.FromFrames(150, rate)));
+        MediaTime requested = ClampToMaximumLength(back, back.Length.Value + MediaTime.FromFrames(frameDelta, rate));
+
+        _service.Resize(_scene, [new ElementResizeRequest(back, back.Start.Value, requested, back.ZIndex.Value)]);
+
+        Assert.That(back.Length.Value, Is.EqualTo(MediaTime.FromFrames(150 + frameDelta, rate)));
+    }
+
+    [Test]
+    public void ResizeToOriginalDuration_SplitVideoWhereVideoBegins_ResizesToRemainingSource()
+    {
+        var rate = new Rational(30);
+        Element back = SplitVideoWhereVideoBeginsUnderController();
+
+        _service.ResizeToOriginalDuration(_scene, back);
+
+        Assert.That(back.Length.Value, Is.EqualTo(MediaTime.FromFrames(1636, rate)));
+    }
+
+    [Test]
+    public void Resize_RightEdgeOfSplitLoopingVideoUnderFrameRateController_AppliesRequestedLength()
+    {
+        var rate = new Rational(30);
+        var video = new SourceVideo
+        {
+            Source = { Value = CreateVideoSource(10) },
+            IsLoop = { Value = true },
+        };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4));
+        element.Objects.Add(video);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        _split.Split(_scene, [element], MediaTime.FromFrames(15, rate));
+        Element back = _scene.Children.Single(child => child != element);
+        Assert.That(back.Length.Value, Is.EqualTo(MediaTime.FromFrames(105, rate)));
+        MediaTime requested = ClampToMaximumLength(back, MediaTime.FromFrames(115, rate));
+
+        _service.Resize(_scene, [new ElementResizeRequest(back, back.Start.Value, requested, back.ZIndex.Value)]);
+
+        Assert.That(back.Length.Value, Is.EqualTo(MediaTime.FromFrames(115, rate)));
+    }
+
+    private Element SplitVideoWhereVideoBeginsUnderController()
+    {
+        var rate = new Rational(30);
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(6));
+        element.Objects.Add(new SourceVideo
+        {
+            Source = { Value = CreateVideoSource(60) },
+            Speed = { Value = 110f },
+        });
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        _split.Split(_scene, [element], MediaTime.FromFrames(30, rate));
+        return _scene.Children.Single(child => child != element);
+    }
+
     private MediaTime ClampToMaximumLength(Element element, MediaTime requested)
     {
         MediaTime? maximum = SlippableMedia.CreateResizeConstraints(element, _decoders).GetMaximumDuration();
