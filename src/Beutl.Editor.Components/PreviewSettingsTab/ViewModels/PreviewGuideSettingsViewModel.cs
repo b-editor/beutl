@@ -39,6 +39,9 @@ public sealed class PreviewGuideSettingsViewModel : IDisposable
         // Written as #AARRGGBB: Color.ToString would write a known color's name instead.
         Color = SettingBinding.Bind(config.PreviewGuideColor, ParseColor, color => $"#{color.ToUInt32():X8}", _disposables);
         Opacity = SettingBinding.Bind(config.PreviewGuideOpacity, v => (double)v, v => (float)v, _disposables);
+        // Rounded, as 0.8 is 80.00000119 percent of a float.
+        OpacityPercent = SettingBinding.Bind(
+            config.PreviewGuideOpacity, v => Math.Round(v * 100d, 2), v => (float)(v / 100), _disposables, showHeld: true);
         GridColumns = SettingBinding.Bind(config.PreviewGuideGridColumns, _disposables);
         GridRows = SettingBinding.Bind(config.PreviewGuideGridRows, _disposables);
 
@@ -82,6 +85,8 @@ public sealed class PreviewGuideSettingsViewModel : IDisposable
     public ReactiveProperty<Color> Color { get; }
 
     public ReactiveProperty<double> Opacity { get; }
+
+    public ReactiveProperty<double> OpacityPercent { get; }
 
     public ReactiveProperty<int> GridColumns { get; }
 

@@ -321,7 +321,7 @@
             <Style Selector="^:has-keyframes /template/ TextBlock#UnitText">
                 <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
             </Style>
-            <Style Selector="^[IsReadOnly=True] /template/ TextBlock#UnitText">
+            <Style Selector="^[IsReadOnly=True] /template/ TextBlock#UnitText, ^:disabled /template/ TextBlock#UnitText">
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
             </Style>
             <Style Selector="^:text-focused /template/ Border#FieldBorder">

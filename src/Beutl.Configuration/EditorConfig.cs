@@ -15,12 +15,16 @@ public enum LibraryTabDisplayMode
 
 public enum FrameCacheConfigScale
 {
+    [Display(Name = nameof(SettingsStrings.FrameCacheScale_Original), ResourceType = typeof(SettingsStrings))]
     Original,
 
+    [Display(Name = nameof(SettingsStrings.FrameCacheScale_FitToPreviewer), ResourceType = typeof(SettingsStrings))]
     FitToPreviewer,
 
+    [Display(Name = nameof(SettingsStrings.FrameCacheScale_Half), ResourceType = typeof(SettingsStrings))]
     Half,
 
+    [Display(Name = nameof(SettingsStrings.FrameCacheScale_Quarter), ResourceType = typeof(SettingsStrings))]
     Quarter,
 }
 
@@ -243,10 +247,12 @@ public sealed partial class EditorConfig : ConfigurationBase
     public const int PreviewGuideGridMaxCells = 64;
 
     [Range(1, PreviewGuideGridMaxCells)]
+    [Display(Name = nameof(Strings.PreviewGuide_GridColumns), ResourceType = typeof(Strings))]
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<int> PreviewGuideGridColumns { get; } = Property.CreateValue(4);
 
     [Range(1, PreviewGuideGridMaxCells)]
+    [Display(Name = nameof(Strings.PreviewGuide_GridRows), ResourceType = typeof(Strings))]
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<int> PreviewGuideGridRows { get; } = Property.CreateValue(4);
 

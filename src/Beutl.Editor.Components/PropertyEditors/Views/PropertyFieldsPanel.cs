@@ -12,7 +12,11 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 // What a field needs to share a row with another: its whole name and, beside it, ValueWidth. StartsPair is true for the first
 // of the properties that belong together, such as a width and a height, which share a row of their own.
-public sealed record SharedRowField(string? Name, double ValueWidth, bool StartsPair = false);
+public sealed record SharedRowField(string? Name, double ValueWidth, bool StartsPair = false)
+{
+    // What the value can say, for the longest of which there has to be room on top of ValueWidth.
+    internal IReadOnlyList<string> Words { get; init; } = [];
+}
 
 // A field with several numbers and what they are called. Three and more make a row of a table. HasButton is whether it has the
 // button for keyframes.
@@ -115,10 +119,11 @@ public sealed partial class PropertyFieldsPanel : Panel
         {
             if (!child.IsVisible) continue;
 
-            SharedRowField? field = twoColumns ? GetSharedRow(Content(child)) : null;
+            SharedRowField? field = twoColumns ? SharedRowOf(Content(child)) : null;
             double needed = field is null ? double.PositiveInfinity
                 : SharesNarrowRows ? 0
-                : MeasureName(field.Name) + field.ValueWidth;
+                : MeasureName(field.Name) + field.ValueWidth
+                  + field.Words.Select(word => MeasureName(word) - NameMargin).DefaultIfEmpty().Max();
             if (waiting is not null && needed <= second && !field!.StartsPair)
             {
                 yield return new Row([new Cell(waiting, 0, first), new Cell(child, first + Gap, second)]);
@@ -174,6 +179,16 @@ public sealed partial class PropertyFieldsPanel : Panel
 
     private static double GapAbove(Row row)
         => VectorFieldPanel.GetTableRow(Content(row.Cells[0].Control)) is { JoinsAbove: true } ? VectorFieldPanel.RowGap : Gap;
+
+    // What editor needs to share a row, or null for one that takes a row of its own.
+    internal static SharedRowField? CreateSharedRow(PropertyEditor editor, bool startsPair = false)
+        => editor.SharedValueWidth is { } width
+            ? new SharedRowField(editor.FieldName, width, startsPair) { Words = editor.SharedValueWords }
+            : null;
+
+    // An editor that a view has in its markup says for itself what it needs. Those that the registry makes are told.
+    private static SharedRowField? SharedRowOf(Control control)
+        => GetSharedRow(control) ?? (control is PropertyEditor editor ? CreateSharedRow(editor) : null);
 
     // With the room on its two sides.
     private double MeasureName(string? name)

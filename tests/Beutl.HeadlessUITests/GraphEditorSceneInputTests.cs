@@ -91,6 +91,8 @@ public sealed class GraphEditorSceneInputTests
 
         using var host = await SettingsHost.OpenAsync(editor);
         SceneInputItemView row = await host.RowOfAsync(input);
+        // The diamond in a field starts the movement whose graph its menu then opens.
+        HeadlessTestHelpers.Click(MenuButtonOf(MenuOf(row)));
         await ClickEditAnimationAsync(host.View, row);
 
         GraphEditorTabViewModel tab = editor.FindToolTab<GraphEditorTabViewModel>()!;
@@ -652,13 +654,9 @@ public sealed class GraphEditorSceneInputTests
 
     private static async Task ClickEditAnimationAsync(Visual view, Control row)
     {
-        PropertyEditorMenu menu = MenuOf(row);
-        Button button = MenuButtonOf(menu);
         await RevealHostTests.UntilSettled(view);
         HeadlessTestHelpers.Render(3);
-        HeadlessTestHelpers.Click(button);
-        HeadlessTestHelpers.Render(2);
-        var flyout = (FAMenuFlyout)button.ContextFlyout!;
+        FAMenuFlyout flyout = row is SceneInputItemView ? ClickMoreButton(row) : ClickMenu(MenuButtonOf(MenuOf(row)));
         FAMenuFlyoutItem item = flyout.Items.OfType<FAMenuFlyoutItem>()
             .Single(candidate => candidate.Name == "editAnimationItem");
         Assert.Multiple(() =>
@@ -672,6 +670,13 @@ public sealed class GraphEditorSceneInputTests
             flyout.Hide();
         HeadlessTestHelpers.Render(3);
         await RevealHostTests.UntilSettled(view);
+
+        static FAMenuFlyout ClickMenu(Button button)
+        {
+            HeadlessTestHelpers.Click(button);
+            HeadlessTestHelpers.Render(2);
+            return (FAMenuFlyout)button.ContextFlyout!;
+        }
     }
 
     private static async Task ClickTreeButtonAsync(GraphHost host, GraphEditorTreeItemViewModel item, string className)

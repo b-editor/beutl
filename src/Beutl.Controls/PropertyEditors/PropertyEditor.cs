@@ -58,6 +58,9 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     public static readonly RoutedEvent<PropertyEditorValueChangedEventArgs> ValueConfirmedEvent =
         RoutedEvent.Register<PropertyEditor, PropertyEditorValueChangedEventArgs>(nameof(ValueConfirmed), RoutingStrategies.Bubble);
 
+    // The class of a field that a person has named, which shows its name even if its value says enough.
+    internal const string NamedClass = "named";
+
     private const double AutoCompactMaxWidth = 224;
     private readonly CompositeDisposable _eventRevokers = new(3);
     private readonly SerialDisposable _connection = new();
@@ -153,6 +156,10 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     // The room that the field style needs beside its name to share a row of a panel with another field: that of a value of
     // the usual length and what follows it. Null for an editor that needs the whole row, as a line of text does.
     internal virtual double? SharedValueWidth => null;
+
+    // The words that the value can be, whose length changes with the language: the longest needs its room on top of
+    // SharedValueWidth.
+    internal virtual IReadOnlyList<string> SharedValueWords => [];
 
     // The name that the field style shows, or null for one whose value says enough.
     internal virtual string? FieldName => Header;

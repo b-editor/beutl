@@ -798,7 +798,7 @@
     <value>Audio</value>
   </data>
   <data name="MasterVolume" xml:space="preserve">
-    <value>Volume principale (%)</value>
+    <value>Volume principale</value>
   </data>
   <data name="Off" xml:space="preserve">
     <value>Disattivato</value>

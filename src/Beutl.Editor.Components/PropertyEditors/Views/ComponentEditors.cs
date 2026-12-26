@@ -111,7 +111,7 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
     {
         if (_chrome != null) return _chrome;
 
-        var header = new DockPanel { Margin = IsField ? new Thickness(0, 0, 2, 4) : new Thickness(8, 0, 4, 0) };
+        var header = new DockPanel { Margin = new Thickness(8, 0, 4, 0) };
         if (_hasMenu)
         {
             var menu = new PropertyEditorMenu { DataContext = _owner };
@@ -132,10 +132,17 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
             [!TreeLineDecorator.LineBrushProperty] = new DynamicResourceExtension("DividerStrokeColorDefaultBrush"),
             Child = components
         };
-        if (IsField) tree.Margin = default;
         Children.Add(header);
         Children.Add(tree);
         var subscriptions = new CompositeDisposable();
+        if (IsField)
+        {
+            tree.Margin = default;
+            // In a list the name is behind the grip of the row, as it is in a field, and the components have none.
+            PropertyFieldPanel.SetGripWidth(tree, 0);
+            subscriptions.Add(this.GetObservable(PropertyFieldPanel.GripWidthProperty).Subscribe(grip =>
+                header.Margin = grip > 0 ? new Thickness(FieldLayout.TextInset + grip, 4, 2, 4) : new Thickness(0, 0, 2, 4)));
+        }
         EnumEditor? unitEditor = _owner is IRelativeUnitEditor unit ? CreateUnitEditor(unit, subscriptions) : null;
         // Each component row binds its own IsReadOnly so its menu stays clickable for copy/repair when read-only;
         // only an expression on the composite owner, or a lock on the row whose place it takes, disables the whole

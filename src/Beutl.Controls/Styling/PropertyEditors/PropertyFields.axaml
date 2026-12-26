@@ -93,6 +93,100 @@
         </Style>
     </ControlTheme>
 
+    <!--  What is wrong with the text of a field, below it and under its name.  -->
+    <ControlTheme x:Key="PropertyFieldErrors" TargetType="DataValidationErrors">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <DockPanel>
+                    <ItemsControl Margin="11,4,11,0"
+                                  DataContext="{TemplateBinding Owner}"
+                                  DockPanel.Dock="Bottom"
+                                  FontSize="12"
+                                  Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                  IsVisible="{Binding (DataValidationErrors.HasErrors)}"
+                                  ItemsSource="{Binding (DataValidationErrors.Errors)}">
+                        <ItemsControl.Styles>
+                            <Style Selector="TextBlock">
+                                <Setter Property="TextWrapping" Value="Wrap" />
+                            </Style>
+                        </ItemsControl.Styles>
+                    </ItemsControl>
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}" />
+                </DockPanel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!--  A line of text that is a field by itself, for a view that binds it. Its name comes in the Tag and what follows the
+          text in InnerRightContent.  -->
+    <ControlTheme x:Key="PropertyFieldNamedTextBox"
+                  BasedOn="{StaticResource PropertyFieldTextBox}"
+                  TargetType="TextBox">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Tag, RelativeSource={RelativeSource Self}}" />
+        <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <DataValidationErrors Theme="{StaticResource PropertyFieldErrors}">
+                    <Border Name="FieldBorder"
+                            MinHeight="{StaticResource PropertyFieldHeight}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <DockPanel>
+                            <ContentPresenter Margin="0,0,11,0"
+                                              VerticalAlignment="Center"
+                                              Content="{TemplateBinding InnerRightContent}"
+                                              Cursor="Arrow"
+                                              DockPanel.Dock="Right" />
+                            <local:PropertyFieldPanel StretchesValue="True">
+                                <TextBlock Text="{TemplateBinding Tag}" Theme="{StaticResource PropertyFieldName}" />
+                                <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                              Theme="{StaticResource NoScrollBarsScrollViewerTheme}"
+                                              VerticalScrollBarVisibility="Disabled">
+                                    <Panel>
+                                        <TextBlock HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                   IsVisible="{TemplateBinding Text,
+                                                                               Converter={x:Static StringConverters.IsNullOrEmpty}}"
+                                                   Opacity="0.5"
+                                                   Text="{TemplateBinding PlaceholderText}" />
+                                        <TextPresenter Name="PART_TextPresenter"
+                                                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                       CaretBrush="{TemplateBinding CaretBrush}"
+                                                       CaretIndex="{TemplateBinding CaretIndex}"
+                                                       SelectionBrush="{TemplateBinding SelectionBrush}"
+                                                       SelectionEnd="{TemplateBinding SelectionEnd}"
+                                                       SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                                                       SelectionStart="{TemplateBinding SelectionStart}"
+                                                       Text="{TemplateBinding Text,
+                                                                              Mode=TwoWay}"
+                                                       TextAlignment="{TemplateBinding TextAlignment}" />
+                                    </Panel>
+                                </ScrollViewer>
+                            </local:PropertyFieldPanel>
+                        </DockPanel>
+                    </Border>
+                </DataValidationErrors>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundPointerOver}" />
+        </Style>
+        <Style Selector="^:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushFocused}" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundDisabled}" />
+        </Style>
+    </ControlTheme>
+
     <!--  Several numbers that stay the same, as the corners of a box, are one number.  -->
     <ControlTemplate x:Key="UniformVectorFieldTemplate" TargetType="local:VectorEditorBase">
         <Border Name="FieldBorder"
@@ -265,65 +359,110 @@
         </DockPanel>
     </ControlTemplate>
 
-    <!--  The whole field opens its list, and its list is as wide as the field. The name comes in the Tag.  -->
+    <!--  The whole field opens its list, and its list is as wide as the field. The name comes in the Tag. It lies in a
+          PropertyFieldBorder.  -->
     <ControlTheme x:Key="PropertyFieldComboBox"
                   BasedOn="{StaticResource {x:Type ComboBox}}"
                   TargetType="ComboBox">
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
         <Setter Property="Template">
             <ControlTemplate>
-                <Panel Name="Background" Background="Transparent">
-                    <DockPanel>
-                        <icons:FluentIcon Name="DropDownGlyph"
-                                          Margin="0,0,11,0"
-                                          DockPanel.Dock="Right"
-                                          FontSize="12"
-                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                          Icon="ChevronDown"
-                                          IsHitTestVisible="False" />
-                        <local:PropertyFieldPanel Margin="0,0,10,0">
-                            <TextBlock Name="Name"
-                                       Text="{TemplateBinding Tag}"
-                                       Theme="{StaticResource PropertyFieldName}" />
-                            <ContentPresenter Name="ContentPresenter"
-                                              VerticalContentAlignment="Center"
-                                              Content="{TemplateBinding SelectionBoxItem}"
-                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                                              Foreground="{TemplateBinding Foreground}"
-                                              TextElement.FontWeight="{TemplateBinding FontWeight}" />
-                        </local:PropertyFieldPanel>
-                    </DockPanel>
-                    <Popup Name="PART_Popup"
-                           MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
-                           MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                           InheritsTransform="True"
-                           IsLightDismissEnabled="True"
-                           IsOpen="{TemplateBinding IsDropDownOpen,
-                                                    Mode=TwoWay}"
-                           PlacementTarget="Background"
-                           WindowManagerAddShadowHint="False">
-                        <Border Name="PopupBorder"
-                                Padding="{DynamicResource ComboBoxDropdownBorderPadding}"
-                                HorizontalAlignment="Stretch"
-                                Background="{DynamicResource ComboBoxDropDownBackground}"
-                                BackgroundSizing="InnerBorderEdge"
-                                BorderBrush="{DynamicResource ComboBoxDropDownBorderBrush}"
-                                BorderThickness="{DynamicResource ComboBoxDropdownBorderThickness}"
-                                CornerRadius="{DynamicResource OverlayCornerRadius}">
-                            <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
-                                          IsDeferredScrollingEnabled="{TemplateBinding (ScrollViewer.IsDeferredScrollingEnabled)}"
-                                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
-                                <ItemsPresenter Name="PART_ItemsPresenter"
-                                                Margin="{DynamicResource ComboBoxDropdownContentMargin}"
-                                                ItemsPanel="{TemplateBinding ItemsPanel}" />
-                            </ScrollViewer>
-                        </Border>
-                    </Popup>
-                </Panel>
+                <DataValidationErrors Theme="{StaticResource PropertyFieldErrors}">
+                    <Border Name="FieldBorder"
+                            MinHeight="{TemplateBinding MinHeight}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <Panel>
+                            <DockPanel>
+                                <icons:FluentIcon Name="DropDownGlyph"
+                                                  Margin="0,0,11,0"
+                                                  DockPanel.Dock="Right"
+                                                  FontSize="12"
+                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                  Icon="ChevronDown"
+                                                  IsHitTestVisible="False" />
+                                <local:PropertyFieldPanel Margin="0,0,10,0" StretchesValue="{TemplateBinding IsEditable}">
+                                    <TextBlock Name="Name"
+                                               Text="{TemplateBinding Tag}"
+                                               Theme="{StaticResource PropertyFieldName}" />
+                                    <Panel>
+                                        <!--  Hidden by the style that hides it in every other box that can be typed in.  -->
+                                        <ContentPresenter Name="ContentPresenter"
+                                                          VerticalContentAlignment="Center"
+                                                          Content="{TemplateBinding SelectionBoxItem}"
+                                                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                          Foreground="{TemplateBinding Foreground}"
+                                                          TextElement.FontWeight="{TemplateBinding FontWeight}" />
+                                        <TextBox Name="PART_EditableTextBox"
+                                                 IsVisible="{TemplateBinding IsEditable}"
+                                                 PlaceholderText="{TemplateBinding PlaceholderText}"
+                                                 Text="{TemplateBinding Text,
+                                                                        Mode=TwoWay}"
+                                                 Theme="{StaticResource PropertyFieldTextBox}" />
+                                    </Panel>
+                                </local:PropertyFieldPanel>
+                            </DockPanel>
+                            <Popup Name="PART_Popup"
+                                   MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                                   MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                   InheritsTransform="True"
+                                   IsLightDismissEnabled="True"
+                                   IsOpen="{TemplateBinding IsDropDownOpen,
+                                                            Mode=TwoWay}"
+                                   PlacementTarget="FieldBorder"
+                                   WindowManagerAddShadowHint="False">
+                                <Border Name="PopupBorder"
+                                        Padding="{DynamicResource ComboBoxDropdownBorderPadding}"
+                                        HorizontalAlignment="Stretch"
+                                        Background="{DynamicResource ComboBoxDropDownBackground}"
+                                        BackgroundSizing="InnerBorderEdge"
+                                        BorderBrush="{DynamicResource ComboBoxDropDownBorderBrush}"
+                                        BorderThickness="{DynamicResource ComboBoxDropdownBorderThickness}"
+                                        CornerRadius="{DynamicResource OverlayCornerRadius}">
+                                    <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                                  IsDeferredScrollingEnabled="{TemplateBinding (ScrollViewer.IsDeferredScrollingEnabled)}"
+                                                  VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                                        <ItemsPresenter Name="PART_ItemsPresenter"
+                                                        Margin="{DynamicResource ComboBoxDropdownContentMargin}"
+                                                        ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Panel>
+                    </Border>
+                </DataValidationErrors>
             </ControlTemplate>
         </Setter>
+    </ControlTheme>
+
+    <!--  A choice that is typed too (IsEditable), which is a field by itself.  -->
+    <ControlTheme x:Key="PropertyFieldEditableComboBox"
+                  BasedOn="{StaticResource PropertyFieldComboBox}"
+                  TargetType="ComboBox">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Tag, RelativeSource={RelativeSource Self}}" />
+        <Setter Property="MinHeight" Value="{StaticResource PropertyFieldHeight}" />
+        <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundPointerOver}" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundDisabled}" />
+        </Style>
+        <Style Selector="^ /template/ Border#FieldBorder:focus-within">
+            <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushFocused}" />
+        </Style>
+        <!--  The text itself is not bound, so what is wrong with it is known here.  -->
+        <Style Selector="^:error /template/ TextBox#PART_EditableTextBox">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+        </Style>
     </ControlTheme>
 
     <!--  A field that opens a picker: the whole of it is the button. Its content lays out the name and the value.  -->

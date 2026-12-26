@@ -798,7 +798,7 @@
     <value>Âm thanh</value>
   </data>
   <data name="MasterVolume" xml:space="preserve">
-    <value>Âm lượng chính (%)</value>
+    <value>Âm lượng chính</value>
   </data>
   <data name="Off" xml:space="preserve">
     <value>Tắt</value>

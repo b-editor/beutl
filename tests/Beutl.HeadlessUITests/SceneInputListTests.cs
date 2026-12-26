@@ -186,7 +186,7 @@ public sealed class SceneInputListTests
         using PropertyTabHost propertyTab = await PropertyTabHost.OpenAsync(editor, element);
         await RevealHostTests.UntilSettled(host.View);
         await RowOfAsync(host, input);
-        AssertEditorHeader(host, input, "Opacity Input (%)");
+        AssertEditorHeader(host, input, "Opacity Input");
         await AssertCheckedLinkedItemAsync(propertyTab, shape.Opacity, input, "Opacity Input");
 
         int before = editor.HistoryManager.UndoCount;
@@ -203,7 +203,7 @@ public sealed class SceneInputListTests
             Assert.That(input.Name.Value, Is.EqualTo("Renamed Input"));
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before + 1));
         });
-        await WaitUntilHeaderAsync(host, input, "Renamed Input (%)");
+        await WaitUntilHeaderAsync(host, input, "Renamed Input");
         await AssertCheckedLinkedItemAsync(propertyTab, shape.Opacity, input, "Renamed Input");
     }
 
@@ -267,6 +267,43 @@ public sealed class SceneInputListTests
         await RevealHostTests.UntilSettled(host.View);
         Assert.That(scene.Inputs, Does.Contain(input));
         await RowOfAsync(host, input);
+    }
+
+    // The letters are in a line above the numbers, which the button for the menu moves further in. In a narrow row the name is there.
+    [AvaloniaTest]
+    public async Task An_input_of_four_numbers_has_its_letters_over_them_and_its_grip_beside_its_name()
+    {
+        (Project project, Scene scene, EditViewModel editor) =
+            await TestShell.OpenNewSceneAsync("scene-input-list-table", duration: MediaTime.FromSeconds(6));
+        var box = new RoundedRectShape { CornerRadius = { Value = new Beutl.Media.CornerRadius(8, 12, 100, 4) } };
+        await TestShell.AddElementAsync(editor, () => box, MediaTime.Zero, MediaTime.FromSeconds(5));
+        SceneInput input = SceneInputOperations.Create(scene, [box.CornerRadius], MediaTime.Zero);
+        input.Name.Value = "Corners";
+        SceneInputOperations.Link(input, [box.CornerRadius]);
+        editor.HistoryManager.Commit("test setup");
+
+        using TabHost host = await TabHost.AttachAsync(project, scene, editor, width: 560, height: 1000);
+        await RevealHostTests.UntilSettled(host.View);
+        SceneInputItemView row = await RowOfAsync(host, input);
+        VectorEditorBase field = row.GetVisualDescendants().OfType<VectorEditorBase>().Single();
+        VectorLetters letters = field.GetVisualDescendants().OfType<VectorLetters>().First();
+        double[] numbers = [.. field.GetVisualDescendants().OfType<TextBox>()
+            .Select(number => number.TranslatePoint(new Point(number.Bounds.Width, 0), field)!.Value.X)];
+        Assert.That(VectorFieldPanel.Ends(letters.Bounds.Width, 4, field.FieldRow!), Is.EqualTo(numbers).Within(1));
+        AssertGripIsBesideName(isNarrow: false);
+
+        host.Window.Width = 280;
+        await RevealHostTests.UntilSettled(host.View);
+        AssertGripIsBesideName(isNarrow: true);
+
+        void AssertGripIsBesideName(bool isNarrow)
+        {
+            Assert.That(field.FieldRow!.IsNarrow, Is.EqualTo(isNarrow));
+            TextBlock name = field.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "Corners");
+            Assert.That(MiddleOf(row.FindControl<Border>("dragBorder")!), Is.EqualTo(MiddleOf(name)).Within(1), $"narrow: {isNarrow}");
+        }
+
+        double MiddleOf(Control control) => control.TranslatePoint(new Point(0, control.Bounds.Height / 2), row)!.Value.Y;
     }
 
     [AvaloniaTest]
@@ -914,7 +951,7 @@ public sealed class SceneInputListTests
     private static async Task<FAMenuFlyout> OpenRowMenuAsync(TabHost host, SceneInput input)
     {
         SceneInputItemView row = await RowOfAsync(host, input);
-        return OpenMenu(MenuOf(row));
+        return ClickMoreButton(row);
     }
 
     private static async Task<Popup> OpenConnectionsPopupAsync(TabHost host, SceneInput input)
