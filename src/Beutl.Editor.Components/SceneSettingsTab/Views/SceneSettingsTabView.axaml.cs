@@ -33,6 +33,8 @@ public partial class SceneSettingsTabView : UserControl
         PropertyFieldsPanel.SetSharedRow(channelsField, new SharedRowField(Strings.AudioChannels, ChoiceWidth));
         PropertyFieldsPanel.SetSharedRow(ApplyButton, new SharedRowField(Strings.Apply, ValueWidth: 0));
         PropertyFieldsPanel.SetSharedRow(RevertButton, new SharedRowField(Strings.DiscardChanges, ValueWidth: 0));
+        // They take a drag as the numbers of the property panel do, but none has a range to show.
+        countEditor.ShowsRange = sampleRateEditor.ShowsRange = masterVolumeEditor.ShowsRange = false;
         InputsList.ItemsPanel = FieldLayout.Rows;
         _linkSelection = new PropertyLinkSelectionAttachment(this, linkSelectionPrompt, hasRows: false);
     }

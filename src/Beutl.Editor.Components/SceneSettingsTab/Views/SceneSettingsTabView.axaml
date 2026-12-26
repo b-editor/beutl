@@ -73,10 +73,11 @@
                              Tag="{x:Static lang:Strings.DurationTime}"
                              Text="{Binding DurationInput.Value, Mode=TwoWay}"
                              Theme="{StaticResource PropertyFieldNamedTextBox}" />
-                    <pe:NumberEditor x:Name="countEditor"
-                                     x:TypeArguments="x:Int32"
-                                     EditorStyle="Field"
-                                     Header="{x:Static lang:Strings.Number_of_Layers}" />
+                    <pe:NumberSliderEditor x:Name="countEditor"
+                                           x:TypeArguments="x:Int32"
+                                           EditorStyle="Field"
+                                           Header="{x:Static lang:Strings.Number_of_Layers}"
+                                           Theme="{StaticResource NumberSliderFieldEditorTheme}" />
                 </pev:PropertyFieldsPanel>
             </Border>
 
@@ -84,11 +85,12 @@
                 <StackPanel>
                     <TextBlock Classes="sectionTitle" Text="{x:Static lang:Strings.Audio}" />
                     <pev:PropertyFieldsPanel>
-                        <pe:NumberEditor x:Name="sampleRateEditor"
-                                         x:TypeArguments="x:Int32"
-                                         EditorStyle="Field"
-                                         Header="{x:Static lang:Strings.SampleRate}"
-                                         UnitSymbol="Hz" />
+                        <pe:NumberSliderEditor x:Name="sampleRateEditor"
+                                               x:TypeArguments="x:Int32"
+                                               EditorStyle="Field"
+                                               Header="{x:Static lang:Strings.SampleRate}"
+                                               Theme="{StaticResource NumberSliderFieldEditorTheme}"
+                                               UnitSymbol="Hz" />
                         <Border x:Name="channelsField" Theme="{StaticResource PropertyFieldBorder}">
                             <ComboBox AutomationProperties.Name="{x:Static lang:Strings.AudioChannels}"
                                       ItemsSource="{x:Static converters:EnumIndexConverters.SpeakerLayoutNames}"
@@ -96,11 +98,12 @@
                                       Tag="{x:Static lang:Strings.AudioChannels}"
                                       Theme="{StaticResource PropertyFieldComboBox}" />
                         </Border>
-                        <pe:NumberEditor x:Name="masterVolumeEditor"
-                                         x:TypeArguments="x:Single"
-                                         EditorStyle="Field"
-                                         Header="{x:Static lang:Strings.MasterVolume}"
-                                         UnitSymbol="%" />
+                        <pe:NumberSliderEditor x:Name="masterVolumeEditor"
+                                               x:TypeArguments="x:Single"
+                                               EditorStyle="Field"
+                                               Header="{x:Static lang:Strings.MasterVolume}"
+                                               Theme="{StaticResource NumberSliderFieldEditorTheme}"
+                                               UnitSymbol="%" />
                     </pev:PropertyFieldsPanel>
 
                     <pev:PropertyFieldsPanel Margin="0,16,0,0">

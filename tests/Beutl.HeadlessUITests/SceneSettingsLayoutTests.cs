@@ -6,6 +6,8 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 using Beutl.Editor.Components.SceneSettingsTab.Views;
@@ -131,6 +133,46 @@ public class SceneSettingsLayoutTests
             {
                 Assert.That(scene.MasterVolume.Value, Is.EqualTo(100f));
                 Assert.That(volume.Value, Is.EqualTo(100f));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Every_number_takes_a_drag_anywhere_in_its_field_as_in_the_property_panel()
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("scene-settings-drag");
+        using PointerLockScope pointerLock = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
+        using var model = new SceneSettingsTabViewModel(editor);
+        var view = new SceneSettingsTabView { DataContext = model };
+        var window = new Window { Content = view, Width = 420, Height = 480 };
+        ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            (int Layers, int SampleRate, float Volume) before = (model.LayerCount.Value, model.SampleRate.Value, model.MasterVolume.Value);
+            foreach (string name in new[] { "countEditor", "sampleRateEditor", "masterVolumeEditor" })
+            {
+                ValueSliderField field = view.FindControl<PropertyEditor>(name)!.GetVisualDescendants().OfType<ValueSliderField>().Single();
+                Assert.That(field.ShowsValue, Is.False, $"{name} has no range to show.");
+                Point press = HeadlessTestHelpers.Center(field, window);
+                window.MouseMove(press);
+                window.MouseDown(press, MouseButton.Left);
+                window.MouseMove(press + new Point(4, 0), RawInputModifiers.LeftMouseButton);
+                window.MouseMove(press + new Point(14, 0), RawInputModifiers.LeftMouseButton);
+                window.MouseUp(press + new Point(14, 0), MouseButton.Left);
+                HeadlessTestHelpers.Render();
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(model.LayerCount.Value, Is.GreaterThan(before.Layers));
+                Assert.That(model.SampleRate.Value, Is.GreaterThan(before.SampleRate));
+                Assert.That(model.MasterVolume.Value, Is.GreaterThan(before.Volume));
             });
         }
         finally
