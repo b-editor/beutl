@@ -325,6 +325,7 @@ public sealed class RawScopeNestingAndCaptureOffsetTests
     {
         var domain = new Rect(0, 0, 64, 64);
         using var root = new ContainerRenderNode();
+        // csharpier-ignore
         var scope = new TransformRenderNode(
             new Matrix(
                 1, 0, 0.01f,

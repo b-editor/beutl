@@ -20,6 +20,7 @@ public sealed partial class EqualizerEffect : AudioEffect
     // Center frequencies for each preset (Hz)
     private static readonly float[] s_frequencies5Band = [60f, 230f, 910f, 3600f, 14000f];
 
+    // csharpier-ignore-start
     private static readonly float[] s_frequencies10Band =
     [
         31f, 62f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f
@@ -35,6 +36,7 @@ public sealed partial class EqualizerEffect : AudioEffect
         20f, 25f, 31.5f, 40f, 50f, 63f, 80f, 100f, 125f, 160f, 200f, 250f, 315f, 400f, 500f, 630f, 800f, 1000f,
         1250f, 1600f, 2000f, 2500f, 3150f, 4000f, 5000f, 6300f, 8000f, 10000f, 12500f, 16000f, 20000f
     ];
+    // csharpier-ignore-end
 
     public EqualizerEffect()
     {

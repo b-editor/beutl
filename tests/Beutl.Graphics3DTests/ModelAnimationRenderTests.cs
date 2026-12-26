@@ -184,6 +184,7 @@ public sealed class ModelAnimationRenderTests
 
     private static string WriteAnimatedGltf(string directory)
     {
+        // csharpier-ignore
         float[] positions =
         [
             -0.5f, 0.5f, 0f,

@@ -180,6 +180,7 @@ internal static class GizmoMesh
             new(new Vector3(0, -r, 0), SelectionMarkerColor),
         ];
 
+        // csharpier-ignore
         indices =
         [
             0, 1, 2,  0, 2, 3,  0, 3, 4,  0, 4, 1,
@@ -505,6 +506,7 @@ internal static class GizmoMesh
         }
 
         // 12 triangles (36 indices)
+        // csharpier-ignore
         uint[] cubeIndices =
         [
             0, 2, 1, 0, 3, 2,

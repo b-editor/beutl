@@ -171,6 +171,7 @@ public class ColorMatrixTests
     [Test]
     public void Constructor_StoresAllValues()
     {
+        // csharpier-ignore
         var m = new ColorMatrix(
             1, 2, 3, 4, 5,
             6, 7, 8, 9, 10,

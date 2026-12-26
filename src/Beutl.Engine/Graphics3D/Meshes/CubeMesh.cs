@@ -105,6 +105,7 @@ public sealed partial class CubeMesh : Mesh
 
         // 36 indices (6 per face, 6 faces), wound so each triangle's winding normal points into the cube, as
         // HitTester3D expects of a front face
+        // csharpier-ignore
         indices =
         [
             // Front (Z+)

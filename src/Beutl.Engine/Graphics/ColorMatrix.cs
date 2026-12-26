@@ -14,6 +14,7 @@ public readonly struct ColorMatrix(
     float m41, float m42, float m43, float m44, float m45)
     : IEquatable<ColorMatrix>
 {
+    // csharpier-ignore
     public static ColorMatrix Identity { get; } =
         new ColorMatrix(
             1F, 0F, 0F, 0F, 0F,

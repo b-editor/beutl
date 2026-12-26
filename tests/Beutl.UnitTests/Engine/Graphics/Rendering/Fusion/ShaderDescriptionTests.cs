@@ -668,12 +668,14 @@ public sealed class ShaderDescriptionTests
 
         Assert.Multiple(() =>
         {
+            // csharpier-ignore
             Assert.That(skValues, Is.EqualTo(new float[]
             {
                 1, 0, 0,
                 0, 1, 0,
                 50, 70, 1,
             }));
+            // csharpier-ignore
             Assert.That(numericsValues, Is.EqualTo(new float[]
             {
                 1, 0, 0, 0,

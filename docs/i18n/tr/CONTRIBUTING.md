@@ -27,11 +27,12 @@ gerektiğinde `-f net11.0` kullanın.
 ```bash
 dotnet build Beutl.slnx                                            # build
 dotnet test Beutl.slnx -f net11.0 --settings coverlet.runsettings  # test
-dotnet format Beutl.slnx                                           # format
+dotnet tool restore                                                # CSharpier
+dotnet csharpier format .                                          # format
 ./build.sh <Target>                                                # Nuke (same as CI)
 ```
 
-`dotnet format`, CI'da zorunludur ([Format check](../../../.github/workflows/format-check.yml));
+[CSharpier](https://csharpier.com), CI'da zorunludur ([Format check](../../../.github/workflows/format-check.yml));
 bu yüzden push etmeden önce çalıştırın.
 
 ### Çalıştırma / Hata Ayıklama

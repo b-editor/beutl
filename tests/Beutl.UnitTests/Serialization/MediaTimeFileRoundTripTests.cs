@@ -145,6 +145,7 @@ public sealed class MediaTimeFileRoundTripTests
     public void Times_read_from_TimeSpan_strings_show_the_same_strings_and_keep_their_flicks()
     {
         var random = new Random(2885);
+        // csharpier-ignore
         long[] ticks =
         [
             0, 1, -1, 7, 333_333, 333_334, -12_345_678, 863_999_999_999, 130_000_000_000_000_000,

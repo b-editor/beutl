@@ -40,6 +40,7 @@ public class PreviewFrameOrderIndependenceTests
 
     // A frame already visited stands for a frame-cache hit and takes the UpdateFrame route; a frame
     // reached for the first time is a miss and has to match the baseline picture.
+    // csharpier-ignore
     private static readonly int[] s_scrub =
     [
         0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 3, 4, 5, 6, 7, 8, 9,

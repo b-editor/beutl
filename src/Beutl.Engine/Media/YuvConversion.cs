@@ -7,6 +7,7 @@ public static class YuvConversion
 {
     // Deinterleave 4 BGRA pixels into 4 uint16 lanes placed in low (0..3) or high (4..7) halves of Vector128<ushort>.
     // Indices >= 16 (0x80) zero the destination byte on both x86 (PSHUFB) and ARM64 (TBL).
+    // csharpier-ignore-start
     private static readonly Vector128<byte> s_bLoMask = Vector128.Create(
         (byte)0, 0x80, 4, 0x80, 8, 0x80, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80);
     private static readonly Vector128<byte> s_bHiMask = Vector128.Create(
@@ -29,6 +30,7 @@ public static class YuvConversion
         (byte)0, 0x80, 0x80, 0x80, 0, 0x80, 0x80, 0x80, 1, 0x80, 0x80, 0x80, 1, 0x80, 0x80, 0x80);
     private static readonly Vector128<byte> s_widen2ChromaPairsHi = Vector128.Create(
         (byte)2, 0x80, 0x80, 0x80, 2, 0x80, 0x80, 0x80, 3, 0x80, 0x80, 0x80, 3, 0x80, 0x80, 0x80);
+    // csharpier-ignore-end
 
     // Existing callers default to BT.601 coefficients (same as OpenCV).
 

@@ -65,6 +65,7 @@ public readonly struct Matrix(
     /// <summary>
     /// Returns the multiplicative identity matrix.
     /// </summary>
+    // csharpier-ignore
     public static Matrix Identity { get; } = new Matrix(
         1.0f, 0.0f, 0.0f,
         0.0f, 1.0f, 0.0f,

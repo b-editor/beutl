@@ -72,6 +72,7 @@ public class AnimatedImageReaderTests
     {
         // Two lossless 1 × 1 images with 75 ms and 125 ms delays, looping indefinitely.
         string path = Path.Combine(_directory, "variable.webp");
+        // csharpier-ignore
         File.WriteAllBytes(path,
         [
             .. "RIFF"u8, 132, 0, 0, 0, .. "WEBPVP8X"u8, 10, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0,

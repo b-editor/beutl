@@ -295,6 +295,7 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
     /// </summary>
     internal static Matrix4x4 GetFaceMatrix(int faceIndex)
     {
+        // csharpier-ignore
         return faceIndex switch
         {
             // Row 1 is the derivative by s, row 2 by t, row 3 the constant part and row 4 is zero,

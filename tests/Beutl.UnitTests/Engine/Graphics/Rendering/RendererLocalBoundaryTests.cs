@@ -116,6 +116,7 @@ public class RendererLocalBoundaryTests
         ((Blur)((FilterEffectGroup)rect.FilterEffect.Value!).Children[0]).Sigma.Value = new Size(20, 20);
         // The divisor is 1 - 0.012 * (x - 50) about the rectangle's centre: from 0.4 to 1.6 across its 100 px,
         // and below zero 60 px further right, where the blur still draws.
+        // csharpier-ignore
         rect.Transform.Value = new MatrixTransform(new Matrix(
             1, 0, -0.012f,
             0, 1, 0,

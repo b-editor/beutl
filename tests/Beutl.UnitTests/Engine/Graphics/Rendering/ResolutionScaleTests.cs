@@ -181,6 +181,7 @@ public class ResolutionScaleTests
     {
         using var target = RenderTarget.CreateNull(100, 100);
         using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, 1, 1, new Size(100, 100));
+        // csharpier-ignore
         var perspective = new Matrix(
             1, 0, 0.01f,
             0, 1, 0,

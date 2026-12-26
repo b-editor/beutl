@@ -670,6 +670,7 @@ internal sealed class SpectralNoiseReducer : IReadAheadInput
     // either estimate is within 0.6 dB.
     internal static float GetMinimumBias(int frames, int channels = 2)
     {
+        // csharpier-ignore
         ReadOnlySpan<float> bias =
         [
             1.0000f, 1.0417f, 1.1102f, 1.2112f, 1.3482f, 1.5169f, 1.7042f,

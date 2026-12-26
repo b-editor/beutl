@@ -9,6 +9,7 @@ namespace Beutl.Editor.Services;
 // a truncated sum of these alternating-sign taps overshoots the signal (#3807).
 internal static class TruePeakDetector
 {
+    // csharpier-ignore
     private static readonly float[][] s_phases =
     [
         [

@@ -18,11 +18,12 @@ Beutl は `net11.0` と `net11.0-windows` をデュアルターゲットにし�
 ```bash
 dotnet build Beutl.slnx                                            # ビルド
 dotnet test Beutl.slnx -f net11.0 --settings coverlet.runsettings  # テスト
-dotnet format Beutl.slnx                                           # フォーマット
+dotnet tool restore                                                # CSharpier
+dotnet csharpier format .                                          # フォーマット
 ./build.sh <Target>                                                # Nuke (CI と同等)
 ```
 
-`dotnet format` は CI ([Format check](../../../.github/workflows/format-check.yml)) で強制されるため、プッシュ前に実行してください。
+[CSharpier](https://csharpier.com) は CI ([Format check](../../../.github/workflows/format-check.yml)) で強制されるため、プッシュ前に実行してください。
 
 ### 実行 / デバッグ
 

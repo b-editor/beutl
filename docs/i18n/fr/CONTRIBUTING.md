@@ -27,11 +27,12 @@ lorsqu'un seul framework est nécessaire.
 ```bash
 dotnet build Beutl.slnx                                            # build
 dotnet test Beutl.slnx -f net11.0 --settings coverlet.runsettings  # test
-dotnet format Beutl.slnx                                           # format
+dotnet tool restore                                                # CSharpier
+dotnet csharpier format .                                          # format
 ./build.sh <Target>                                                # Nuke (same as CI)
 ```
 
-`dotnet format` est imposé par la CI ([Format check](../../../.github/workflows/format-check.yml)),
+[CSharpier](https://csharpier.com) est imposé par la CI ([Format check](../../../.github/workflows/format-check.yml)),
 exécutez-le donc avant de pousser.
 
 ### Exécution / Débogage

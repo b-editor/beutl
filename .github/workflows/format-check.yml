@@ -19,6 +19,7 @@ env:
   DOTNET_TieredPGO: "0"
 
 jobs:
+  # The ruleset of main requires a check with this name.
   dotnet-format:
     runs-on: ubuntu-latest
     steps:
@@ -33,15 +34,10 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Run dotnet format
-        run: dotnet format Beutl.slnx --verbosity diagnostic
-
-      - name: Check for formatting changes
+      - name: Check the format
         run: |
-          if ! git diff --quiet; then
-            echo "::error::Formatting issues detected. Please run 'dotnet format' locally and commit the changes."
-            git diff --stat
-            echo "Showing first 200 lines of formatting diff (truncated):"
-            git diff | head -n 200
+          dotnet tool restore
+          if ! dotnet csharpier check .; then
+            echo "::error::Formatting issues detected. Please run 'dotnet tool restore' and 'dotnet csharpier format .' locally and commit the changes."
             exit 1
           fi

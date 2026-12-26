@@ -9,6 +9,7 @@ public class TruePeakDetectorTests
     private const int Taps = 12;
 
     // The BS.1770-5 Annex 2 phases, apart from the detector's table so a changed coefficient also fails.
+    // csharpier-ignore
     private static readonly float[][] s_phases =
     [
         [

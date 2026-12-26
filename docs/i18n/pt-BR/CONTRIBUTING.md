@@ -26,11 +26,12 @@ necessário um único framework.
 ```bash
 dotnet build Beutl.slnx                                            # compilar
 dotnet test Beutl.slnx -f net11.0 --settings coverlet.runsettings  # testar
-dotnet format Beutl.slnx                                           # formatar
+dotnet tool restore                                                # CSharpier
+dotnet csharpier format .                                          # formatar
 ./build.sh <Target>                                                # Nuke (igual à CI)
 ```
 
-O `dotnet format` é exigido na CI ([verificação de formato](../../../.github/workflows/format-check.yml)),
+O [CSharpier](https://csharpier.com) é exigido na CI ([verificação de formato](../../../.github/workflows/format-check.yml)),
 então execute-o antes de enviar.
 
 ### Executar / Depurar

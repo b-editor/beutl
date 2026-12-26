@@ -317,6 +317,7 @@ public sealed class ColorFilterShaderParityTests
         // A non-zero alpha offset is the case a transparency shortcut inside the stage gets wrong: Skia
         // produces a non-zero alpha from a fully transparent pixel, and the RGB offsets survive the
         // re-premultiply. The shader must reproduce that instead of short-circuiting to zero.
+        // csharpier-ignore
         yield return new TestCaseData(
                 "alphaOffsetOnly",
                 new float[]
@@ -330,6 +331,7 @@ public sealed class ColorFilterShaderParityTests
 
         // Alpha offset plus RGB offsets and an asymmetric multiplier: a transparent pixel becomes a visibly
         // colored one, so dropping either offset or transposing the multiplier all diverge here.
+        // csharpier-ignore
         yield return new TestCaseData(
                 "alphaAndColorOffset",
                 new float[]
@@ -343,6 +345,7 @@ public sealed class ColorFilterShaderParityTests
 
         // A negative alpha offset drives the transformed alpha below zero for part of the sweep, where the
         // output clamp - not the shortcut - has to decide the result.
+        // csharpier-ignore
         yield return new TestCaseData(
                 "negativeAlphaOffset",
                 new float[]

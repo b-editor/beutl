@@ -27,11 +27,12 @@ systemu Windows kompilują się w systemie Windows; w systemach Linux/macOS uży
 ```bash
 dotnet build Beutl.slnx                                            # build
 dotnet test Beutl.slnx -f net11.0 --settings coverlet.runsettings  # test
-dotnet format Beutl.slnx                                           # format
+dotnet tool restore                                                # CSharpier
+dotnet csharpier format .                                          # format
 ./build.sh <Target>                                                # Nuke (same as CI)
 ```
 
-`dotnet format` jest wymuszany w CI ([Format check](../../../.github/workflows/format-check.yml)),
+[CSharpier](https://csharpier.com) jest wymuszany w CI ([Format check](../../../.github/workflows/format-check.yml)),
 więc uruchom go przed wypchnięciem zmian.
 
 ### Uruchamianie / debugowanie

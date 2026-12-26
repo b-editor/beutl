@@ -16,7 +16,10 @@ trim_trailing_whitespace = true
 # C# files
 [*.cs]
 charset = utf-8-bom
+max_line_length = 120
 dotnet_diagnostic.AVP2102.severity = suggestion
+# CSharpier formats the code, and some of what it writes breaks this rule.
+dotnet_diagnostic.IDE0055.severity = none
 
 # New line preferences
 csharp_new_line_before_open_brace = all
@@ -31,7 +34,7 @@ csharp_new_line_between_query_expression_clauses = true
 csharp_indent_block_contents = true
 csharp_indent_braces = false
 csharp_indent_case_contents = true
-csharp_indent_case_contents_when_block = true
+csharp_indent_case_contents_when_block = false
 csharp_indent_switch_labels = true
 csharp_indent_labels = one_less_than_current
 

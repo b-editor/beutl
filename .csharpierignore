@@ -1,0 +1,9 @@
+# CSharpier formats the C# code only. XAML Styler (xamlstyler.json) formats the XAML.
+*.axaml
+*.config
+*.csproj
+*.props
+*.slnx
+*.targets
+*.xaml
+*.xml
