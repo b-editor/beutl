@@ -621,7 +621,7 @@ Se capturaron {1} fotogramas (se descartaron {2}).</value>
     <value>Actualizaciones de extensiones incluidas ({0})</value>
   </data>
   <data name="FlowInputMissingDrawable" xml:space="preserve">
-    <value>No hay nada que dibujar en el intervalo de {0}. Arrastra un texto, una forma, una imagen o un vídeo a su marco en la línea de tiempo.</value>
+    <value>{0} necesita un objeto visual. Colócalo en una capa inferior de modo que los clips se solapen. Añade o activa un Portal antes de este operador y ajusta la Cantidad del Portal para incluir esa capa.</value>
   </data>
   <data name="FlowInputMissingObject3D" xml:space="preserve">
     <value>{0} necesita un objeto 3D. Colócalo en una capa inferior de modo que los clips se solapen. Añade o activa un Portal antes de este operador y ajusta la Cantidad del Portal para incluir esa capa.</value>

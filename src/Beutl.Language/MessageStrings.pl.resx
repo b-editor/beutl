@@ -622,7 +622,7 @@ Kopie lokalne nadal można otworzyć.</value>
     <value>Dołączone aktualizacje rozszerzeń ({0})</value>
   </data>
   <data name="FlowInputMissingDrawable" xml:space="preserve">
-    <value>W zakresie {0} nie ma nic do narysowania. Przeciągnij tekst, kształt, obraz lub film do ramki na osi czasu.</value>
+    <value>{0} wymaga obiektu wizualnego. Umieść go na warstwie poniżej, tak aby klipy się nakładały. Dodaj lub włącz Portal przed tym operatorem, a następnie ustaw Liczbę Portalu tak, aby obejmowała tę warstwę.</value>
   </data>
   <data name="FlowInputMissingObject3D" xml:space="preserve">
     <value>{0} wymaga obiektu 3D. Umieść go na warstwie poniżej, tak aby klipy się nakładały. Dodaj lub włącz Portal przed tym operatorem, a następnie ustaw Liczbę Portalu tak, aby obejmowała tę warstwę.</value>

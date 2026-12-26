@@ -622,13 +622,13 @@ Você ainda pode abrir as cópias locais.</value>
     <value>Atualizações de extensões incluídas ({0})</value>
   </data>
   <data name="FlowInputMissingDrawable" xml:space="preserve">
-    <value>Não há nada para desenhar no intervalo de {0}. Arraste um texto, uma forma, uma imagem ou um vídeo para o quadro na linha do tempo.</value>
+    <value>{0} precisa de um objeto visual. Coloque um em uma camada abaixo para que os clipes se sobreponham. Adicione ou ative um Portal antes deste operador e depois defina a Quantidade do Portal para incluir essa camada.</value>
   </data>
   <data name="FlowInputMissingObject3D" xml:space="preserve">
-    <value>Não há nenhum objeto 3D em {0}. Arraste um para o quadro na linha do tempo.</value>
+    <value>{0} precisa de um objeto 3D. Coloque um em uma camada abaixo para que os clipes se sobreponham. Adicione ou ative um Portal antes deste operador e depois defina a Quantidade do Portal para incluir essa camada.</value>
   </data>
   <data name="FlowInputMissingSound" xml:space="preserve">
-    <value>Não há nenhum som em {0}. Arraste um para o quadro na linha do tempo.</value>
+    <value>{0} precisa de um objeto de áudio. Coloque um em uma camada abaixo para que os clipes se sobreponham. Adicione ou ative um Portal antes deste operador e depois defina a Quantidade do Portal para incluir essa camada.</value>
   </data>
   <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
     <value>Não foi possível voltar para '{0}'. Ele ainda está carregado; selecione um projeto para continuar.</value>
