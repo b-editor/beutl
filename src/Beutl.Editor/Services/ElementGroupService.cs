@@ -104,7 +104,7 @@ internal sealed class ElementGroupService : IElementGroupService
         (int Row, TimeRange Range)[] times =
             [.. moving.Select(element => (Array.BinarySearch(rows, element.ZIndex.Value), element.Range.AddStart(deltaStart)))];
         if (row is { } taken
-                ? !GroupRoom.CanInsert(scene, taken, rows.Length, moving)
+                ? !GroupRoom.CanInsert(scene, target, taken, rows.Length, moving)
                 : !GroupRoom.CanMake(scene, target, rows.Length, moving, times))
         {
             return false;
@@ -165,9 +165,10 @@ internal sealed class ElementGroupService : IElementGroupService
 
         if (target is not { } found) return null;
 
+        // The rows close up, and the anchor goes on the one where it is dropped.
         int[] rows = GroupRoom.GetRows(scene, moving);
-        int first = Math.Max(found.Layer + 1, rows[0] + deltaLayer);
-        return GroupRoom.CanInsert(scene, first, rows.Length, moving) ? (found.Element, first) : null;
+        int first = Math.Max(found.Layer + 1, layer - Array.BinarySearch(rows, anchor.ZIndex.Value));
+        return GroupRoom.CanInsert(scene, found, first, rows.Length, moving) ? (found.Element, first) : null;
     }
 
     public bool FitToContent(Scene scene, Element element)

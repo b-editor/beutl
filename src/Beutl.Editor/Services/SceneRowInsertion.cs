@@ -37,10 +37,13 @@ internal sealed class SceneRowInsertion
         }
     }
 
-    // A move of an element whose file recovery keeps would not be saved. Locks do not matter: locked rows stay as they are
-    // but for their number.
-    public bool CanApply => !_scene.Children.Any(element =>
-        element.IsRecoveryProtected && !_leaving.Contains(element) && _moved.ContainsKey(element.ZIndex.Value));
+    // A move of an element whose file recovery keeps would not be saved, and a group whose rows an expression counts would
+    // lose its last ones. Locks do not matter: locked rows stay as they are but for their number.
+    public bool CanApply
+        => !_scene.Children.Any(element =>
+               element.IsRecoveryProtected && !_leaving.Contains(element) && _moved.ContainsKey(element.ZIndex.Value))
+           && _scene.GroupElements.All(group =>
+               group.CanResize || _leaving.Contains(group.Element) || GetRows(group) == Math.Max(group.Portal.Count.Value, 0));
 
     public int GetRow(int row) => _moved.GetValueOrDefault(row, row);
 

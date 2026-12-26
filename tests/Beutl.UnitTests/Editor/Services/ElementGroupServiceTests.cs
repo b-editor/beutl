@@ -2,6 +2,7 @@
 using Beutl.Configuration;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics3D;
@@ -371,6 +372,36 @@ public class ElementGroupServiceTests
         timeline.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsLocked = { Value = true } });
         Assert.That(Service(timeline).FindTakenRows(timeline.Scene, [x], x, MediaTime.Zero, -2), Is.Null);
         Assert.That(Service(timeline).FindTakenRows(timeline.Scene, [x], x, MediaTime.Zero, -3), Is.Not.Null);
+    }
+
+    [Test]
+    public void TheElementUnderThePointerGoesOnTheRowThereWhenTheRowsCloseUp()
+    {
+        using var timeline = new GroupTestTimeline("g@0+3 0-4, a@1 0-4, b@2 0-4, c@3 0-4, x@5 0-4, y@8 0-4");
+        ElementGroupService service = Service(timeline);
+        Element[] elements = timeline["x", "y"];
+        (Element Group, int Row)? place = service.FindTakenRows(timeline.Scene, elements, timeline["y"], MediaTime.Zero, -5);
+        Assert.That(place, Is.EqualTo((timeline["g"], 2)));
+        Assert.That(service.PutInto(timeline.Scene, timeline["g"], elements, MediaTime.Zero, 2), Is.True);
+        Assert.That(timeline.ToString(), Is.EqualTo("g@0+5 0-4, a@1 0-4, x@2 0-4, y@3 0-4, b@4 0-4, c@5 0-4"));
+    }
+
+    // Another row in the group, or one that it grows by, would leave its last one out.
+    [TestCase("g@0+2 0-4, a@1 0-4, b@2 0-4, x@4 0-4", "g", -2)]
+    [TestCase("o@0+3 0-9, g@1+2 0-9, a@2 0-9, b@3 0-9, x@5 0-4", "o", -2)]
+    [TestCase("o@0+2 0-9, g@1+1 0-9, a@2 0-9, other@3 0-20, x@5 0-4", "o", -2)]
+    public void AGroupWhoseRowsAnExpressionCountsMakesNoRoom(string elements, string counted, int rows)
+    {
+        using var timeline = new GroupTestTimeline(elements);
+        Element x = timeline["x"];
+        ElementGroupService service = Service(timeline);
+        Assert.That(service.FindTakenRows(timeline.Scene, [x], x, MediaTime.Zero, rows), Is.Not.Null);
+
+        var count = (IExpressionProperty<int>)timeline[counted].Objects.OfType<PortalObject>().Single().Count;
+        count.Expression = Expression.Create<int>("2");
+        Assert.That(service.FindTakenRows(timeline.Scene, [x], x, MediaTime.Zero, rows), Is.Null);
+        Assert.That(service.PutInto(timeline.Scene, timeline["g"], [x], MediaTime.Zero, x.ZIndex.Value + rows), Is.False);
+        Assert.That(timeline.ToString(), Is.EqualTo(elements));
     }
 
     [Test]
