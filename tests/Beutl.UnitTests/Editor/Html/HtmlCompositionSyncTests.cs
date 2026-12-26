@@ -5591,32 +5591,51 @@ public sealed class HtmlCompositionSyncTests
         Assert.That((TimeOf(pasted), TimeOf(pastedSound), TimeOf(sound)), Is.EqualTo(((5d, 4d), (5d, 4d), (0d, 4d))));
     }
 
-    // The lock says that the sound was following the file, which nothing else remembers once the scene is opened again.
+    // Two pictures start there, and the sound lasts as long as the other one.
     [Test]
-    public void A_locked_sound_goes_on_being_the_one_that_follows_after_the_scene_is_opened_again()
+    public void A_sound_that_another_picture_at_its_start_fits_is_that_ones_after_the_scene_is_opened_again()
     {
         HtmlCompositionSync sync = PlaceMedia();
         Element picture = At("demo"), sound = At("demo (audio)");
         _scene.Groups.Clear();
         int layer = picture.ZIndex.Value + 3;
-        Element[] copy = [Paste(picture, 5, layer: layer), Paste(sound, 5, layer: layer + 1)];
+        Element[] copy = [Paste(picture, 0, length: 3, layer: layer), Paste(sound, 0, length: 3, layer: layer + 1)];
         // Of two pictures that nothing else tells apart, the one that is named for the clip is the one that follows.
         copy[0].Name.Value = "demo 2";
+        _scene.RemoveChild(sound);
         sync.Flush();
-        sound.IsLocked.Value = true;
-        File.WriteAllText(_media, Edit(File.ReadAllText(_media), DemoTimes, Timing(5, 4)));
-        sync.Reconcile(_media);
         Guid[] copied = [.. copy.Select(element => element.Id.Value)];
         Array.ForEach(copy, element => element.Uri = _host.GetElementUri(element));
         SaveAndReload();
-        sync = Follow();
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(5, 4)));
 
-        File.WriteAllText(_media, Edit(File.ReadAllText(_media), Timing(5, 4), Timing(5, 3)));
-        sync.Reconcile(_media);
+        Follow();
 
-        Assert.That(
-            copied.Select(id => TimeOf(_scene.Children.Single(e => e.Id.Value == id))),
-            Is.All.EqualTo((5d, 4d)), "the copy and its sound stay as they were");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TimeOf(At("demo")), Is.EqualTo((5d, 4d)));
+            Assert.That(copied.Select(id => TimeOf(_scene.Children.Single(e => e.Id.Value == id))), Is.All.EqualTo((0d, 3d)));
+        }
+    }
+
+    // No other picture of the clip starts there, so its length does not make it another's.
+    [Test]
+    public void A_sound_that_was_trimmed_alone_goes_on_following_after_the_scene_is_opened_again()
+    {
+        const string More = """<video id="more" src="b.mp4" data-start="0" data-duration="5" data-track-index="3"></video></div>""";
+        HtmlCompositionSync sync = PlaceMediaWith(Edit(MediaComposition, "</div>", More));
+        Element picture = At("demo"), sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        Element other = Paste(picture, 7, layer: picture.ZIndex.Value + 3);
+        sound.Length.Value = MediaTime.FromSeconds(3);
+        sync.Flush();
+        other.Uri = _host.GetElementUri(other);
+        SaveAndReload();
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), DemoTimes, Timing(5, 4)));
+
+        Follow();
+
+        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((5d, 4d)));
     }
 
     [Test]
@@ -5641,6 +5660,21 @@ public sealed class HtmlCompositionSyncTests
         sync.Reconcile(_media);
 
         Assert.That((TimeOf(pasted), TimeOf(sound), OffsetOf(sound)), Is.EqualTo(((5d, 4d), (0d, 4d), 1d)));
+    }
+
+    [Test]
+    public void A_sound_stays_where_it_is_when_its_picture_is_pasted_at_another_time()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        _scene.RemoveChild(picture);
+        Element pasted = Paste(picture, 6);
+        sync.Flush();
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), Timing(6, 4), Timing(5, 4)));
+        sync.Reconcile(_media);
+
+        Assert.That((TimeOf(pasted), TimeOf(sound)), Is.EqualTo(((5d, 4d), (0d, 4d))));
     }
 
     // Before the composition is first read, its sound has never followed the file: it is where the file has the clip, while the picture has been moved.
@@ -5678,6 +5712,149 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(File.ReadAllText(_media), Is.EqualTo(later));
         sync.Reconcile(_media);
         Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((6d, 4d)));
+    }
+
+    // While its picture is gone, a sound that was put away from it is the element of the clip, which the file moves.
+    [Test]
+    public void The_sound_that_was_put_away_follows_the_file_while_its_picture_is_gone()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        sound.Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+        Delete("demo");
+        sync.Flush();
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), Timing(2, 4), Timing(5, 4)));
+        sync.Reconcile(_media);
+
+        Assert.That(TimeOf(sound), Is.EqualTo((5d, 4d)));
+    }
+
+    // A length that is only a guess is not where the sound was, so nothing says that it was trimmed.
+    [Test]
+    public void No_length_is_written_for_the_sound_that_is_left_of_a_video_whose_file_says_none()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        string unsaid = Edit(MediaComposition, DemoTimes, "data-start=\"0\"");
+        File.WriteAllText(_media, unsaid);
+        sync.Reconcile(_media);
+        Delete("demo");
+        sync.Flush();
+
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(unsaid));
+    }
+
+    // What undo does not give a sound with its picture is over with that, and the file moves the sound again afterwards.
+    [Test]
+    public void A_sound_that_was_put_away_follows_the_file_again_once_its_picture_is_back()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        _host.History = history.History;
+        sound.Start.Value = MediaTime.FromSeconds(2);
+        history.History.Commit();
+        _scene.RemoveChild(picture);
+        history.History.Commit();
+        history.History.Undo();
+        sync.Flush();
+
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(5, 4)));
+        sync.Reconcile(_media);
+
+        Assert.That((TimeOf(picture), TimeOf(sound)), Is.EqualTo(((5d, 4d), (5d, 4d))));
+    }
+
+    [Test]
+    public void The_sound_that_is_left_of_a_video_takes_it_over_once()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        Delete("demo");
+        sync.Flush();
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), "data-volume=\"0.5\"", "data-volume=\"0.8\""));
+        // Something else goes before the file is read, so it is written with what has taken a clip over.
+        Delete("logo");
+        sync.Flush();
+        sync.Reconcile(_media);
+
+        Assert.That(sound.Objects.OfType<SourceSound>().Single().Gain.Value, Is.EqualTo(80f).Within(0.01));
+    }
+
+    // The lock keeps the sound in the scene, but the clip has no sound any longer that could stand for it.
+    [Test]
+    public void A_picture_pasted_at_another_time_is_written_beside_a_locked_sound_of_a_video_that_has_no_audio_any_longer()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo");
+        _scene.Groups.Clear();
+        At("demo (audio)").IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(MediaComposition, " data-has-audio=\"true\"", ""));
+        sync.Reconcile(_media);
+        _scene.RemoveChild(picture);
+        sync.Flush();
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), DemoTimes, Timing(5, 4)));
+        sync.Reconcile(_media);
+        Element pasted = Paste(picture, 0);
+        sync.Flush();
+        sync.Reconcile(_media);
+
+        Assert.That(TimeOf(pasted), Is.EqualTo((0d, 4d)));
+    }
+
+    // What was the clip itself is no picture's, so the lock on it says that it was following.
+    [Test]
+    public void A_locked_sound_that_was_the_audio_clip_is_the_sound_of_the_video_that_the_file_makes_it_again()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        const string Audio = """<audio id="demo" src="a.mp4" data-start="0" data-duration="4" data-media-start="1" data-volume="0.5" data-track-index="1"></audio>""";
+        File.WriteAllText(_media, Edit(MediaComposition, DemoVideo, Audio));
+        sync.Reconcile(_media);
+        sound.IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+        sound.IsLocked.Value = false;
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(3, 4)));
+        sync.Reconcile(_media);
+
+        Assert.That(TimeOf(sound), Is.EqualTo((3d, 4d)));
+    }
+
+    // The page goes on drawing a video whose file was not local, once it names one that is, and the sound that comes then is the picture's.
+    [Test]
+    public void A_copy_of_the_sound_of_a_video_that_the_page_draws_stays_where_it_is_when_the_sound_is_deleted()
+    {
+        HtmlCompositionSync sync = PlaceMediaWith(Edit(MediaComposition, "src=\"a.mp4\"", "src=\"https://example.com/a.mp4\""));
+        File.WriteAllText(_media, MediaComposition);
+        sync.Reconcile(_media);
+        Element sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        Element copy = Paste(sound, 5);
+        _scene.RemoveChild(sound);
+        sync.Flush();
+
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+
+        Assert.That((TimeOf(At("demo")), TimeOf(copy)), Is.EqualTo(((2d, 4d), (5d, 4d))));
+    }
+
+    [Test]
+    public void The_sound_of_a_video_whose_picture_is_locked_goes_on_following_beside_another_video_after_the_scene_is_opened_again()
+    {
+        const string More = """<video id="more" src="b.mp4" data-start="2" data-duration="3" data-has-audio="true" data-track-index="3"></video></div>""";
+        HtmlCompositionSync sync = PlaceMediaWith(Edit(MediaComposition, "</div>", More));
+        At("demo").IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+        SaveAndReload();
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), Timing(2, 4), Timing(3, 4)));
+        Follow();
+
+        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((3d, 4d)));
     }
 
     [Test]

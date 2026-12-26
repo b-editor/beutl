@@ -372,10 +372,9 @@ internal sealed partial class HtmlCompositionSync
                 if (clip.Kind == HtmlClipKind.Video)
                 {
                     // The picture is the element of the clip, and the sound that comes with it is another, which can be what was changed. Where the picture
-                    // was deleted, the sound is the element of the clip.
-                    Element? picture = primary.Content == HtmlElementContent.Sound ? null : element;
+                    // was deleted, the sound is the element of the clip, and both.
                     Element? sound = tied.FirstOrDefault(t => t.ClipId == id && t.Content == HtmlElementContent.Sound && !t.IsOfAnotherPiece)?.Element;
-                    edit = EditVideoMedia(edit, clip, picture, sound, follows);
+                    edit = EditVideoMedia(edit, clip, element, sound, follows);
                 }
                 else
                 {
@@ -409,9 +408,9 @@ internal sealed partial class HtmlCompositionSync
 
     // The offset and the speed of a video are the file's for the picture and for the sound alike, and the gain is the sound's. Whichever
     // of the two has left what the file says is the one that was changed (the picture first, when both have); the other is to follow it.
-    private static HtmlClipEdit EditVideoMedia(HtmlClipEdit edit, HtmlClipInfo clip, Element? picture, Element? soundElement, List<MediaFollow> follows)
+    private static HtmlClipEdit EditVideoMedia(HtmlClipEdit edit, HtmlClipInfo clip, Element picture, Element? soundElement, List<MediaFollow> follows)
     {
-        SourceVideo? video = picture?.Objects.OfType<SourceVideo>().FirstOrDefault();
+        SourceVideo? video = picture.Objects.OfType<SourceVideo>().FirstOrDefault();
         Sound? sound = soundElement?.Objects.OfType<Sound>().FirstOrDefault();
         double fileStart = clip.MediaStart ?? 0;
         double fileRate = clip.PlaybackRate is > 0 ? clip.PlaybackRate.Value : 1;
@@ -424,11 +423,7 @@ internal sealed partial class HtmlCompositionSync
             edit = edit with { Volume = sound.Gain.Value / 100d };
         }
 
-        if (picture is not null)
-        {
-            follows.Add(new MediaFollow(picture, start, rate));
-        }
-
+        follows.Add(new MediaFollow(picture, start, rate));
         if (soundElement is not null)
         {
             follows.Add(new MediaFollow(soundElement, start, rate));

@@ -95,9 +95,9 @@ internal sealed partial class HtmlCompositionSync
                 continue;
             }
 
-            // A sound whose own picture was deleted has followed the file beside it, so only where it has been put since is the file's: its offset, speed
-            // and volume would replace what somebody else has made of the file.
-            bool isLeftByItsPicture = own is null && _followers.GetValueOrDefault((item.ClipId, element.Id.Value))?.Picture == last.Element;
+            // A sound whose own picture is gone has followed the file beside it, so only where it has been put since is the file's: its offset, speed and
+            // volume would replace what somebody else has made of the file.
+            bool isLeftByItsPicture = _followers.GetValueOrDefault((item.ClipId, element.Id.Value))?.Picture == last.Element;
             DirtyKinds kinds = !isLeftByItsPicture && clip.Kind is HtmlClipKind.Video or HtmlClipKind.Audio ? DirtyKinds.Media : DirtyKinds.None;
             // The file as it was last read or written tells where such a sound was: the place of the clip is older where a lock kept the picture from it.
             (MediaTime start, MediaTime length) = (last.Start, last.Length);
@@ -125,14 +125,7 @@ internal sealed partial class HtmlCompositionSync
             if (isLeftByItsPicture)
             {
                 // Whether it had been put away from that picture, which undo brings back without it then.
-                if (kinds != DirtyKinds.None)
-                {
-                    placement.PutAway[item.ClipId] = element.Id.Value;
-                }
-                else
-                {
-                    placement.PutAway.Remove(item.ClipId);
-                }
+                placement.PutAway[item.ClipId] = kinds == DirtyKinds.None ? Guid.Empty : element.Id.Value;
             }
 
             takeovers.Add((item.ClipId, element.Id.Value));
@@ -148,7 +141,7 @@ internal sealed partial class HtmlCompositionSync
     // The sound that follows the file for the video of a clip, or null.
     private static Element? FindSound(HtmlClipInfo clip, List<HtmlCompositionElements.TiedElement> tied)
         => clip.HasAudio
-            ? tied.FirstOrDefault(t => t.ClipId == clip.Id && t.Content == HtmlElementContent.Sound && !t.IsOfAnotherPiece)?.Element
+            ? tied.FirstOrDefault(t => t.ClipId == clip.Id && t.Content == HtmlElementContent.Sound)?.Element
             : null;
 
     // Where the file had a clip when it was last read or written, or null before that.
