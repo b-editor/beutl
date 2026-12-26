@@ -204,6 +204,7 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
 
         if (context is PropertyEditorViewModel viewModel)
         {
+            editor.Classes.Set(PropertyEditor.NamedClass, viewModel.RowName is not null);
             editor.Header = viewModel.HeaderWithoutUnit;
             editor[!PropertyFieldPanel.MixedTextProperty] = viewModel.ValueDifference
                 .Select(difference => difference is null ? null : Strings.PropertyPanel_Mixed)
@@ -281,11 +282,7 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
                     editor.FieldName, string.Join(' ', numbers.Letters), numbers.Letters.Length,
                     context is PropertyEditorViewModel { PropertyAdapter: IAnimatablePropertyAdapter })
                 : null);
-        PropertyFieldsPanel.SetSharedRow(
-            field,
-            editor.SharedValueWidth is { } valueWidth
-                ? new SharedRowField(editor.FieldName, valueWidth, StartsPair(context))
-                : null);
+        PropertyFieldsPanel.SetSharedRow(field, PropertyFieldsPanel.CreateSharedRow(editor, StartsPair(context)));
     }
 
     private static bool StartsPair(IPropertyEditorContext context)

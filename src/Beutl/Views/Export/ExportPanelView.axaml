@@ -131,22 +131,19 @@
             </Border>
         </DataTemplate>
         <DataTemplate x:DataType="vm:ExportTextFieldViewModel">
-            <Border Theme="{StaticResource PropertyFieldBorder}" ToolTip.Tip="{Binding Tip}">
-                <DockPanel Margin="0,0,11,0">
+            <TextBox PlaceholderText="{x:Static lang:ExportStrings.Automatic}"
+                     Tag="{Binding Name}"
+                     Text="{Binding Text.Value, UpdateSourceTrigger=LostFocus}"
+                     Theme="{StaticResource PropertyFieldNamedTextBox}"
+                     ToolTip.Tip="{Binding Tip}">
+                <TextBox.InnerRightContent>
                     <TextBlock Margin="4,0,0,0"
                                VerticalAlignment="Center"
-                               DockPanel.Dock="Right"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                IsVisible="{Binding ShowsUnit.Value}"
                                Text="{Binding Unit}" />
-                    <propertyEditors:PropertyFieldPanel StretchesValue="True">
-                        <TextBlock Text="{Binding Name}" Theme="{StaticResource PropertyFieldName}" />
-                        <TextBox PlaceholderText="{x:Static lang:ExportStrings.Automatic}"
-                                 Text="{Binding Text.Value, UpdateSourceTrigger=LostFocus}"
-                                 Theme="{StaticResource PropertyFieldTextBox}" />
-                    </propertyEditors:PropertyFieldPanel>
-                </DockPanel>
-            </Border>
+                </TextBox.InnerRightContent>
+            </TextBox>
         </DataTemplate>
         <DataTemplate x:DataType="vm:ExportEditorFieldViewModel">
             <local:ExportEditorHost Editor="{Binding Editor}" />
@@ -439,14 +436,10 @@
                                             Content="{x:Static lang:ExportStrings.Reset}" />
                                 </Grid>
 
-                                <Border Theme="{StaticResource PropertyFieldBorder}">
-                                    <propertyEditors:PropertyFieldPanel Margin="0,0,11,0" StretchesValue="True">
-                                        <TextBlock Text="{x:Static lang:ExportStrings.FileName}" Theme="{StaticResource PropertyFieldName}" />
-                                        <TextBox x:Name="fileName"
-                                                 Text="{Binding FileName.Value}"
-                                                 Theme="{StaticResource PropertyFieldTextBox}" />
-                                    </propertyEditors:PropertyFieldPanel>
-                                </Border>
+                                <TextBox x:Name="fileName"
+                                         Tag="{x:Static lang:ExportStrings.FileName}"
+                                         Text="{Binding FileName.Value}"
+                                         Theme="{StaticResource PropertyFieldNamedTextBox}" />
                                 <Border Theme="{StaticResource PropertyFieldBorder}">
                                     <Button Click="ChooseFolderClick"
                                             Theme="{StaticResource PropertyFieldButton}"

@@ -569,6 +569,20 @@ public sealed partial class ElementPanelTests
             => panel.Window.MouseMove(line.TranslatePoint(new Point(line.Bounds.Width * part, 5), panel.Window)!.Value);
     }
 
+    // A text has no button while it has nothing to say, and nothing opens at a hidden control.
+    [AvaloniaTest]
+    public async Task The_menu_of_a_field_without_a_button_opens_the_expression_editor()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new TextBlock { Text = { Value = "words" } });
+        PropertyEditor field = panel.Field(((TextBlock)panel.Object).Text);
+        PropertyEditorMenu menu = field.GetVisualDescendants().OfType<PropertyEditorMenu>().Single();
+        Assert.That(menu.IsVisible, Is.False);
+
+        menu.FindMenuItem("editExpressionItem")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+        HeadlessTestHelpers.Render(2);
+        Assert.That(panel.Window.OpenedPopups.Count(popup => popup.Child is ExpressionEditorFlyoutPresenter), Is.EqualTo(1));
+    }
+
     [AvaloniaTest]
     public async Task Every_property_is_one_page_further_and_can_be_searched()
     {

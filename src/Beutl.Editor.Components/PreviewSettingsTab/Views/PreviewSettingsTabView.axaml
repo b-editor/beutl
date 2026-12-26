@@ -7,6 +7,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:models="using:Beutl.Models"
              xmlns:pe="using:Beutl.Controls.PropertyEditors"
+             xmlns:pev="using:Beutl.Editor.Components.PropertyEditors.Views"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:viewModel="using:Beutl.Editor.Components.PreviewSettingsTab.ViewModels"
              d:DesignHeight="600"
@@ -14,206 +15,189 @@
              x:CompileBindings="True"
              x:DataType="viewModel:PreviewSettingsTabViewModel"
              mc:Ignorable="d">
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Beutl.Editor.Components/ElementPropertyTab/Views/PropertySectionStyles.axaml" />
+        <!--  Beside one with a message below it, a field keeps its height.  -->
+        <Style Selector="pev|PropertyFieldsPanel &gt; :is(Control)">
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <!--  What turns a section on and off, in the place of the button that other titles have.  -->
+        <Style Selector="ToggleSwitch.sectionSwitch">
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Theme" Value="{StaticResource CompactToggleSwitchStyle}" />
+        </Style>
+        <!--  Whose choices are too long to share a row.  -->
+        <Style Selector="ItemsControl.rows">
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="8" />
+                </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ItemsControl.fields">
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <pev:PropertyFieldsPanel />
+                </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
     <ScrollViewer>
-        <StackPanel Margin="0,0,4,0"
-                    Grid.IsSharedSizeScope="True"
-                    Orientation="Vertical">
+        <StackPanel>
+            <Border Classes="section first">
+                <pev:PropertyFieldsPanel>
+                    <!--  Disabled during playback, which would rebuild the renderer; hidden without IPreviewRenderQuality.  -->
+                    <Border x:Name="renderQualityField"
+                            IsVisible="{CompiledBinding IsRenderQualityAvailable}"
+                            Theme="{StaticResource PropertyFieldBorder}"
+                            ToolTip.Tip="{x:Static lang:Strings.PreviewRenderQuality_Tip}">
+                        <ComboBox AutomationProperties.Name="{x:Static lang:Strings.PreviewRenderQuality}"
+                                  IsEnabled="{CompiledBinding !IsPlaying.Value}"
+                                  ItemsSource="{CompiledBinding PreviewScaleOptions}"
+                                  SelectedItem="{CompiledBinding PreviewScale.Value}"
+                                  Tag="{x:Static lang:Strings.PreviewRenderQuality}"
+                                  Theme="{StaticResource PropertyFieldComboBox}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:RenderScale">
+                                    <TextBlock Text="{CompiledBinding Converter={x:Static converters:RenderScaleNameConverter.Instance}}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </Border>
+                    <Border x:Name="sourceField" Theme="{StaticResource PropertyFieldBorder}">
+                        <ComboBox AutomationProperties.Name="{x:Static lang:Strings.PreviewSource}"
+                                  SelectedIndex="{CompiledBinding PreviewSourceMode.Value}"
+                                  Tag="{x:Static lang:Strings.PreviewSource}"
+                                  Theme="{StaticResource PropertyFieldComboBox}">
+                            <ComboBoxItem Content="{x:Static lang:Strings.PreviewSourcePreferProxy}" />
+                            <ComboBoxItem Content="{x:Static lang:Strings.PreviewSourceForceOriginal}" />
+                        </ComboBox>
+                    </Border>
+                </pev:PropertyFieldsPanel>
+            </Border>
 
-            <!--  Disabled during playback, which would rebuild the renderer; hidden without IPreviewRenderQuality.  -->
-            <Grid Margin="8,8,8,0"
-                  ColumnDefinitions="*,Auto"
-                  IsVisible="{CompiledBinding IsRenderQualityAvailable}">
-                <TextBlock VerticalAlignment="Center"
-                           Text="{x:Static lang:Strings.PreviewRenderQuality}"
-                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
-                <ComboBox Grid.Column="1"
-                          MinWidth="120"
-                          IsEnabled="{CompiledBinding !IsPlaying.Value}"
-                          ItemsSource="{CompiledBinding PreviewScaleOptions}"
-                          SelectedItem="{CompiledBinding PreviewScale.Value}"
-                          ToolTip.Tip="{x:Static lang:Strings.PreviewRenderQuality_Tip}">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="models:RenderScale">
-                            <TextBlock Text="{CompiledBinding Converter={x:Static converters:RenderScaleNameConverter.Instance}}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-            </Grid>
-
-            <Grid Margin="8,16,8,0" ColumnDefinitions="*,Auto">
-                <TextBlock VerticalAlignment="Center"
-                           Text="{x:Static lang:Strings.PreviewSource}"
-                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
-                <ComboBox Grid.Column="1"
-                          MinWidth="120"
-                          SelectedIndex="{CompiledBinding PreviewSourceMode.Value}">
-                    <ComboBoxItem Content="{x:Static lang:Strings.PreviewSourcePreferProxy}" />
-                    <ComboBoxItem Content="{x:Static lang:Strings.PreviewSourceForceOriginal}" />
-                </ComboBox>
-            </Grid>
-
-            <Grid Margin="8,16,8,0" ColumnDefinitions="*,Auto">
-                <TextBlock VerticalAlignment="Center"
-                           Text="{x:Static lang:Strings.OnionSkin}"
-                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
-                <ToggleSwitch Grid.Column="1"
-                              Classes="left"
-                              IsChecked="{CompiledBinding IsOnionSkinEnabled.Value}"
-                              Theme="{StaticResource CompactToggleSwitchStyle}" />
-            </Grid>
-
-            <ItemsControl IsEnabled="{CompiledBinding IsOnionSkinEnabled.Value}" ItemsSource="{CompiledBinding OnionSkinProperties}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <ContentControl Content="{Binding Converter={StaticResource ViewModelToViewConverter}}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <Border Classes="section">
+                <StackPanel>
+                    <Grid>
+                        <TextBlock Classes="sectionTitle" Text="{x:Static lang:Strings.OnionSkin}" />
+                        <ToggleSwitch AutomationProperties.Name="{x:Static lang:Strings.OnionSkin}"
+                                      Classes="left sectionSwitch"
+                                      IsChecked="{CompiledBinding IsOnionSkinEnabled.Value}" />
+                    </Grid>
+                    <ItemsControl Classes="fields"
+                                  IsEnabled="{CompiledBinding IsOnionSkinEnabled.Value}"
+                                  ItemTemplate="{StaticResource FieldTemplate}"
+                                  ItemsSource="{CompiledBinding OnionSkinProperties}" />
+                </StackPanel>
+            </Border>
 
             <!--  The editor settings page edits the same settings.  -->
-            <Grid Margin="8,16,8,0" ColumnDefinitions="*,Auto">
-                <TextBlock VerticalAlignment="Center"
-                           Text="{x:Static lang:Strings.PreviewGuides}"
-                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
-                <ToggleSwitch x:Name="GuidesToggle"
-                              Grid.Column="1"
-                              Classes="left"
-                              IsChecked="{CompiledBinding Guides.IsEnabled.Value}"
-                              Theme="{StaticResource CompactToggleSwitchStyle}" />
-            </Grid>
-
-            <StackPanel x:Name="GuideSettings"
-                        Margin="8,4,8,0"
-                        IsEnabled="{CompiledBinding Guides.IsEnabled.Value}"
-                        Spacing="4">
-                <ItemsControl ItemsSource="{CompiledBinding Guides.Kinds}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <!--  A label longer than the minimum width ends where its check box does, so the gap comes from the panel.  -->
-                            <WrapPanel ItemSpacing="8" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="viewModel:PreviewGuideKindItem">
-                            <CheckBox MinWidth="140"
-                                      Content="{CompiledBinding DisplayName}"
-                                      IsChecked="{CompiledBinding IsChecked.Value}" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock VerticalAlignment="Center" Text="{x:Static lang:Strings.PreviewGuide_Color}" />
-                    <pe:SimpleColorPickerButton Grid.Column="1"
-                                                IsAlphaEnabled="False"
-                                                Color="{CompiledBinding Guides.Color.Value, Mode=TwoWay}" />
-                </Grid>
-
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                    <TextBlock VerticalAlignment="Center" Text="{x:Static lang:Strings.PreviewGuide_Opacity}" />
-                    <Slider Grid.Column="1"
-                            Width="120"
-                            IsSnapToTickEnabled="True"
-                            Maximum="1"
-                            Minimum="0"
-                            TickFrequency="0.05"
-                            Value="{CompiledBinding Guides.Opacity.Value}" />
-                    <TextBlock Grid.Column="2"
-                               MinWidth="36"
-                               VerticalAlignment="Center"
-                               Text="{CompiledBinding Guides.Opacity.Value, StringFormat={}{0:P0}}" />
-                </Grid>
-
-                <Grid ColumnDefinitions="*,Auto"
-                      IsEnabled="{CompiledBinding Guides.IsGridEnabled.Value}"
-                      RowDefinitions="Auto,Auto"
-                      RowSpacing="4">
-                    <TextBlock VerticalAlignment="Center" Text="{x:Static lang:Strings.PreviewGuide_GridColumns}" />
-                    <NumericUpDown Grid.Column="1"
-                                   MinWidth="120"
-                                   FormatString="F0"
-                                   Maximum="{x:Static viewModel:PreviewGuideSettingsViewModel.GridMaxCells}"
-                                   Minimum="1"
-                                   Value="{Binding Guides.GridColumns.Value}" />
-                    <TextBlock Grid.Row="1"
-                               VerticalAlignment="Center"
-                               Text="{x:Static lang:Strings.PreviewGuide_GridRows}" />
-                    <NumericUpDown Grid.Row="1"
-                                   Grid.Column="1"
-                                   MinWidth="120"
-                                   FormatString="F0"
-                                   Maximum="{x:Static viewModel:PreviewGuideSettingsViewModel.GridMaxCells}"
-                                   Minimum="1"
-                                   Value="{Binding Guides.GridRows.Value}" />
-                </Grid>
-
-                <StackPanel IsEnabled="{CompiledBinding Guides.IsAspectRatioEnabled.Value}" Spacing="4">
-                    <TextBlock Text="{x:Static lang:Strings.PreviewGuide_AspectRatios}" />
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
-                        <TextBox x:Name="AspectRatiosBox"
-                                 Text="{CompiledBinding Guides.AspectRatios.Value}"
-                                 ToolTip.Tip="{x:Static lang:Strings.PreviewGuide_AspectRatios_Tip}" />
-                        <ComboBox Grid.Column="1"
-                                  MinWidth="120"
-                                  ItemsSource="{CompiledBinding Guides.Presets}"
-                                  PlaceholderText="{x:Static lang:Strings.PreviewGuide_Preset}"
-                                  SelectedItem="{CompiledBinding Guides.SelectedPreset.Value}" />
+            <Border Classes="section">
+                <StackPanel>
+                    <Grid>
+                        <TextBlock Classes="sectionTitle" Text="{x:Static lang:Strings.PreviewGuides}" />
+                        <ToggleSwitch x:Name="GuidesToggle"
+                                      AutomationProperties.Name="{x:Static lang:Strings.PreviewGuides}"
+                                      Classes="left sectionSwitch"
+                                      IsChecked="{CompiledBinding Guides.IsEnabled.Value}" />
                     </Grid>
+                    <StackPanel x:Name="GuideSettings"
+                                IsEnabled="{CompiledBinding Guides.IsEnabled.Value}"
+                                Spacing="8">
+                        <ItemsControl x:Name="GuideKinds"
+                                      Classes="fields"
+                                      ItemsSource="{CompiledBinding Guides.Kinds}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="viewModel:PreviewGuideKindItem">
+                                    <pe:BooleanEditor EditorStyle="Field"
+                                                      Header="{CompiledBinding DisplayName}"
+                                                      Value="{CompiledBinding IsChecked.Value}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <pev:PropertyFieldsPanel>
+                            <pe:ColorEditor EditorStyle="Field"
+                                            Header="{x:Static lang:Strings.PreviewGuide_Color}"
+                                            IsAlphaEnabled="False"
+                                            Value="{CompiledBinding Guides.Color.Value}" />
+                            <pe:NumberSliderEditor x:Name="guideOpacityEditor"
+                                                   x:TypeArguments="x:Double"
+                                                   EditorStyle="Field"
+                                                   Header="{x:Static lang:Strings.PreviewGuide_Opacity}"
+                                                   UnitSymbol="%" />
+                        </pev:PropertyFieldsPanel>
+                        <ItemsControl Classes="fields"
+                                      IsEnabled="{CompiledBinding Guides.IsGridEnabled.Value}"
+                                      ItemTemplate="{StaticResource FieldTemplate}"
+                                      ItemsSource="{CompiledBinding GridProperties}" />
+                        <pev:PropertyFieldsPanel>
+                            <TextBox x:Name="AspectRatiosBox"
+                                     IsEnabled="{CompiledBinding Guides.IsAspectRatioEnabled.Value}"
+                                     Tag="{x:Static lang:Strings.PreviewGuide_AspectRatios}"
+                                     Text="{CompiledBinding Guides.AspectRatios.Value}"
+                                     Theme="{StaticResource PropertyFieldNamedTextBox}"
+                                     ToolTip.Tip="{x:Static lang:Strings.PreviewGuide_AspectRatios_Tip}" />
+                            <Border x:Name="presetField" Theme="{StaticResource PropertyFieldBorder}">
+                                <ComboBox AutomationProperties.Name="{x:Static lang:Strings.PreviewGuide_Preset}"
+                                          IsEnabled="{CompiledBinding Guides.IsAspectRatioEnabled.Value}"
+                                          ItemsSource="{CompiledBinding Guides.Presets}"
+                                          SelectedItem="{CompiledBinding Guides.SelectedPreset.Value}"
+                                          Tag="{x:Static lang:Strings.PreviewGuide_Preset}"
+                                          Theme="{StaticResource PropertyFieldComboBox}" />
+                            </Border>
+                        </pev:PropertyFieldsPanel>
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
+            </Border>
 
-            <Grid Margin="8,16,8,0" ColumnDefinitions="*,Auto">
-                <TextBlock VerticalAlignment="Center"
-                           Text="{x:Static lang:Strings.FrameCache}"
-                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
-                <ToggleSwitch Grid.Column="1"
-                              Classes="left"
-                              IsChecked="{CompiledBinding IsFrameCacheEnabled.Value}"
-                              Theme="{StaticResource CompactToggleSwitchStyle}" />
-            </Grid>
-
-            <ItemsControl IsEnabled="{CompiledBinding IsFrameCacheEnabled.Value}" ItemsSource="{CompiledBinding FrameCacheProperties}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <ContentControl Content="{Binding Converter={StaticResource ViewModelToViewConverter}}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <Border Classes="section">
+                <StackPanel>
+                    <Grid>
+                        <TextBlock Classes="sectionTitle" Text="{x:Static lang:Strings.FrameCache}" />
+                        <ToggleSwitch AutomationProperties.Name="{x:Static lang:Strings.FrameCache}"
+                                      Classes="left sectionSwitch"
+                                      IsChecked="{CompiledBinding IsFrameCacheEnabled.Value}" />
+                    </Grid>
+                    <ItemsControl Classes="rows"
+                                  IsEnabled="{CompiledBinding IsFrameCacheEnabled.Value}"
+                                  ItemTemplate="{StaticResource FieldTemplate}"
+                                  ItemsSource="{CompiledBinding FrameCacheProperties}" />
+                </StackPanel>
+            </Border>
 
             <!--  Disabled during playback, like the render quality: the renderer only takes new node cache options
                   once playback releases the render thread.  -->
-            <Grid Margin="8,16,8,0" ColumnDefinitions="*,Auto">
-                <TextBlock VerticalAlignment="Center"
-                           Text="{x:Static lang:SettingsStrings.NodeCache}"
-                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
-                <ToggleSwitch x:Name="NodeCacheToggle"
-                              Grid.Column="1"
-                              Classes="left"
-                              IsChecked="{CompiledBinding IsNodeCacheEnabled.Value}"
-                              IsEnabled="{CompiledBinding !IsPlaying.Value}"
-                              Theme="{StaticResource CompactToggleSwitchStyle}" />
-            </Grid>
-
-            <ui:FAInfoBar Margin="8,8,8,0"
-                        IsClosable="False"
-                        IsOpen="{CompiledBinding IsNodeCacheEnabled.Value}"
-                        Message="{x:Static lang:SettingsStrings.NodeCacheWarning}"
-                        Severity="Warning" />
-
-            <ItemsControl x:Name="NodeCacheLimits" ItemsSource="{CompiledBinding NodeCacheProperties}">
-                <ItemsControl.IsEnabled>
-                    <MultiBinding Converter="{x:Static BoolConverters.And}">
-                        <Binding Path="IsNodeCacheEnabled.Value" />
-                        <Binding Converter="{x:Static BoolConverters.Not}" Path="IsPlaying.Value" />
-                    </MultiBinding>
-                </ItemsControl.IsEnabled>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <ContentControl Content="{Binding Converter={StaticResource ViewModelToViewConverter}}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
+            <Border Classes="section">
+                <StackPanel>
+                    <Grid>
+                        <TextBlock Classes="sectionTitle" Text="{x:Static lang:SettingsStrings.NodeCache}" />
+                        <ToggleSwitch x:Name="NodeCacheToggle"
+                                      AutomationProperties.Name="{x:Static lang:SettingsStrings.NodeCache}"
+                                      Classes="left sectionSwitch"
+                                      IsChecked="{CompiledBinding IsNodeCacheEnabled.Value}"
+                                      IsEnabled="{CompiledBinding !IsPlaying.Value}" />
+                    </Grid>
+                    <ui:FAInfoBar Margin="0,0,0,8"
+                                  IsClosable="False"
+                                  IsOpen="{CompiledBinding IsNodeCacheEnabled.Value}"
+                                  IsVisible="{CompiledBinding IsNodeCacheEnabled.Value}"
+                                  Message="{x:Static lang:SettingsStrings.NodeCacheWarning}"
+                                  Severity="Warning" />
+                    <ItemsControl x:Name="NodeCacheLimits"
+                                  Classes="fields"
+                                  ItemTemplate="{StaticResource FieldTemplate}"
+                                  ItemsSource="{CompiledBinding NodeCacheProperties}">
+                        <ItemsControl.IsEnabled>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="IsNodeCacheEnabled.Value" />
+                                <Binding Converter="{x:Static BoolConverters.Not}" Path="IsPlaying.Value" />
+                            </MultiBinding>
+                        </ItemsControl.IsEnabled>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

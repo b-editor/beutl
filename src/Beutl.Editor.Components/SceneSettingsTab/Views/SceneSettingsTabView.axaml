@@ -18,115 +18,138 @@
              x:DataType="viewModel:SceneSettingsTabViewModel"
              mc:Ignorable="d">
     <UserControl.Styles>
+        <StyleInclude Source="avares://Beutl.Editor.Components/ElementPropertyTab/Views/PropertySectionStyles.axaml" />
         <Style Selector="ItemsControl > ContentPresenter">
             <Setter Property="(controls:ImplicitMotion.AnimatesOffset)" Value="True" />
             <Setter Property="(controls:ImplicitMotion.Duration)" Value="{x:Static pev:ExpandTransitionHelper.DefaultDuration}" />
+        </Style>
+        <Style Selector="ComboBox#FrameRateComboBox /template/ TextBox#PART_EditableTextBox">
+            <Setter Property="InnerRightContent">
+                <Template>
+                    <TextBlock Margin="4,0,0,0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="fps" />
+                </Template>
+            </Setter>
+        </Style>
+        <Style Selector=":is(pe|PropertyEditor)#sampleRateEditor /template/ TextBlock#UnitText">
+            <Setter Property="Margin" Value="4,0,0,0" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <!--  Beside one with a message below it, a field keeps its height.  -->
+        <Style Selector="pev|PropertyFieldsPanel &gt; :is(Control)">
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style Selector="Button.action">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
         </Style>
     </UserControl.Styles>
     <ScrollViewer x:Name="SettingsScrollViewer"
                   BringIntoViewOnFocusChange="True"
                   HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="4">
-            <pe:Vector2Editor x:Name="sizeEditor"
-                              x:TypeArguments="x:Int32"
-                              Margin="4,8,4,0"
-                              FirstHeader="{x:Static lang:Strings.Width}"
-                              Header="{x:Static lang:Strings.Size}"
-                              SecondHeader="{x:Static lang:Strings.Height}" />
+        <StackPanel>
+            <Border Classes="section first">
+                <pev:PropertyFieldsPanel>
+                    <pe:Vector2Editor x:Name="sizeEditor"
+                                      x:TypeArguments="x:Int32"
+                                      EditorStyle="Field"
+                                      FirstHeader="{x:Static lang:Strings.Width}"
+                                      Header="{x:Static lang:Strings.Size}"
+                                      SecondHeader="{x:Static lang:Strings.Height}" />
+                    <ComboBox x:Name="FrameRateComboBox"
+                              IsEditable="True"
+                              ItemsSource="{Binding FrameRates}"
+                              Tag="{x:Static lang:Strings.FrameRate}"
+                              Text="{Binding FrameRateInput.Value, Mode=TwoWay}"
+                              Theme="{StaticResource PropertyFieldEditableComboBox}" />
+                    <TextBox x:Name="StartInputTextBox"
+                             Tag="{x:Static lang:Strings.StartTime}"
+                             Text="{Binding StartInput.Value, Mode=TwoWay}"
+                             Theme="{StaticResource PropertyFieldNamedTextBox}" />
+                    <TextBox x:Name="DurationInputTextBox"
+                             Tag="{x:Static lang:Strings.DurationTime}"
+                             Text="{Binding DurationInput.Value, Mode=TwoWay}"
+                             Theme="{StaticResource PropertyFieldNamedTextBox}" />
+                    <pe:NumberEditor x:Name="countEditor"
+                                     x:TypeArguments="x:Int32"
+                                     EditorStyle="Field"
+                                     Header="{x:Static lang:Strings.Number_of_Layers}" />
+                </pev:PropertyFieldsPanel>
+            </Border>
 
-            <TextBlock Margin="8,8,8,0" Text="{x:Static lang:Strings.StartTime}" />
-            <TextBox x:Name="StartInputTextBox" Margin="8,0" Text="{Binding StartInput.Value, Mode=TwoWay}" />
+            <Border Classes="section">
+                <StackPanel>
+                    <TextBlock Classes="sectionTitle" Text="{x:Static lang:Strings.Audio}" />
+                    <pev:PropertyFieldsPanel>
+                        <pe:NumberEditor x:Name="sampleRateEditor"
+                                         x:TypeArguments="x:Int32"
+                                         EditorStyle="Field"
+                                         Header="{x:Static lang:Strings.SampleRate}"
+                                         UnitSymbol="Hz" />
+                        <Border x:Name="channelsField" Theme="{StaticResource PropertyFieldBorder}">
+                            <ComboBox AutomationProperties.Name="{x:Static lang:Strings.AudioChannels}"
+                                      ItemsSource="{x:Static converters:EnumIndexConverters.SpeakerLayoutNames}"
+                                      SelectedIndex="{Binding ChannelLayout.Value, Mode=TwoWay, Converter={x:Static converters:EnumIndexConverters.SpeakerLayouts}}"
+                                      Tag="{x:Static lang:Strings.AudioChannels}"
+                                      Theme="{StaticResource PropertyFieldComboBox}" />
+                        </Border>
+                        <pe:NumberEditor x:Name="masterVolumeEditor"
+                                         x:TypeArguments="x:Single"
+                                         EditorStyle="Field"
+                                         Header="{x:Static lang:Strings.MasterVolume}"
+                                         UnitSymbol="%" />
+                    </pev:PropertyFieldsPanel>
 
-            <TextBlock Margin="8,8,8,0" Text="{x:Static lang:Strings.DurationTime}" />
-            <TextBox x:Name="DurationInputTextBox" Margin="8,0" Text="{Binding DurationInput.Value, Mode=TwoWay}" />
+                    <pev:PropertyFieldsPanel Margin="0,16,0,0">
+                        <Button x:Name="ApplyButton"
+                                usage:UsageTracking.Feature="SceneSettings.Apply"
+                                Classes="accent action"
+                                Command="{Binding Apply}">
+                            <TextBlock Text="{x:Static lang:Strings.Apply}" TextAlignment="Center" TextWrapping="Wrap" />
+                        </Button>
+                        <Button x:Name="RevertButton"
+                                usage:UsageTracking.Feature="SceneSettings.Revert"
+                                Classes="action"
+                                Command="{Binding Revert}">
+                            <TextBlock Text="{x:Static lang:Strings.DiscardChanges}" TextAlignment="Center" TextWrapping="Wrap" />
+                        </Button>
+                    </pev:PropertyFieldsPanel>
+                </StackPanel>
+            </Border>
 
-            <pe:NumberEditor x:Name="countEditor"
-                             x:TypeArguments="x:Int32"
-                             Margin="4,8,4,0"
-                             EditorStyle="Compact"
-                             Header="{x:Static lang:Strings.Number_of_Layers}" />
-
-            <TextBlock Margin="8,8,8,0" Text="{x:Static lang:Strings.FrameRate}" />
-            <Grid Margin="8,0" ColumnDefinitions="*,Auto">
-                <ComboBox x:Name="FrameRateComboBox"
-                          HorizontalAlignment="Stretch"
-                          IsEditable="True"
-                          ItemsSource="{Binding FrameRates}"
-                          Text="{Binding FrameRateInput.Value, Mode=TwoWay}" />
-                <Panel Grid.Column="1"
-                       Height="32"
-                       VerticalAlignment="Top">
-                    <TextBlock Margin="8,0,0,0"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="fps" />
-                </Panel>
-            </Grid>
-
-            <pe:NumberEditor x:Name="sampleRateEditor"
-                             x:TypeArguments="x:Int32"
-                             Margin="4,8,4,0"
-                             EditorStyle="Compact"
-                             Header="{x:Static lang:Strings.SampleRate}" />
-
-            <TextBlock Margin="8,8,8,0" Text="{x:Static lang:Strings.AudioChannels}" />
-            <ComboBox Margin="8,0"
-                      HorizontalAlignment="Stretch"
-                      ItemsSource="{x:Static converters:EnumIndexConverters.SpeakerLayoutNames}"
-                      SelectedIndex="{Binding ChannelLayout.Value, Mode=TwoWay, Converter={x:Static converters:EnumIndexConverters.SpeakerLayouts}}" />
-
-            <pe:NumberEditor x:Name="masterVolumeEditor"
-                             x:TypeArguments="x:Single"
-                             Margin="4,8,4,0"
-                             EditorStyle="Compact"
-                             Header="{x:Static lang:Strings.MasterVolume}" />
-
-            <WrapPanel x:Name="ActionButtons" Margin="8" ItemSpacing="4" LineSpacing="4">
-                <Button x:Name="ApplyButton"
-                        usage:UsageTracking.Feature="SceneSettings.Apply"
-                        Classes="accent"
-                        Command="{Binding Apply}">
-                    <TextBlock Text="{x:Static lang:Strings.Apply}" TextAlignment="Center" TextWrapping="Wrap" />
-                </Button>
-                <Button x:Name="RevertButton"
-                        usage:UsageTracking.Feature="SceneSettings.Revert"
-                        Command="{Binding Revert}">
-                    <TextBlock Text="{x:Static lang:Strings.DiscardChanges}" TextAlignment="Center" TextWrapping="Wrap" />
-                </Button>
-            </WrapPanel>
-
-            <StackPanel x:Name="InputsSection" Margin="0,8,0,0" Spacing="4">
-                <controls:ToolTabBar x:Name="InputsToolBar">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{x:Static lang:Strings.SceneInputs}" Theme="{StaticResource ToolTabBarTitleTextBlockTheme}" />
+            <Border x:Name="InputsSection" Classes="section">
+                <StackPanel>
+                    <Grid>
+                        <TextBlock Classes="sectionTitle" Text="{x:Static lang:Strings.SceneInputs}" />
                         <Button x:Name="AddInputButton"
-                                Grid.Column="1"
-                                Click="AddInput_Click"
-                                Theme="{StaticResource ToolTabBarIconButtonTheme}"
                                 AutomationProperties.Name="{x:Static lang:Strings.AddSceneInput}"
+                                Classes="sectionButton"
+                                Click="AddInput_Click"
+                                Theme="{StaticResource TransparentButton}"
                                 ToolTip.Tip="{x:Static lang:Strings.AddSceneInput}">
-                            <icons:FluentIcon FontSize="16" Icon="Add" />
+                            <icons:FluentIcon Icon="Add" />
                         </Button>
                     </Grid>
-                </controls:ToolTabBar>
-                <controls:RevealHost x:Name="linkSelectionPrompt" />
-                <ItemsControl x:Name="InputsList"
-                              controls:ItemsMotion.RevealsAddedItems="True"
-                              ItemsSource="{Binding Inputs.Items}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="viewModel:SceneInputItemViewModel">
-                            <local:SceneInputItemView />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock x:Name="InputsEmptyText"
-                           Margin="8,4,8,8"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                           IsVisible="{Binding Inputs.IsEmpty.Value}"
-                           Text="{x:Static lang:MessageStrings.SceneInputs_Empty}"
-                           TextWrapping="Wrap" />
-            </StackPanel>
+                    <controls:RevealHost x:Name="linkSelectionPrompt" />
+                    <ItemsControl x:Name="InputsList"
+                                  controls:ItemsMotion.RevealsAddedItems="True"
+                                  ItemsSource="{Binding Inputs.Items}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="viewModel:SceneInputItemViewModel">
+                                <local:SceneInputItemView />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="InputsEmptyText"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               IsVisible="{Binding Inputs.IsEmpty.Value}"
+                               Text="{x:Static lang:MessageStrings.SceneInputs_Empty}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

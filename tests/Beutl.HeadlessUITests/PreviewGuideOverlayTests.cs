@@ -25,6 +25,7 @@ using Beutl.ViewModels;
 using Beutl.ViewModels.SettingsPages;
 using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
+using static Beutl.HeadlessUITests.PropertyLinkTestSupport;
 using BtlBitmap = Beutl.Media.Bitmap;
 using BtlMatrix = Beutl.Graphics.Matrix;
 
@@ -273,6 +274,7 @@ public class PreviewGuideOverlayTests
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("preview-guides-tab");
         Config.PreviewGuideKinds.Value = PreviewGuideKinds.TitleSafe;
+        Config.PreviewGuideOpacity.Value = 0.8f;
         Config.IsPreviewGuideEnabled.Value = true;
 
         using var vm = new PreviewSettingsTabViewModel(editor);
@@ -284,10 +286,21 @@ public class PreviewGuideOverlayTests
             HeadlessTestHelpers.Render();
             HeadlessCapture.SaveIfRequested(window, nameof(PreviewGuideOverlayTests), "preview-settings-tab");
 
-            CheckBox diagonals = view.GetVisualDescendants().OfType<CheckBox>()
-                .Single(box => Equals(box.Content, Strings.PreviewGuide_Diagonals));
-            diagonals.IsChecked = true;
-            Assert.That(Config.PreviewGuideKinds.Value, Is.EqualTo(PreviewGuideKinds.TitleSafe | PreviewGuideKinds.Diagonals));
+            HeadlessTestHelpers.Click(Field<BooleanEditor>(Strings.PreviewGuide_CustomGrid));
+            Assert.That(Config.PreviewGuideKinds.Value, Is.EqualTo(PreviewGuideKinds.TitleSafe | PreviewGuideKinds.CustomGrid));
+
+            NumberEditor<double> opacity = Field<NumberEditor<double>>(Strings.PreviewGuide_Opacity);
+            Assert.That(opacity.Value, Is.EqualTo(80));
+            await TypeNumberAsync(window, opacity, "25");
+            await TypeNumberAsync(window, Field<NumberEditor<int>>(Strings.PreviewGuide_GridColumns), "8");
+            await TypeNumberAsync(window, Field<NumberEditor<int>>(Strings.PreviewGuide_GridRows), "6");
+            Field<ColorEditor>(Strings.PreviewGuide_Color).Value = Avalonia.Media.Colors.Cyan;
+            Assert.Multiple(() =>
+            {
+                Assert.That(Config.PreviewGuideOpacity.Value, Is.EqualTo(0.25f));
+                Assert.That((Config.PreviewGuideGridColumns.Value, Config.PreviewGuideGridRows.Value), Is.EqualTo((8, 6)));
+                Assert.That(Config.PreviewGuideColor.Value, Is.EqualTo("#FF00FFFF"));
+            });
 
             ToggleSwitch toggle = view.FindControl<ToggleSwitch>("GuidesToggle")!;
             toggle.IsChecked = false;
@@ -299,62 +312,9 @@ public class PreviewGuideOverlayTests
         {
             window.Close();
         }
-    }
 
-    // A label longer than a check box's minimum width (アクションセーフ, Área segura de acción) used to end
-    // exactly where the next check box began.
-    [AvaloniaTest]
-    public async Task Guide_labels_leave_a_gap_before_the_next_check_box()
-    {
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("preview-guides-spacing");
-        Config.IsPreviewGuideEnabled.Value = true;
-        CultureInfo previousUiCulture = CultureInfo.CurrentUICulture;
-        var gaps = new List<string>();
-        try
-        {
-            foreach (CultureInfo culture in LocalizeService.Instance.SupportedCultures())
-            {
-                CultureInfo.CurrentUICulture = culture;
-                using var vm = new PreviewSettingsTabViewModel(editor);
-                var view = new PreviewSettingsTabView { DataContext = vm };
-                var window = new Window { Content = view, Width = 620, Height = 900 };
-                window.Show();
-                try
-                {
-                    HeadlessTestHelpers.Render();
-                    HeadlessCapture.SaveIfRequested(window, nameof(PreviewGuideOverlayTests), $"guide-kinds-{culture.Name}");
-
-                    WrapPanel panel = view.FindControl<StackPanel>("GuideSettings")!
-                        .GetVisualDescendants().OfType<WrapPanel>().First();
-                    CheckBox[] boxes = panel.GetVisualDescendants().OfType<CheckBox>().ToArray();
-                    Assert.That(boxes, Has.Length.EqualTo(vm.Guides.Kinds.Count), culture.Name);
-
-                    for (int i = 0; i + 1 < boxes.Length; i++)
-                    {
-                        Point next = boxes[i + 1].TranslatePoint(default, panel)!.Value;
-                        if (next.Y > boxes[i].TranslatePoint(default, panel)!.Value.Y)
-                            continue; // the next box starts a new line
-
-                        Avalonia.Controls.TextBlock label = boxes[i].GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>()
-                            .Single(text => text.Text == (string)boxes[i].Content!);
-                        double labelEnd = label.TranslatePoint(new Point(label.TextLayout.WidthIncludingTrailingWhitespace, 0), panel)!.Value.X;
-                        double gap = next.X - labelEnd;
-                        gaps.Add($"{culture.Name} {label.Text}: {gap:0.#}");
-                        Assert.That(gap, Is.GreaterThanOrEqualTo(6),
-                            $"{culture.Name}: '{label.Text}' runs up to the next check box");
-                    }
-                }
-                finally
-                {
-                    window.Close();
-                }
-            }
-        }
-        finally
-        {
-            CultureInfo.CurrentUICulture = previousUiCulture;
-            TestContext.Out.WriteLine(string.Join(Environment.NewLine, gaps));
-        }
+        T Field<T>(string name) where T : PropertyEditor
+            => view.GetVisualDescendants().OfType<T>().Single(field => field.FieldName == name);
     }
 
     [AvaloniaTest]

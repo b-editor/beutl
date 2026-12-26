@@ -798,7 +798,7 @@
     <value>Аудио</value>
   </data>
   <data name="MasterVolume" xml:space="preserve">
-    <value>Общая громкость (%)</value>
+    <value>Общая громкость</value>
   </data>
   <data name="Off" xml:space="preserve">
     <value>Выкл.</value>

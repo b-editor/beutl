@@ -221,6 +221,8 @@ internal sealed partial class VectorFieldPanel : Panel
     private void PlaceInTable(double width)
     {
         bool hasButton = Menu.DesiredSize.Width > 0;
+        // More than the button for keyframes can follow the numbers.
+        width -= Math.Max(Menu.DesiredSize.Width - MenuWidth, 0);
         TableRow row = GetTableRow(this) ?? FindTable(Count, width + 2 * Border, _name, hasButton);
         if (hasButton && row.End < Inset + MenuWidth) row = row with { End = Inset + MenuWidth };
         if (Editor is { } editor) editor.FieldRow = row;

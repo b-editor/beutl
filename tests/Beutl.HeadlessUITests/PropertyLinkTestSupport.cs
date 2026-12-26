@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -112,6 +113,18 @@ internal static class PropertyLinkTestSupport
         button.ContextFlyout!.ShowAt(button);
         HeadlessTestHelpers.Render(2);
         return (FAMenuFlyout)button.ContextFlyout;
+    }
+
+    // Opens the menu of a field that has a button for it at its end.
+    public static FAMenuFlyout ClickMoreButton(Control row)
+    {
+        HeadlessTestHelpers.Click(row.GetVisualDescendants().OfType<Button>().Single(button =>
+            button.IsEffectivelyVisible && AutomationProperties.GetName(button) == Strings.MoreActions));
+        HeadlessTestHelpers.Render(2);
+        var flyout = (FAMenuFlyout)row.GetVisualDescendants().OfType<PropertyEditor>()
+            .First(editor => editor.IsEffectivelyVisible && editor.ContextFlyout is not null).ContextFlyout!;
+        Assert.That(flyout.IsOpen, Is.True, "The button at the end of a row opens its menu.");
+        return flyout;
     }
 
     public static void OpenSubmenu(FAMenuFlyoutSubItem submenu)

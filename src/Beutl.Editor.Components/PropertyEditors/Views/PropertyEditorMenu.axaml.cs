@@ -42,6 +42,7 @@ public sealed partial class PropertyEditorMenu : UserControl
     private IDisposable? _componentSubscription;
     private IDisposable? _linkFailureSubscription;
     private IDisposable? _fieldSubscription;
+    private Control? _field;
     private ExpressionEditorFlyout? _expressionFlyout;
     private int _deinterlaceProbeVersion;
     private bool _menuInitialized;
@@ -117,6 +118,7 @@ public sealed partial class PropertyEditorMenu : UserControl
     // menu of its text box, which a right press on any other field must not start to edit.
     internal void OpenFrom(Control field)
     {
+        _field = field;
         field.ContextFlyout = MenuFlyout;
         field.AddHandler(PointerPressedEvent, (_, e) =>
         {
@@ -246,6 +248,10 @@ public sealed partial class PropertyEditorMenu : UserControl
     }
 
     private FAMenuFlyout MenuFlyout => (FAMenuFlyout)menuButton.ContextFlyout!;
+
+    // What the windows that the menu opens are placed at. The button of a field is hidden while it has nothing to say, and
+    // nothing opens at a hidden control.
+    private Control WindowAnchor => _field ?? menuButton;
 
     internal void EnsureMenuInitialized()
     {
@@ -1202,7 +1208,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         };
 
         _expressionFlyout = flyout;
-        flyout.ShowAt(this);
+        flyout.ShowAt(WindowAnchor);
     }
 
     // A link failed, so show its error the way the expression editor does, over the old expression.
@@ -1295,7 +1301,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         var flyout = new Flyout { Content = view, Placement = PlacementMode.BottomEdgeAlignedRight };
         view.Leaving += (_, _) => flyout.Hide();
         flyout.Closed += (_, _) => connections.Dispose();
-        flyout.ShowAt(menuButton);
+        flyout.ShowAt(WindowAnchor);
     }
 
     private void RenameSceneInput_Click(object? sender, RoutedEventArgs e)
@@ -1304,7 +1310,7 @@ public sealed partial class PropertyEditorMenu : UserControl
 
         var flyout = new RenameFlyout { Text = commands.Name };
         flyout.Confirmed += (_, text) => commands.Rename(text);
-        flyout.ShowAt(menuButton);
+        flyout.ShowAt(WindowAnchor);
     }
 
     private void DeleteSceneInput_Click(object? sender, RoutedEventArgs e) => SceneInputCommands?.Delete();
@@ -1339,7 +1345,7 @@ public sealed partial class PropertyEditorMenu : UserControl
 
         var flyout = new RenameFlyout { Text = commands.Name };
         flyout.Confirmed += (_, text) => commands.Rename(text);
-        flyout.ShowAt(menuButton);
+        flyout.ShowAt(WindowAnchor);
     }
 
     private void DeleteHtmlVariable_Click(object? sender, RoutedEventArgs e)

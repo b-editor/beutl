@@ -1,4 +1,15 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--  Fields that belong together, below a line that divides them from those above.  -->
+    <Style Selector="Border.section">
+        <Setter Property="Padding" Value="8,6,8,8" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+    <!--  At the top of a tab, whose own edge divides enough.  -->
+    <Style Selector="Border.section.first">
+        <Setter Property="Padding" Value="8" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
     <Style Selector="TextBlock.sectionTitle">
         <Setter Property="Height" Value="32" />
         <Setter Property="Padding" Value="0,6,0,0" />

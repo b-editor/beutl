@@ -1,16 +1,19 @@
 ﻿using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Language;
 using Beutl.Testing.Headless;
 using FluentAvalonia.Styling;
+using FluentIcons.Avalonia.Fluent;
 
 namespace Beutl.HeadlessUITests;
 
@@ -257,6 +260,64 @@ public sealed class PropertyFieldTests
         Assert.That((DataValidationErrors.GetHasErrors(editor), editor.HeaderTooltip), Is.EqualTo((false, $"What it is.\n{editor.Value.FullName}")));
     }
 
+    // A line of text that a view binds is a field by itself.
+    [AvaloniaTest]
+    public void A_named_text_box_is_edited_by_a_press_on_its_name_and_has_its_message_below_that()
+    {
+        TextBox box = NamedTextBox("Name", "value");
+        using var host = new FieldHost(new StackPanel { Children = { box } }, 300);
+        Border field = FieldBorder(box);
+        TextBlock name = Text(box, "Name");
+        Assert.That(AlphaOf(field.BorderBrush), Is.Zero);
+
+        HeadlessTestHelpers.Click(name);
+        Assert.Multiple(() =>
+        {
+            Assert.That(box.IsFocused, Is.True);
+            Assert.That(AlphaOf(field.BorderBrush), Is.EqualTo(255), "The box that is being edited has an outline.");
+            Assert.That(AutomationProperties.GetName(box), Is.EqualTo("Name"));
+        });
+
+        DataValidationErrors.SetErrors(box, ["What is wrong."]);
+        HeadlessTestHelpers.Render(2);
+        TextBlock message = Text(box, "What is wrong.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(field.Bounds.Height, Is.EqualTo(32));
+            Assert.That(message.TranslatePoint(default, field)!.Value.Y, Is.GreaterThan(field.Bounds.Height));
+            Assert.That(LeftOf(message), Is.EqualTo(LeftOf(name)).Within(0.5));
+        });
+
+        double LeftOf(Control text) => text.TranslatePoint(new Point(text.Margin.Left, 0), box)!.Value.X - text.Margin.Left;
+    }
+
+    [AvaloniaTest]
+    public void A_choice_that_can_be_typed_too_takes_text_and_opens_its_list_with_the_arrow()
+    {
+        ComboBox box = EditableChoice("Rate", "30", "24", "30");
+        using var host = new FieldHost(new StackPanel { Children = { box } }, 300);
+        Border field = FieldBorder(box);
+        TextBox input = Boxes(box).Single();
+        Assert.That((input.Text, field.Bounds.Height, AlphaOf(field.BorderBrush)), Is.EqualTo(("30", 32d, 0)));
+
+        input.Focus();
+        input.SelectAll();
+        host.Window.KeyTextInput("25");
+        HeadlessTestHelpers.Render(2);
+        Assert.That((box.Text, AlphaOf(field.BorderBrush)), Is.EqualTo(("25", 255)));
+
+        HeadlessTestHelpers.Click(box.GetVisualDescendants().OfType<FluentIcon>().Single());
+        HeadlessTestHelpers.Render(2);
+        Assert.That(box.IsDropDownOpen, Is.True);
+        box.SelectedIndex = 0;
+        Assert.That(box.Text, Is.EqualTo("24"));
+
+        DataValidationErrors.SetErrors(box, ["What is wrong."]);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(Text(box, "What is wrong.").IsEffectivelyVisible, Is.True);
+        Assert.That(ColorOf(input.Foreground), Is.EqualTo(ColorOf((IBrush)box.FindResource(box.ActualThemeVariant, "SystemFillColorCriticalBrush")!)));
+    }
+
     // A text box has a light fill with dark text there, where a field has no fill.
     [AvaloniaTest]
     public void The_values_of_fields_are_as_readable_as_their_names_in_high_contrast()
@@ -264,10 +325,12 @@ public sealed class PropertyFieldTests
         using ThemeVariantScope theme = ThemeVariantScope.Use(FluentAvaloniaTheme.HighContrastTheme);
         var number = new NumberEditor<float> { Header = "Number", Value = 5 };
         var numbers = new Vector2Editor<float> { Header = "Numbers", FirstValue = 5, SecondValue = 6 };
-        var panel = new StackPanel { Children = { number, numbers } };
+        TextBox text = NamedTextBox("Name", "value");
+        ComboBox choice = EditableChoice("Rate", "30");
+        var panel = new StackPanel { Children = { number, numbers, text, choice } };
         using var host = new FieldHost(panel, 300);
-        TextBox[] values = Boxes(panel);
-        Assert.That(values, Has.Length.EqualTo(3));
+        TextBox[] values = [text, .. Boxes(panel).Except([text])];
+        Assert.That(values, Has.Length.EqualTo(5));
 
         Color names = ColorOf(Text(number, "Number").Foreground);
         Color outline = Resource("SystemColorButtonTextColor");
@@ -279,21 +342,59 @@ public sealed class PropertyFieldTests
             Assert.That(ColorOf(value.Foreground), Is.EqualTo(names), $"{value.Text} under the pointer");
         }
 
-        Assert.That(new Control[] { number, numbers }.Select(field => ColorOf(FieldBorder(field).BorderBrush)), Is.All.EqualTo(outline));
-        values[0].Focus();
-        HeadlessTestHelpers.Render(2);
-        Assert.That(ColorOf(FieldBorder(number).BorderBrush), Is.EqualTo(Resource("SystemColorHighlightColor")), "While it is edited.");
+        Assert.That(new Control[] { number, numbers, text, choice }.Select(field => ColorOf(FieldBorder(field).BorderBrush)), Is.All.EqualTo(outline));
+        foreach ((TextBox value, Control field) in new (TextBox, Control)[] { (Boxes(number).Single(), number), (text, text), (Boxes(choice).Single(), choice) })
+        {
+            value.Focus();
+            HeadlessTestHelpers.Render(2);
+            Assert.That(ColorOf(FieldBorder(field).BorderBrush), Is.EqualTo(Resource("SystemColorHighlightColor")), $"{value.Text} while it is edited");
+        }
 
         Color Resource(string key) => (Color)number.FindResource(FluentAvaloniaTheme.HighContrastTheme, key)!;
     }
 
+    // The text and the font of an element say what they are, those that a person named do not.
+    [AvaloniaTest]
+    public void A_text_and_a_font_that_a_person_named_show_the_name([Values] bool isNamed)
+    {
+        var text = new StringEditor { Header = "Text name", Text = "words", Classes = { "multiline" } };
+        var font = new FontFamilyEditor { Header = "Font name" };
+        foreach (PropertyEditor editor in new PropertyEditor[] { text, font })
+            editor.Classes.Set(PropertyEditor.NamedClass, isNamed);
+        using var host = new FieldHost(new StackPanel { Children = { text, font } }, 300);
+
+        Assert.Multiple(() =>
+        {
+            foreach (PropertyEditor editor in new PropertyEditor[] { text, font })
+            {
+                Assert.That(editor.GetVisualDescendants().OfType<TextBlock>().Any(name => name.Text == editor.Header && name.IsEffectivelyVisible),
+                    Is.EqualTo(isNamed), editor.Header);
+            }
+        });
+    }
+
     private static TextBox[] Boxes(Control field) => [.. field.GetVisualDescendants().OfType<TextBox>()];
+
+    private static TextBox NamedTextBox(string name, string text)
+        => new() { Tag = name, Text = text, [!StyledElement.ThemeProperty] = new DynamicResourceExtension("PropertyFieldNamedTextBox") };
+
+    private static ComboBox EditableChoice(string name, string text, params string[] items)
+        => new()
+        {
+            IsEditable = true,
+            Tag = name,
+            ItemsSource = items,
+            Text = text,
+            [!StyledElement.ThemeProperty] = new DynamicResourceExtension("PropertyFieldEditableComboBox"),
+        };
 
     private static Border FieldBorder(Control field) => field.GetVisualDescendants().OfType<Border>().First(border => border.Name == "FieldBorder");
 
     private static TextBlock Text(Control field, string text) => field.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == text);
 
     private static Color ColorOf(IBrush? brush) => ((ISolidColorBrush)brush!).Color;
+
+    private static int AlphaOf(IBrush? brush) => ColorOf(brush).A;
 
     // Shows content, with every editor in it as a field, at the top left corner of a window.
     private sealed class FieldHost : IDisposable

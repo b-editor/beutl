@@ -109,6 +109,8 @@ public sealed partial class PropertyFieldPanel : Panel
     {
         if (this.FindAncestorOfType<PropertyEditor>() is { } editor)
             editor.IsNameCut = isCut;
+        else if (Children[0] is TextBlock name)
+            ToolTip.SetTip(name, isCut ? name.Text : null);
     }
 
     private double ValueNeeds

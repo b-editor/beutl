@@ -793,7 +793,7 @@
     <value>音声</value>
   </data>
   <data name="MasterVolume" xml:space="preserve">
-    <value>マスター音量 (%)</value>
+    <value>マスター音量</value>
   </data>
   <data name="Off" xml:space="preserve">
     <value>オフ</value>

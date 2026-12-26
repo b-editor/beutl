@@ -186,7 +186,7 @@ public sealed class SceneInputListTests
         using PropertyTabHost propertyTab = await PropertyTabHost.OpenAsync(editor, element);
         await RevealHostTests.UntilSettled(host.View);
         await RowOfAsync(host, input);
-        AssertEditorHeader(host, input, "Opacity Input (%)");
+        AssertEditorHeader(host, input, "Opacity Input");
         await AssertCheckedLinkedItemAsync(propertyTab, shape.Opacity, input, "Opacity Input");
 
         int before = editor.HistoryManager.UndoCount;
@@ -203,7 +203,7 @@ public sealed class SceneInputListTests
             Assert.That(input.Name.Value, Is.EqualTo("Renamed Input"));
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before + 1));
         });
-        await WaitUntilHeaderAsync(host, input, "Renamed Input (%)");
+        await WaitUntilHeaderAsync(host, input, "Renamed Input");
         await AssertCheckedLinkedItemAsync(propertyTab, shape.Opacity, input, "Renamed Input");
     }
 
@@ -914,7 +914,7 @@ public sealed class SceneInputListTests
     private static async Task<FAMenuFlyout> OpenRowMenuAsync(TabHost host, SceneInput input)
     {
         SceneInputItemView row = await RowOfAsync(host, input);
-        return OpenMenu(MenuOf(row));
+        return ClickMoreButton(row);
     }
 
     private static async Task<Popup> OpenConnectionsPopupAsync(TabHost host, SceneInput input)
