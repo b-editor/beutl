@@ -2493,6 +2493,27 @@ public sealed class ElementSplitSpeedTests
     }
 
     [Test]
+    public void Slip_AfterSplitWithAnchoredVideoUnderNegativeOffsetController_StaysInsideFile()
+    {
+        PutSceneInAProject();
+        MediaTime cut = MediaTime.FromSeconds(1.5);
+        var anchored = CreateGroupedVideo();
+        anchored.IsTimeAnchor.Value = true;
+        anchored.TimeRange.Value = new TimeRange(cut, MediaTime.FromSeconds(4));
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), anchored } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        _service.Split(_harness.Scene, [element], cut);
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        var slip = new ElementSlipService(_harness.History, decoders: _decoders);
+
+        slip.Slip(_harness.Scene, [back], MediaTime.FromSeconds(0.5));
+
+        double position = VideoPositions([MediaTime.FromSeconds(2.4)], item => item.IsTimeAnchor.Value).Single();
+        Assert.That(position, Is.InRange(0d, 60d));
+    }
+
+    [Test]
     public void Split_AnchoredVideoStartingAtTheCutUnderAFrameRateController_ShowsTheUncutPositions()
     {
         PutSceneInAProject();

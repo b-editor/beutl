@@ -53,11 +53,16 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
     // and what another element holds, such as what a presenter shows, did not move with it.
     internal bool ContinuesBefore(EngineObject obj, MediaTime? start = null)
     {
-        if (!ContinuesBeforeStart
-            || Time >= (start ?? obj.Start)
-            || TimeRemappedTarget is not { } target
-            || target.Start != obj.Start
-            || !ReferenceEquals(FlowNode.GetClipOwner(obj), FlowNode.GetClipOwner(target)))
+        return ContinuesBeforeStart
+            && Time < (start ?? obj.Start)
+            && TimeRemappedTarget is { } target
+            && target.Start == obj.Start
+            && SharesTargetClock(obj, target);
+    }
+
+    internal static bool SharesTargetClock(EngineObject obj, EngineObject target)
+    {
+        if (!ReferenceEquals(FlowNode.GetClipOwner(obj), FlowNode.GetClipOwner(target)))
         {
             return false;
         }

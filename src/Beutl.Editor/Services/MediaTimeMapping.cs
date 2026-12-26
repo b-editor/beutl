@@ -1,6 +1,7 @@
 ﻿using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Audio;
+using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Media;
@@ -23,6 +24,7 @@ internal sealed partial class MediaTimeMapping
 
     private readonly TimeRange _elementRange;
     private readonly Clock _sourceClock;
+    private readonly bool _sharesTargetClock;
     private SpeedMap _speed;
     private Controller[] _controllers;
     private readonly MediaTime? _videoDuration;
@@ -44,6 +46,7 @@ internal sealed partial class MediaTimeMapping
     {
         _elementRange = element.Range;
         _sourceClock = new Clock(element, source, timingPeers, timingRoles);
+        _sharesTargetClock = controllers.Count > 0 && CompositionContext.SharesTargetClock(source, controllers[^1].Target);
         // Drawables share SpeedAdjustedTime's speed arithmetic.
         _speed = new SpeedMap(speed, sampleRate, videoPlayback: source is Drawable);
         _controllers = controllers.Select(c => new Controller(element, c.Controller, c.Target, timingPeers, ignoreLoops, timingRoles)).ToArray();
@@ -216,6 +219,9 @@ internal sealed partial class MediaTimeMapping
 
         TimeRange sourceRange = _sourceClock.GetRange(elementRange);
         Interval sourceTime = range;
+        // Playback checks the innermost remapped target, even when an outer controller set the flag.
+        continuesBeforeStart = continuesBeforeStart && _sharesTargetClock && range.Min < sourceRange.Start
+            && _controllers[^1].TargetStart(elementRange) == sourceRange.Start;
         range = _speed.Map(range.Shift(-sourceRange.Start), sourceRange.Start, extrapolate, conservative);
         // Offset writes use the speed integral, while bounds use the positions SourceVideo reads:
         // a loop wraps the position with OffsetPosition added, and plain playback adds it last.
@@ -430,6 +436,8 @@ internal sealed partial class MediaTimeMapping
         }
 
         public Interval Map(Interval time, TimeRange elementRange) => Map(time, elementRange, out _, out _);
+
+        public MediaTime TargetStart(TimeRange elementRange) => _targetClock!.GetRange(elementRange).Start;
 
         // continuesBeforeStart: the interval reaches the target before its start where the uncut clip had reached it.
         // replacesInherited: a GridOffset above zero places the uncut time before the target, so this answer replaces
