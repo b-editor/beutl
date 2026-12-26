@@ -631,6 +631,8 @@ internal sealed partial class HtmlCompositionSync
                     else if (item.Role == HtmlElementRole.Audio && pictures.TryGetValue(item.ClipId, out Element? picture))
                     {
                         _scene.Groups.Add(ImmutableHashSet.Create(picture.Id.Value, created.Id.Value));
+                        // The sound belongs to this picture even before the picture's new position is written to the file.
+                        _followers[(item.ClipId, created.Id.Value)] = new Follower(_followers.Count, Picture: picture.Id.Value);
                     }
                 }
             }
@@ -794,7 +796,7 @@ internal sealed partial class HtmlCompositionSync
             .. tied
                 .OrderBy(t => FollowerOf(t)?.Order ?? int.MaxValue)
                 .ThenBy(t => followed.Contains(t.Element.Id.Value) ? 0 : 1)
-                .ThenBy(t => AtFileTime(t) ? 0 : 1)
+                .ThenBy(t => AgreesWithFile(t, planned) ? 0 : 1)
                 .ThenBy(t => IsNamedForClip(t, pageName) ? 0 : 1)
                 .ThenBy(t => t.Element.Start.Value.Flicks)
                 .ThenBy(t => t.Element.Id.Value),
@@ -844,8 +846,8 @@ internal sealed partial class HtmlCompositionSync
     }
 
     // Whether the sound of a video belongs to another piece than the picture that follows the file, which is decided in this order:
-    // 1. It last followed the file with a picture. It belongs to this one if that was this one, or if this one starts with the sound and plays the same part
-    //    of the media. Otherwise it belongs to another.
+    // 1. It last followed the file with a picture or was just created for one. It belongs to this picture if it is the same one, or if it starts
+    //    with the sound and plays the same part of the media. Otherwise it belongs to another.
     // 2. Nothing says with which. It belongs to this one
     //    a. if it starts with it, and lasts as long as it where another picture of the clip starts there too;
     //    b. if it has never followed the file and is where the file puts the clip. When reading back a write, use the position before

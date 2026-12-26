@@ -7510,4 +7510,107 @@ public sealed class HtmlCompositionSyncTests
 
         Assert.That((TimeOf(back[1]), TimeOf(second)), Is.EqualTo(((6d, 2d), (2d, 1d))));
     }
+
+    // The first reading of a composition that was pasted gives all of its clips again, a sound that had been deleted among them.
+    [Test]
+    public void A_sound_that_comes_back_with_a_pasted_composition_is_beside_its_picture()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        _scene.Groups.Clear();
+        _scene.RemoveChild(At("demo (audio)"));
+        history.History.Commit();
+        sync.Flush();
+        CutAndPasteEverything(history, by: 5);
+
+        Assert.That((TimeOf(At("demo")), TimeOf(At("demo (audio)"))), Is.EqualTo(((5d, 4d), (5d, 4d))));
+
+        At("demo").Start.Value = MediaTime.FromSeconds(7);
+        sync.Flush();
+        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((7d, 4d)), "it goes on with the picture");
+    }
+
+    [Test]
+    public void A_sound_created_when_only_the_picture_is_pasted_follows_it()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        _scene.Groups.Clear();
+        Element picture = At("demo");
+        foreach (Element element in _scene.Children.ToArray())
+        {
+            _scene.RemoveChild(element);
+        }
+
+        history.History.Commit();
+        sync.Flush();
+        Element pasted = Paste(picture, 5);
+        history.History.Commit();
+        sync.ReadAdded();
+        sync.Flush();
+        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((5d, 4d)));
+
+        pasted.Start.Value = MediaTime.FromSeconds(7);
+        sync.Flush();
+        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((7d, 4d)));
+    }
+
+    [Test]
+    public void A_sound_that_the_file_gains_while_its_composition_is_cut_is_beside_the_pasted_picture()
+    {
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        File.WriteAllText(_media, Edit(MediaComposition, " data-has-audio=\"true\"", ""));
+        Place(file: _media);
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        CutAndPasteEverything(history, by: 5, whileCut: () => File.WriteAllText(_media, MediaComposition));
+
+        Assert.That((TimeOf(At("demo")), TimeOf(At("demo (audio)"))), Is.EqualTo(((5d, 4d), (5d, 4d))));
+    }
+
+    private void CutAndPasteEverything(HistoryHarness history, double by, Action? whileCut = null)
+    {
+        Element[] all = [.. _scene.Children];
+        foreach (Element element in all)
+        {
+            _scene.RemoveChild(element);
+        }
+
+        history.History.Commit();
+        _sync!.Flush();
+        whileCut?.Invoke();
+        foreach (Element element in all)
+        {
+            Paste(element, element.Start.Value.ToSeconds() + by);
+        }
+
+        history.History.Commit();
+        // The editor reads what was added as it saves the edit, and writes after a moment.
+        _sync.ReadAdded();
+        _sync.Flush();
+    }
+
+    // The file could not be read when the scene was opened, and the first thing after it is back is a write.
+    [Test]
+    public void The_sound_that_went_with_its_picture_before_the_first_write_goes_on_with_it_beside_a_second_one([Values] bool isSecondFirst)
+    {
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        File.WriteAllText(_media, MediaComposition);
+        using HistoryHarness history = FollowAnEmptyScene();
+        AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+        _scene.Groups.Clear();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        // Of two sounds that nothing else tells apart, the one with the lower id comes first.
+        sound.Id.Value = new Guid(isSecondFirst ? 2 : 1, 0, 0, new byte[8]);
+        Element second = Paste(sound, 0, layer: 9);
+        second.Id.Value = new Guid(isSecondFirst ? 1 : 2, 0, 0, new byte[8]);
+        picture.Start.Value = MediaTime.FromSeconds(3);
+        sound.Start.Value = MediaTime.FromSeconds(3);
+        _sync!.Flush();
+        picture.Start.Value = MediaTime.FromSeconds(6);
+        _sync.Flush();
+
+        Assert.That((TimeOf(sound), TimeOf(second)), Is.EqualTo(((6d, 4d), (0d, 4d))));
+    }
 }
