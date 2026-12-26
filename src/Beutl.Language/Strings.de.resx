@@ -681,7 +681,7 @@
     <value>Überschwingen</value>
   </data>
   <data name="Movement_Bounce" xml:space="preserve">
-    <value>Federn</value>
+    <value>Abprallen</value>
   </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Gemischt</value>

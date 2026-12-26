@@ -678,10 +678,10 @@
     <value>Giriş-çıkış</value>
   </data>
   <data name="Movement_Overshoot" xml:space="preserve">
-    <value>Back</value>
+    <value>Taşma</value>
   </data>
   <data name="Movement_Bounce" xml:space="preserve">
-    <value>Bounce</value>
+    <value>Sekme</value>
   </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Karışık</value>
