@@ -128,8 +128,10 @@ public sealed partial class TimelineTabView
         {
             HideDropOnGroups();
             var element = new Element { Length = { Value = s_defaultElementLength } };
-            // What the type gives a group decides whether the group takes in a part of it.
+            // What the type gives a group decides whether the group takes in a part of it. One that only its library item
+            // can make goes without.
             if (type is not null && TypeFormat.ToType(type) is { IsAbstract: false } found
+                && found.GetConstructor(Type.EmptyTypes) is not null
                 && Activator.CreateInstance(found) is EngineObject obj)
             {
                 element.Objects.Add(obj);

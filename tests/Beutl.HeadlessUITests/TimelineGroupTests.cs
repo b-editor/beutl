@@ -232,6 +232,19 @@ public sealed partial class TimelineGroupTests
             Assert.That(Part<Control>(View(host, "group"), "flowInputWarningIcon").IsVisible, Is.False, "the box says what to do");
         });
 
+        // What comes before the portal fills the group, unless the portal drops it.
+        Element group = Find(host, "group");
+        var before = new EllipseShape();
+        group.InsertObject(0, before);
+        HeadlessTestHelpers.Render(4);
+        Assert.That(box.Children.OfType<TextBlock>().Any(text => text.IsVisible), Is.False);
+        group.Objects.OfType<PortalObject>().Single().Clear.Value = true;
+        HeadlessTestHelpers.Render(4);
+        Assert.That(Message().IsVisible, Is.True);
+        group.RemoveObject(before);
+        group.Objects.OfType<PortalObject>().Single().Clear.Value = false;
+        HeadlessTestHelpers.Render(4);
+
         // From the library too.
         using var transfer = new DataTransfer();
         transfer.Add(DataTransferItem.Create(BeutlDataFormats.EngineObject, TypeFormat.ToString(typeof(EllipseShape))));

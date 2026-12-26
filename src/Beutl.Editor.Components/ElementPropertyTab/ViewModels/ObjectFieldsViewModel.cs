@@ -15,6 +15,7 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
     private readonly List<IPropertyEditorContext> _contexts = [];
     private readonly List<PropertySectionViewModel> _sections;
     private readonly IProperty[] _ownInputs;
+    private readonly Element? _element;
 
     public ObjectFieldsViewModel(EngineObjectPropertyViewModel owner)
     {
@@ -31,6 +32,9 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
         _sections = CreateSections();
         _ownInputs = [.. _contexts.SelectMany(EngineObjectPropertyViewModel.GetEngineProperties).Where(IsOwnInput)];
         foreach (IProperty property in _ownInputs) property.Edited += OnOwnInputEdited;
+        // Without its portal the element is no longer a group.
+        if (_ownInputs.Length > 0) _element = this.GetService<Element>();
+        if (_element is not null) _element.Objects.CollectionChanged += OnOwnInputEdited;
         UpdateSections();
     }
 
@@ -58,6 +62,7 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
     public void Dispose()
     {
         foreach (IProperty property in _ownInputs) property.Edited -= OnOwnInputEdited;
+        if (_element is not null) _element.Objects.CollectionChanged -= OnOwnInputEdited;
         Sections.Clear();
         foreach (PropertySectionViewModel section in _sections)
             section.Dispose();
@@ -79,7 +84,7 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
     // while it holds something, as older projects and agents leave it.
     private void UpdateSections()
     {
-        IProperty[] unused = this.GetService<Element>() is { } element && GroupElement.Of(element) is not null
+        IProperty[] unused = _element is not null && GroupElement.Of(_element) is not null
             ? [.. _ownInputs.Where(property => property is IListProperty { Count: 0 }
                                                || (property is not IListProperty && property.Value is null && property is not IExpressionProperty { HasExpression: true }))]
             : [];

@@ -191,7 +191,8 @@ internal static class ElementPlacementHelper
     private static bool IsPlacementFree(
         Scene scene, TimeRange range, int anchorZIndex, IReadOnlySet<int> rowOffsets, IReadOnlySet<int> lockedRows)
         => !IsOverlapping(scene, range, anchorZIndex, rowOffsets)
-           && !AnyDestinationRowLocked(anchorZIndex, rowOffsets, lockedRows);
+           && !AnyDestinationRowLocked(anchorZIndex, rowOffsets, lockedRows)
+           && !rowOffsets.Any(offset => scene.IsInLockedGroup(anchorZIndex + offset, range));
 
     private static bool IsOverlapping(
         Scene scene, TimeRange range, int anchorZIndex, IReadOnlySet<int> rowOffsets)

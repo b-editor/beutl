@@ -429,8 +429,14 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                 }
 
                 boxes?.Apply();
-                foreach (Element element in itemResults.Where((_, i) => plans[i].Description.TakesInNextLayer).SelectMany(item => item.Elements))
-                    GroupBoxKeeper.TakeInNextRow(scene, element);
+                Element[] takingIn = [.. itemResults.Where((_, i) => plans[i].Description.TakesInNextLayer).SelectMany(item => item.Elements)];
+                if (takingIn.Length > 0)
+                {
+                    // The groups around them grow with them.
+                    GroupBoxKeeper? around = GroupBoxKeeper.Capture(scene, takingIn);
+                    foreach (Element element in takingIn) GroupBoxKeeper.TakeInNextRow(scene, element);
+                    around?.Apply();
+                }
 
                 if (groups.Count > 0)
                 {

@@ -379,17 +379,18 @@ public partial class Element : Hierarchical, INotifyEdited
     private void OnObjectAttached(EngineObject obj)
     {
         obj.Edited += OnObjectEdited;
-        if (obj is PortalObject portal) portal.Count.ValueChanged += OnPortalCountChanged;
+        if (obj is PortalObject portal) portal.Count.Edited += OnPortalCountEdited;
         UpdateObjectFromElement(obj);
     }
 
     private void OnObjectDetached(EngineObject obj)
     {
         obj.Edited -= OnObjectEdited;
-        if (obj is PortalObject portal) portal.Count.ValueChanged -= OnPortalCountChanged;
+        if (obj is PortalObject portal) portal.Count.Edited -= OnPortalCountEdited;
     }
 
-    private void OnPortalCountChanged(object? sender, PropertyValueChangedEventArgs<int> e)
+    // An expression in place of the value counts too.
+    private void OnPortalCountEdited(object? sender, EventArgs e)
     {
         if (HierarchicalParent is not Scene scene) return;
 
