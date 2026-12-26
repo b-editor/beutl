@@ -4,8 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Editor;
 using Beutl.Editor.Components;
@@ -289,6 +291,60 @@ public sealed partial class TimelineGroupTests
     }
 
     [AvaloniaTest]
+    public async Task What_is_dropped_before_the_bar_does_not_go_into_the_group()
+    {
+        using TimelineTestHost host = await CreateAsync();
+        ToggleFold(host);
+        using var transfer = new DataTransfer();
+        transfer.Add(DataTransferItem.Create(BeutlDataFormats.EngineObject, TypeFormat.ToString(typeof(EllipseShape))));
+        // The new element would reach the bar, but the pointer is not on it.
+        var at = new AvaPoint(MediaTime.FromSeconds(0.5).TimeToPixel(1), (2 * RowHeight) + 5);
+        host.Timeline.RaiseEvent(new DragEventArgs(DragDrop.DragOverEvent, transfer, host.Timeline, at, KeyModifiers.None));
+        HeadlessTestHelpers.Render(3);
+        Assert.That(Hint(host), Is.Null);
+
+        host.Timeline.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, transfer, host.Timeline, at, KeyModifiers.None));
+        await HeadlessTestHelpers.WaitUntilAsync(() => host.Scene.Children.Any(element => element.Objects.OfType<EllipseShape>().Any()));
+        HeadlessTestHelpers.Render(4);
+        Assert.That(host.Model.Folding.Hidden.Select(element => element.Name.Value).Order(), Is.EqualTo(new[] { "first", "second" }));
+    }
+
+    [AvaloniaTest]
+    public async Task A_part_beside_the_bar_shows_however_far_below_its_own_row_is()
+    {
+        using TimelineTestHost host = await CreateAsync(rows: 40);
+        // The rows of the group hold others later on, so they stay, and the last one is far out of sight.
+        for (int row = 4; row < 41; row++) Add(host, $"later{row}", row, 10, 11);
+        Add(host, "far", 41, 2, 7);
+        HeadlessTestHelpers.Render(4);
+        Assert.That(host.Model.FindViewModelFor(Find(host, "far")), Is.Null);
+
+        ToggleFold(host);
+        Assert.That(Shown(host).Split(' '), Does.Contain("far"));
+        Assert.That(View(host, "far").Margin.Top, Is.EqualTo((2 * RowHeight) - 2));
+    }
+
+    [AvaloniaTest]
+    public async Task The_stripes_follow_the_colors_of_the_elements()
+    {
+        using TimelineTestHost host = await CreateAsync();
+        ToggleFold(host);
+        FoldedGroupMiniature miniature = Part<FoldedGroupMiniature>(View(host, "group"), "miniature");
+        AvaPoint stripe = miniature.TranslatePoint(new AvaPoint(miniature.Bounds.Width / 2, miniature.Top + 1), host.Window)!.Value;
+        Assert.That(Color(), Is.Not.EqualTo((255, 0, 0)));
+
+        Find(host, "first").AccentColor.Value = Beutl.Media.Colors.Red;
+        HeadlessTestHelpers.Render(2);
+        Assert.That(Color(), Is.EqualTo((255, 0, 0)));
+
+        (int R, int G, int B) Color()
+        {
+            using WriteableBitmap frame = host.Window.CaptureRenderedFrame()!;
+            return HeadlessTestHelpers.ReadPixel(frame, PixelPoint.FromPoint(stripe, 1));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task A_part_beside_the_bar_stays_in_the_group_along_it_and_leaves_it_below()
     {
         using TimelineTestHost host = await CreateLongAsync();
@@ -315,6 +371,27 @@ public sealed partial class TimelineGroupTests
             Assert.That(second.IsTail.Value, Is.False);
             Assert.That(View(host, "second").Bounds.Height, Is.EqualTo(RowHeight));
         });
+    }
+
+    [AvaloniaTest]
+    public async Task On_high_rows_a_part_beside_the_bar_stays_in_the_group_along_it_too()
+    {
+        using TimelineTestHost host = await CreateLongAsync();
+        EditorConfig config = host.Model.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig;
+        config.TimelineLayerSize.Value = TimelineLayerSize.Large;
+        try
+        {
+            HeadlessTestHelpers.Render(4);
+            ToggleFold(host);
+            AvaPoint at = Drag(host, "second", 1, 0, at: 5);
+            Assert.That(Hint(host), Is.Null);
+            Release(host, at);
+            Assert.That((RowsOf(host), Find(host, "second").ZIndex.Value, Find(host, "second").Start.Value.ToSeconds()), Is.EqualTo((2, 3, 3)));
+        }
+        finally
+        {
+            config.TimelineLayerSize.Value = TimelineLayerSize.Small;
+        }
     }
 
     [AvaloniaTest]

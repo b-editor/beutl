@@ -101,8 +101,7 @@ public sealed partial class TimelineTabView
     // What is dropped goes into the group that it is dropped in, or on whose folded bar.
     private static Func<ElementDescription, ElementDescription> PlaceDrop(TimelineTabViewModel viewModel)
     {
-        var range = new Beutl.Media.TimeRange(viewModel.ClickedFrame, s_defaultElementLength);
-        return viewModel.FindFoldedTarget(viewModel.CalculateClickedLayer(), range, []) is { } folded
+        return viewModel.FindFoldedTarget(viewModel.CalculateClickedLayer(), viewModel.ClickedFrame) is { } folded
             ? description => description with { Group = folded.Id.Value, TakesInNextLayer = false }
             : description => description with { JoinsGroups = true };
     }
@@ -148,7 +147,7 @@ public sealed partial class TimelineTabView
         if (viewModel.Scene.IsPlaceLocked(placeholder.Element, layer, range))
             viewModel.EndGroupDrag();
         else
-            viewModel.DragGroups([placeholder.Element], placeholder.Element, start, layer, viewModel.FindFoldedTarget(layer, range, []));
+            viewModel.DragGroups([placeholder.Element], placeholder.Element, start, layer, viewModel.FindFoldedTarget(layer, start));
     }
 
     private void HideDropOnGroups()

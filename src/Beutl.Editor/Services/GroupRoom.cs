@@ -1,21 +1,30 @@
-﻿using Beutl.ProjectSystem;
+﻿using Beutl.Media;
+using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
 /// <summary>Makes room in a group for something new, right below what is in it.</summary>
 internal static class GroupRoom
 {
-    public static bool CanMake(Scene scene, GroupElement group, IReadOnlySet<Element>? arriving = null)
-        => !scene.IsElementLocked(group.Element) && Plan(scene, group, 1, arriving) is not null;
+    public static bool CanMake(
+        Scene scene, GroupElement group, int rows = 1, IReadOnlySet<Element>? arriving = null,
+        IReadOnlyCollection<(int Row, TimeRange Range)>? times = null)
+        => !scene.IsElementLocked(group.Element) && Plan(scene, group, rows, arriving, times) is not null;
 
     /// <summary>
     /// Gives the group free rows below its content, for all of its time. Other elements there move down.
     /// </summary>
     /// <param name="arriving">Elements of the scene that are for the rows, which leave where they are.</param>
+    /// <param name="times">
+    /// The times on the rows, counted from the first, that are needed too. What goes into a group can last longer than the
+    /// group.
+    /// </param>
     /// <returns>The first of the rows, or null when there can be none.</returns>
-    public static int? Make(Scene scene, GroupElement group, int rows, IReadOnlySet<Element>? arriving = null)
+    public static int? Make(
+        Scene scene, GroupElement group, int rows, IReadOnlySet<Element>? arriving = null,
+        IReadOnlyCollection<(int Row, TimeRange Range)>? times = null)
     {
-        if (scene.IsElementLocked(group.Element) || Plan(scene, group, rows, arriving) is not { } plan) return null;
+        if (scene.IsElementLocked(group.Element) || Plan(scene, group, rows, arriving, times) is not { } plan) return null;
 
         plan.Insertion?.Apply();
         foreach (GroupElement holder in plan.Growing)
@@ -53,9 +62,10 @@ internal static class GroupRoom
     }
 
     // The group and those around it grow where they end above the rows. The rows are new ones when another element would
-    // end up in one of these groups with them, or when they are locked.
+    // end up in one of these groups with them, or is there at one of the times, or when they are locked.
     private static (int Row, SceneRowInsertion? Insertion, List<GroupElement> Growing)? Plan(
-        Scene scene, GroupElement group, int rows, IReadOnlySet<Element>? arriving)
+        Scene scene, GroupElement group, int rows, IReadOnlySet<Element>? arriving,
+        IReadOnlyCollection<(int Row, TimeRange Range)>? times)
     {
         long end = group.GetContentEnd(group.GetMembers(scene).Where(member => arriving?.Contains(member) != true));
         if (end + rows >= int.MaxValue) return null;
@@ -67,7 +77,9 @@ internal static class GroupRoom
 
         IEnumerable<GroupElement> holders = growing.Append(group);
         bool isFree = Enumerable.Range(row, rows).All(layer =>
-            !scene.IsLayerLocked(layer) && holders.All(holder => !scene.ElementIndex.Intersects(layer, holder.Element.Range, arriving)));
+                          !scene.IsLayerLocked(layer)
+                          && holders.All(holder => !scene.ElementIndex.Intersects(layer, holder.Element.Range, arriving)))
+                      && times?.Any(time => scene.ElementIndex.Intersects(row + time.Row, time.Range, arriving)) != true;
         if (isFree) return (row, null, growing);
 
         var insertion = new SceneRowInsertion(scene, row, rows, arriving ?? new HashSet<Element>());

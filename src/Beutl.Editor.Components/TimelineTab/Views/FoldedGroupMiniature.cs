@@ -19,6 +19,9 @@ internal sealed class FoldedGroupMiniature : Control
     private const double StripeHeight = 3;
     private const double StripeDistance = 4;
 
+    // Follows the colors of the elements while the stripes are on screen.
+    private IDisposable? _colors;
+
     static FoldedGroupMiniature() => AffectsRender<FoldedGroupMiniature>(FoldProperty, TopProperty);
 
     public FoldedGroup? Fold
@@ -32,6 +35,32 @@ internal sealed class FoldedGroupMiniature : Control
     {
         get => GetValue(TopProperty);
         set => SetValue(TopProperty, value);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == FoldProperty && _colors is not null) FollowColors();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        FollowColors();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _colors?.Dispose();
+        _colors = null;
+    }
+
+    private void FollowColors()
+    {
+        _colors?.Dispose();
+        _colors = new CompositeDisposable(
+            (Fold?.Stripes ?? []).Select(stripe => stripe.Element.AccentColor.GetObservable().Skip(1).Subscribe(_ => InvalidateVisual())));
     }
 
     public override void Render(DrawingContext context)

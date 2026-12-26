@@ -2,6 +2,7 @@
 using Beutl.Configuration;
 using Beutl.Engine;
 using Beutl.Language;
+using Beutl.Media;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
@@ -95,16 +96,21 @@ internal sealed class ElementGroupService : IElementGroupService
         ArgumentNullException.ThrowIfNull(group);
         ArgumentNullException.ThrowIfNull(elements);
         HashSet<Element> moving = [.. elements.Where(element => element != group && !scene.IsElementLocked(element))];
-        if (moving.Count == 0 || GroupElement.Of(group) is not { } target || !GroupRoom.CanMake(scene, target, moving)) return false;
+        if (moving.Count == 0 || GroupElement.Of(group) is not { } target) return false;
 
         int[] rows = GroupRoom.GetRows(scene, moving);
         MediaTime start = moving.Min(element => element.Start.Value);
         if (start + deltaStart < MediaTime.Zero) deltaStart = -start;
+        (int Row, TimeRange Range)[] times =
+            [.. moving.Select(element => (Array.BinarySearch(rows, element.ZIndex.Value), element.Range.AddStart(deltaStart)))];
+        if (!GroupRoom.CanMake(scene, target, rows.Length, moving, times)) return false;
+
         _historyManager.ExecuteInTransaction(() =>
         {
             // The groups that they leave close up.
             GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, moving);
-            int row = GroupRoom.Make(scene, target, rows.Length, moving)
+            List<(Element Matte, Element Source)> mattes = Scene.FindMatteSourcesAmong(moving);
+            int row = GroupRoom.Make(scene, target, rows.Length, moving, times)
                 ?? throw new InvalidOperationException("The group cannot hold the elements.");
             foreach (Element element in moving)
             {
@@ -112,6 +118,7 @@ internal sealed class ElementGroupService : IElementGroupService
                 element.Start.Value += deltaStart;
             }
 
+            foreach ((Element matte, Element source) in mattes) matte.MatteSourceZIndex.Value = source.ZIndex.Value;
             GroupRoom.CutSpareRows(moving, row + rows.Length - 1);
             boxes?.Apply();
         }, CommandNames.MoveElement);
