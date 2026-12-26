@@ -663,7 +663,7 @@
     <value>Reproduzir</value>
   </data>
   <data name="Movement_Remove" xml:space="preserve">
-    <value>Remover</value>
+    <value>Remover tudo</value>
   </data>
   <data name="Movement_Steady" xml:space="preserve">
     <value>Linear</value>

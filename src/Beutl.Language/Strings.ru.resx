@@ -663,7 +663,7 @@
     <value>Воспроизвести</value>
   </data>
   <data name="Movement_Remove" xml:space="preserve">
-    <value>Удалить</value>
+    <value>Удалить всё</value>
   </data>
   <data name="Movement_Steady" xml:space="preserve">
     <value>Линейно</value>
