@@ -4684,4 +4684,70 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>未命名标记</value>
   </data>
+  <data name="Codec" xml:space="preserve">
+    <value>编解码器</value>
+  </data>
+  <data name="CodecProfile" xml:space="preserve">
+    <value>编解码器配置文件</value>
+  </data>
+  <data name="JpegQuality" xml:space="preserve">
+    <value>JPEG 质量</value>
+  </data>
+  <data name="PixelFormat" xml:space="preserve">
+    <value>像素格式</value>
+  </data>
+  <data name="SampleFormat" xml:space="preserve">
+    <value>采样格式</value>
+  </data>
+  <data name="BitDepth" xml:space="preserve">
+    <value>位深度</value>
+  </data>
+  <data name="BigEndian" xml:space="preserve">
+    <value>大端序</value>
+  </data>
+  <data name="FloatingPoint" xml:space="preserve">
+    <value>浮点</value>
+  </data>
+  <data name="NonInterleaved" xml:space="preserve">
+    <value>非交错</value>
+  </data>
+  <data name="ColorTransfer" xml:space="preserve">
+    <value>传递特性</value>
+  </data>
+  <data name="ColorPrimaries" xml:space="preserve">
+    <value>原色</value>
+  </data>
+  <data name="YCbCrMatrix" xml:space="preserve">
+    <value>YCbCr 矩阵</value>
+  </data>
+  <data name="ColorRange" xml:space="preserve">
+    <value>色彩范围</value>
+  </data>
+  <data name="ColorRange_Limited" xml:space="preserve">
+    <value>有限</value>
+  </data>
+  <data name="ColorRange_Full" xml:space="preserve">
+    <value>完全</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>自动</value>
+  </data>
+  <data name="EncoderQuality" xml:space="preserve">
+    <value>编码质量</value>
+  </data>
+  <data name="EncoderQuality_Lowest" xml:space="preserve">
+    <value>最低</value>
+  </data>
+  <data name="EncoderQuality_Low" xml:space="preserve">
+    <value>低</value>
+  </data>
+  <data name="EncoderQuality_Standard" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="EncoderQuality_High" xml:space="preserve">
+    <value>高</value>
+  </data>
+  <data name="EncoderQuality_Highest" xml:space="preserve">
+    <value>最高</value>
+  </data>
 </root>

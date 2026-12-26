@@ -12,6 +12,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Beutl.Extensions.FFmpeg" />
     <InternalsVisibleTo Include="Beutl.UnitTests" />
+    <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
     <InternalsVisibleTo Include="Beutl.FFmpegIpc.Tests" />
   </ItemGroup>
 

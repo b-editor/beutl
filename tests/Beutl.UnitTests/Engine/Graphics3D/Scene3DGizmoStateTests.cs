@@ -221,7 +221,7 @@ public sealed class Scene3DGizmoStateTests
         });
     }
 
-    // The Output tab, Save frame and the AI dialog's current frame render the edited scene through
+    // Exports, Save frame and the AI dialog's current frame render the edited scene through
     // ExportRendererFactory, so they would show whatever camera mode has selected.
     [Test]
     public void AnExport_DrawsNoGizmo_WhileThePreviewDoes()

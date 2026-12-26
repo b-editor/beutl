@@ -7,7 +7,6 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
-using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.Extensions.FFmpeg.Properties;
@@ -17,17 +16,24 @@ using Icon = FluentIcons.Common.Icon;
 
 namespace Beutl.Extensions.FFmpeg.PropertyEditors;
 
+// The options of an encoder or a container as fields, below a heading that opens and names those that are set.
 internal sealed class EncoderOptionsEditor : UserControl
 {
+    private const double Gap = 8;
+    private static readonly Thickness s_textMargin = new(11, 0);
+
     private readonly EncoderOptionsEditorViewModel _model;
-    private readonly StackPanel _primary = new();
-    private readonly StackPanel _advancedRows = new();
-    private readonly TextBlock _status = new() { Margin = new Thickness(8, 4), TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _warning = new() { Margin = new Thickness(8, 4), TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _bitrateNote = new() { Name = "BitrateNote", Margin = new Thickness(8, 4), TextWrapping = TextWrapping.Wrap };
+    private readonly StackPanel _primary = new() { Spacing = Gap };
+    private readonly StackPanel _advancedRows = new() { Spacing = Gap };
+    // Ends where the values of the fields around it do.
+    private readonly TextBlock _summary = new() { Margin = new Thickness(0, 0, 6, 0), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 200 };
+    private readonly TextBlock _status = new() { Margin = s_textMargin, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _warning = new() { Margin = s_textMargin, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _bitrateNote = new() { Name = "BitrateNote", Margin = s_textMargin, TextWrapping = TextWrapping.Wrap };
     private readonly AutoCompleteStringEditor _optionName = new()
     {
         Name = "AddEncoderOptionName",
+        EditorStyle = PropertyEditorStyle.Field,
         FilterMode = AutoCompleteFilterMode.Contains,
     };
     private readonly Button _add;
@@ -44,10 +50,10 @@ internal sealed class EncoderOptionsEditor : UserControl
     {
         _model = model;
         IsEnabled = !model.IsReadOnly;
-        PropertyEditorGrid.SetIsAlignmentScope(this, true);
         _status.Bind(ThemeProperty, new DynamicResourceExtension("LabelTextBlockStyle"));
         _warning.Bind(ThemeProperty, new DynamicResourceExtension("ErrorTextBlockStyle"));
         _bitrateNote.Bind(ForegroundProperty, new DynamicResourceExtension("SystemFillColorCautionBrush"));
+        _summary.Bind(ForegroundProperty, new DynamicResourceExtension("TextFillColorSecondaryBrush"));
         _add = IconButton(Icon.Add, Strings.EncoderOptionsAdd, "AddEncoderOption");
         _optionName.Header = Strings.EncoderOptionsOptionName;
         _optionName.MenuContent = _add;
@@ -63,50 +69,39 @@ internal sealed class EncoderOptionsEditor : UserControl
                 _optionName.Focus();
             }
         };
-        var advancedContent = new StackPanel { Children = { _advancedRows, _optionName } };
-        StackPanel body;
+        var advanced = new StackPanel { Spacing = Gap, Children = { _advancedRows, _optionName } };
+        var body = new StackPanel { Spacing = Gap };
         if (model.UseEncoderSuggestions)
         {
-            var advancedBranch = Branch(advancedContent);
-            var advancedToggle = Disclosure(Strings.EncoderOptionsAdvanced, advancedBranch, false, "AdvancedEncoderOptions");
-            body = new StackPanel
-            {
-                Children = { _status, _primary, _bitrateNote, _warning, advancedToggle, advancedBranch },
-            };
+            body.Children.AddRange([_status, _primary, _bitrateNote]);
+            body.Children.Add(Section(Strings.EncoderOptionsAdvanced, advanced, "AdvancedEncoderOptions"));
         }
         else
         {
             // Container options come without suggestions: every option is one the user typed, so the list shows at once.
-            body = new StackPanel { Children = { _warning, advancedContent } };
+            body.Children.Add(advanced);
         }
 
-        var branch = Branch(body);
         string header = model.UseEncoderSuggestions
             ? Strings.EncoderOptionsHeader
             : Beutl.Language.Strings.ContainerOptions;
-        Content = new StackPanel
-        {
-            Children = { Disclosure(header, branch, true, "EncoderOptionsDisclosure"), branch },
-        };
+        StackPanel section = Section(header, body, "EncoderOptionsDisclosure", _summary);
+        // What is wrong shows while the options are closed too.
+        section.Children.Insert(1, _warning);
+        Content = section;
         _model.SchemaChanged += Rebuild;
         _model.ValuesChanged += RefreshValues;
         Rebuild();
     }
 
-    private static ToggleButton Disclosure(string header, Control content, bool expanded, string name)
+    // A heading that opens what is below it.
+    private static StackPanel Section(string header, Control content, string name, Control? summary = null)
     {
-        var toggle = new ToggleButton { Name = name, Content = header, Margin = new Thickness(8, 4, 4, 4), IsChecked = expanded };
-        toggle.Bind(ThemeProperty, new DynamicResourceExtension("PropertyEditorMiniExpanderToggleButton"));
-        content.IsVisible = expanded;
+        var toggle = new ToggleButton { Name = name, Content = header, Tag = summary };
+        toggle.Bind(ThemeProperty, new DynamicResourceExtension("PropertyFieldExpanderToggleButton"));
+        content.IsVisible = false;
         toggle.IsCheckedChanged += (_, _) => content.IsVisible = toggle.IsChecked == true;
-        return toggle;
-    }
-
-    private static TreeLineDecorator Branch(Control content)
-    {
-        var branch = new TreeLineDecorator { Child = content };
-        branch.Bind(TreeLineDecorator.LineBrushProperty, new DynamicResourceExtension("DividerStrokeColorDefaultBrush"));
-        return branch;
+        return new StackPanel { Spacing = Gap, Children = { toggle, content } };
     }
 
     private static Button IconButton(Icon symbol, string label, string? name = null)
@@ -167,12 +162,17 @@ internal sealed class EncoderOptionsEditor : UserControl
         foreach (AdditionalOption option in _model.Options)
         {
             EncoderOptionInfo? descriptor = _model.Descriptors.FirstOrDefault(d => d.Name == option.Name.Value);
-            var name = new StringEditor { Header = Strings.EncoderOptionsOptionName, Text = option.Name.Value };
+            var name = new StringEditor
+            {
+                Header = Strings.EncoderOptionsOptionName,
+                Text = option.Name.Value,
+                EditorStyle = PropertyEditorStyle.Field,
+            };
             var renameWarning = new TextBlock
             {
                 Text = Strings.EncoderOptionsDuplicate,
                 IsVisible = false,
-                Margin = new Thickness(8, 4),
+                Margin = s_textMargin,
                 TextWrapping = TextWrapping.Wrap,
             };
             renameWarning.Bind(ThemeProperty, new DynamicResourceExtension("ErrorTextBlockStyle"));
@@ -193,8 +193,7 @@ internal sealed class EncoderOptionsEditor : UserControl
                     else _model.SetValue(option, value);
                 }, _advancedRefreshers, _advancedPendingEdits);
             input.Header = Strings.EncoderOptionsValue;
-            input.MenuContent = new Border { Width = 24, Height = 24, IsHitTestVisible = false };
-            _advancedRows.Children.Add(new StackPanel { Margin = new Thickness(0, 0, 0, 4), Children = { name, renameWarning, input } });
+            _advancedRows.Children.Add(new StackPanel { Spacing = 2, Children = { name, renameWarning, input } });
         }
         _optionName.ItemsSource = _model.Descriptors.Select(d => d.Name)
             .Where(name => !_model.Options.Any(o => o.Name.Value == name)).Order().ToArray();
@@ -222,6 +221,7 @@ internal sealed class EncoderOptionsEditor : UserControl
             if (_model.Options.Any(o => string.IsNullOrWhiteSpace(o.Name.Value))) warnings.Add(Strings.EncoderOptionsEmptyName);
             _warning.Text = string.Join("\n", warnings);
             _warning.IsVisible = warnings.Count > 0;
+            _summary.Text = string.Join(", ", _model.Options.Select(option => option.Name.Value).Where(name => !string.IsNullOrWhiteSpace(name)));
             _bitrateNote.Text = _model.BitrateNote;
             _bitrateNote.IsVisible = _model.BitrateNote != null;
             UpdateAddButton();
@@ -331,6 +331,7 @@ internal sealed class EncoderOptionsEditor : UserControl
                 write(value);
             }, pendingEdits);
         }
+        result.EditorStyle = PropertyEditorStyle.Field;
         result.IsReadOnly = _model.IsReadOnly;
         result.Description = descriptor.Description;
         return result;

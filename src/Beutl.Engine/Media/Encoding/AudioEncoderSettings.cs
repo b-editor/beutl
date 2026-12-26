@@ -35,6 +35,11 @@ public partial class AudioEncoderSettings : MediaEncoderSettings
         Channels.Value = channels;
     }
 
+    /// <summary>
+    /// The bit rate closest to <paramref name="bitrate"/> that the encoder writes while the other settings are as they are now.
+    /// </summary>
+    public virtual int GetClosestBitrate(int bitrate) => bitrate;
+
     [Display(Name = nameof(Strings.SampleRate), Description = nameof(Strings.SampleRate_Tip), ResourceType = typeof(Strings), Order = int.MinValue)]
     public IProperty<int> SampleRate { get; } = Property.CreateValue(44100);
 

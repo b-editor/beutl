@@ -111,6 +111,43 @@ public class ExportJobTests
         Assert.That(Directory.GetDirectories(_directory), Is.Empty);
     }
 
+    [TestCase("Letterbox", 64, 36)]
+    [TestCase("Crop", 20, 36)]
+    [TestCase("BlurredBackground", 36, 64)]
+    public async Task The_encoder_gets_frames_of_the_size_that_the_fit_makes(string fit, int width, int height)
+    {
+        PixelSize sourceSize = default;
+        PixelSize frameSize = default;
+        var encoder = new DelegateEncoder(".mp4", async (controller, frames, _, _) =>
+        {
+            sourceSize = controller.VideoSettings.SourceSize.Value;
+            using Bitmap? frame = await frames.ReadNextFrame();
+            frameSize = new PixelSize(frame!.Width, frame.Height);
+            File.WriteAllText(controller.OutputFile, "new");
+        });
+        var job = new ExportJob(new Scene(64, 36, "export") { Duration = { Value = MediaTime.FromSeconds(0.2) } },
+            TestFonts.Manager, new DecoderRegistry(new()))
+        {
+            FrameRate = new Rational(30, 1),
+            SampleRate = 44100,
+            FrameFit = Enum.Parse<FrameFitMode>(fit),
+            PrepareAsync = (controller, _) =>
+            {
+                controller.VideoSettings.SourceSize.Value = new PixelSize(64, 36);
+                controller.VideoSettings.DestinationSize.Value = new PixelSize(36, 64);
+                return ValueTask.CompletedTask;
+            },
+        };
+
+        await job.RunAsync(encoder, _destination, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(frameSize, Is.EqualTo(new PixelSize(width, height)));
+            Assert.That(sourceSize, Is.EqualTo(new PixelSize(width, height)));
+        });
+    }
+
     private static ExportJob CreateJob()
         => new(CreateScene(), TestFonts.Manager, new DecoderRegistry(new()))
         {

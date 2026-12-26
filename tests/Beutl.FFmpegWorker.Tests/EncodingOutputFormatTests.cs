@@ -66,6 +66,7 @@ public sealed class EncodingOutputFormatTests
 
     [TestCase("audio.mp3", AVCodecID.AV_CODEC_ID_MP3)]
     [TestCase("audio.wav", AVCodecID.AV_CODEC_ID_PCM_S16LE)]
+    [TestCase("audio.m4a", AVCodecID.AV_CODEC_ID_AAC)]
     public async Task Encode_WithoutFrames_WritesOnlyAudio(string fileName, AVCodecID audioCodec)
     {
         if (MediaCodec.FindEncoder(audioCodec) == null)
@@ -82,8 +83,8 @@ public sealed class EncodingOutputFormatTests
         await controller.Encode(frames, samples, CancellationToken.None);
 
         using var demuxer = MediaDemuxer.Open(outputPath);
-        Assert.That(demuxer.Select(stream => stream.CodecparRef.codec_type),
-            Is.EqualTo(new[] { AVMediaType.AVMEDIA_TYPE_AUDIO }));
+        Assert.That(demuxer.Select(stream => (stream.CodecparRef.codec_type, stream.CodecparRef.codec_id)),
+            Is.EqualTo(new[] { (AVMediaType.AVMEDIA_TYPE_AUDIO, audioCodec) }));
     }
 
     private sealed class UnusedFrameProvider : IFrameProvider

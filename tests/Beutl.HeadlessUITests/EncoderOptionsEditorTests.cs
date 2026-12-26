@@ -101,6 +101,7 @@ public sealed class EncoderOptionsEditorTests
         try
         {
             window.Show();
+            Open(view);
             HeadlessTestHelpers.Render(2);
             var number = view.GetVisualDescendants().OfType<NumberEditor<decimal>>().Single(c => c.Name == "EncoderOption_crf");
             var input = number.GetVisualDescendants().OfType<TextBox>().Single();
@@ -148,6 +149,7 @@ public sealed class EncoderOptionsEditorTests
         try
         {
             window.Show();
+            Open(view);
             if (advanced) ShowAdvanced(view);
             HeadlessTestHelpers.Render(2);
             var editor = view.GetVisualDescendants().OfType<NumberEditor<decimal>>()
@@ -260,6 +262,7 @@ public sealed class EncoderOptionsEditorTests
         try
         {
             window.Show();
+            Open(view);
             HeadlessTestHelpers.Render(2);
             TextBlock note = view.GetVisualDescendants().OfType<TextBlock>().Single(c => c.Name == "BitrateNote");
             Assert.That(note.IsEffectivelyVisible, Is.True);
@@ -292,6 +295,7 @@ public sealed class EncoderOptionsEditorTests
         try
         {
             window.Show();
+            Open(view);
             HeadlessTestHelpers.Render(2);
             var deadline = view.GetVisualDescendants().OfType<AutoCompleteStringEditor>().Single(c => c.Name == "EncoderOption_deadline");
             var speed = view.GetVisualDescendants().OfType<NumberEditor<decimal>>().Single(c => c.Name == "EncoderOption_cpu-used");
@@ -343,6 +347,11 @@ public sealed class EncoderOptionsEditorTests
         try
         {
             window.Show();
+            // It names what is set while it is closed.
+            HeadlessTestHelpers.Render(1);
+            Assert.That(view.GetVisualDescendants().OfType<TextBlock>().Any(c => c.IsEffectivelyVisible && c.Text == "preset, crf, profile, x265-params"), Is.True);
+            Assert.That(view.GetVisualDescendants().OfType<EnumEditor>().Any(c => c.IsEffectivelyVisible), Is.False);
+            Open(view);
             HeadlessTestHelpers.Render(3);
             var profile = view.GetVisualDescendants().OfType<EnumEditor>().Single(c => c.Name == "EncoderOption_profile");
             var quality = view.GetVisualDescendants().OfType<NumberEditor<decimal>>().Single(c => c.Name == "EncoderOption_crf");
@@ -355,8 +364,9 @@ public sealed class EncoderOptionsEditorTests
             Assert.That(settings.Options.Value.Single(o => o.Name.Value == "crf").Value.Value, Is.EqualTo("18.5"));
             Assert.That(settings.Options.Value.Single(o => o.Name.Value == "x265-params").Value.Value, Is.EqualTo("repeat-headers=1"));
             HeadlessTestHelpers.Render(2);
-            foreach (Control input in view.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c is ComboBox or TextBox or AutoCompleteBox))
-                Assert.That(input.Bounds.Width, Is.GreaterThan(80), input.Name);
+            // Each is a field over the whole width, as narrow as the value in it may be.
+            foreach (PropertyEditor field in view.GetVisualDescendants().OfType<PropertyEditor>().Where(c => c.IsEffectivelyVisible))
+                Assert.That(field.Bounds.Width, Is.GreaterThan(width - 40), field.Name);
 
             settings.Options.Value.Single(o => o.Name.Value == "crf").Value.Value = "999";
             HeadlessTestHelpers.Render(2);
@@ -374,7 +384,7 @@ public sealed class EncoderOptionsEditorTests
             Assert.That(addName.IsEffectivelyVisible, Is.True);
             Assert.That(view.GetVisualDescendants().OfType<NumericUpDown>(), Is.Empty);
 
-            var disclosure = view.GetVisualDescendants().OfType<ToggleButton>().Single(c => c.Name == "EncoderOptionsDisclosure");
+            ToggleButton disclosure = Open(view);
             disclosure.IsChecked = false;
             HeadlessTestHelpers.Render(1);
             Assert.That(addName.IsEffectivelyVisible, Is.False);
@@ -397,8 +407,17 @@ public sealed class EncoderOptionsEditorTests
         => new(new EnginePropertyAdapter<CoreList<AdditionalOption>>(settings.Options, settings),
             new FFmpegEncoderSpecializedPropertyExtension());
 
+    private static ToggleButton Open(Control view)
+    {
+        ToggleButton disclosure = view.GetVisualDescendants().OfType<ToggleButton>().Single(c => c.Name == "EncoderOptionsDisclosure");
+        disclosure.IsChecked = true;
+        HeadlessTestHelpers.Render(1);
+        return disclosure;
+    }
+
     private static ToggleButton ShowAdvanced(Control view)
     {
+        Open(view);
         ToggleButton advanced = view.GetVisualDescendants().OfType<ToggleButton>().Single(c => c.Name == "AdvancedEncoderOptions");
         advanced.IsChecked = true;
         return advanced;

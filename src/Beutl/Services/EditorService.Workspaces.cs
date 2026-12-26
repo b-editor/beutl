@@ -261,7 +261,7 @@ public sealed partial class EditorService
         return ReferenceEquals(workspace, ActiveWorkspace.Value) ? [.. _tabItems, .. inactive] : inactive;
     }
 
-    // Every output running on a project of this service, of an output profile or of an agent. Published from whichever
+    // Every output running on a project of this service, of a queue or of an agent. Published from whichever
     // thread the output runs on, so subscribers must marshal to the UI thread themselves.
     internal IReadOnlyReactiveProperty<ImmutableArray<IRunningOutput>> RunningOutputs => _allRunningOutputs;
 

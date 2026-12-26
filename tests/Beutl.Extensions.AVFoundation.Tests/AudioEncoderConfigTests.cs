@@ -25,6 +25,17 @@ public class AudioEncoderConfigTests
             accepted ? Throws.Nothing : Throws.TypeOf<NotSupportedException>());
     }
 
+    // 0 takes the rate of the source.
+    [Test]
+    public void TheHighestBitRateGoesByTheSampleRateThatIsWritten()
+    {
+        var controller = new AVFEncodingController("test.mp4");
+        controller.AudioSettings.SampleRate.Value = 0;
+        controller.AudioSettings.Bitrate.Value = 384_000;
+
+        Assert.That(controller.BuildAudioConfig(32000, AudioChannelLayout.Stereo).Bitrate, Is.EqualTo(192_000));
+    }
+
     // ABI 6 dropped the sample rate converter quality AVFoundation never applied, and carries the output's default
     // layout from AudioChannelLayout.GetDefault instead of a copy of it in Swift (#3900).
     [TestCase(2, 0x3u)]

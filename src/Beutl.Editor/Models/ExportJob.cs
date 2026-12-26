@@ -23,6 +23,9 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
 
     public float RenderScale { get; init; } = 1f;
 
+    /// <summary>How the scene's frames fill an output of another aspect ratio.</summary>
+    public FrameFitMode FrameFit { get; init; }
+
     /// <summary>Called with the rendered scene after each frame; see <see cref="ExportMediaProviders"/>.</summary>
     public Action<Scene>? OnFrameRendered { get; init; }
 
@@ -78,9 +81,17 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
             OnFrameRendered,
             controller.PreferredSdrFrameColorSpace);
 
+        IFrameProvider frames = providers.FrameProvider;
+        if (videoEnabled && FrameFit != FrameFitMode.Letterbox)
+        {
+            PixelSize size = controller.VideoSettings.DestinationSize.Value;
+            controller.VideoSettings.SourceSize.Value = FittedFrameProvider.GetSize(Scene.FrameSize.Value, size, FrameFit);
+            frames = new FittedFrameProvider(frames, size, FrameFit);
+        }
+
         using (ObserveProgress?.Invoke(providers, controller))
         {
-            await controller.Encode(providers.FrameProvider, providers.SampleProvider, cancellationToken)
+            await controller.Encode(frames, providers.SampleProvider, cancellationToken)
                 .ConfigureAwait(false);
         }
 

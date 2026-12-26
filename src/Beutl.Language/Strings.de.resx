@@ -4683,4 +4683,70 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>Unbenannter Marker</value>
   </data>
+  <data name="Codec" xml:space="preserve">
+    <value>Codec</value>
+  </data>
+  <data name="CodecProfile" xml:space="preserve">
+    <value>Profil</value>
+  </data>
+  <data name="JpegQuality" xml:space="preserve">
+    <value>JPEG-Qualität</value>
+  </data>
+  <data name="PixelFormat" xml:space="preserve">
+    <value>Pixelformat</value>
+  </data>
+  <data name="SampleFormat" xml:space="preserve">
+    <value>Sample-Format</value>
+  </data>
+  <data name="BitDepth" xml:space="preserve">
+    <value>Bittiefe</value>
+  </data>
+  <data name="BigEndian" xml:space="preserve">
+    <value>Big-Endian</value>
+  </data>
+  <data name="FloatingPoint" xml:space="preserve">
+    <value>Gleitkomma</value>
+  </data>
+  <data name="NonInterleaved" xml:space="preserve">
+    <value>Nicht verschachtelt</value>
+  </data>
+  <data name="ColorTransfer" xml:space="preserve">
+    <value>Übertragungsfunktion</value>
+  </data>
+  <data name="ColorPrimaries" xml:space="preserve">
+    <value>Primärfarben</value>
+  </data>
+  <data name="YCbCrMatrix" xml:space="preserve">
+    <value>YCbCr-Matrix</value>
+  </data>
+  <data name="ColorRange" xml:space="preserve">
+    <value>Farbbereich</value>
+  </data>
+  <data name="ColorRange_Limited" xml:space="preserve">
+    <value>Begrenzt</value>
+  </data>
+  <data name="ColorRange_Full" xml:space="preserve">
+    <value>Voll</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>Automatisch</value>
+  </data>
+  <data name="EncoderQuality" xml:space="preserve">
+    <value>Encoder-Qualität</value>
+  </data>
+  <data name="EncoderQuality_Lowest" xml:space="preserve">
+    <value>Niedrigste</value>
+  </data>
+  <data name="EncoderQuality_Low" xml:space="preserve">
+    <value>Niedrig</value>
+  </data>
+  <data name="EncoderQuality_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="EncoderQuality_High" xml:space="preserve">
+    <value>Hoch</value>
+  </data>
+  <data name="EncoderQuality_Highest" xml:space="preserve">
+    <value>Höchste</value>
+  </data>
 </root>

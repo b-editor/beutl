@@ -2,8 +2,6 @@
 using Beutl.Editor;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
-using Beutl.Editor.Observers;
-using Beutl.Editor.Services;
 using Beutl.Media.Encoding;
 
 namespace Beutl.ViewModels;
@@ -13,18 +11,15 @@ public sealed class EncoderSettingsViewModel : IPropertyEditorContextVisitor, IS
     private readonly PropertyEditorHostServices _services;
     private readonly ExtensionProvider _extensionProvider;
 
-    public EncoderSettingsViewModel(MediaEncoderSettings settings, ExtensionProvider extensionProvider)
-        : this(settings, extensionProvider, null)
-    {
-    }
-
-    public EncoderSettingsViewModel(MediaEncoderSettings settings, ExtensionProvider extensionProvider, IServiceProvider? services)
+    // With the editors of those settings that shows picks, or of all of them.
+    public EncoderSettingsViewModel(
+        MediaEncoderSettings settings, ExtensionProvider extensionProvider, IServiceProvider? services = null, Func<IProperty, bool>? shows = null)
     {
         Settings = settings;
         _extensionProvider = extensionProvider;
         var sequenceGenerator = new OperationSequenceGenerator();
         _services = new PropertyEditorHostServices(new HistoryManager(sequenceGenerator), extensionProvider, services);
-        InitializeCoreObject(settings);
+        InitializeCoreObject(settings, shows);
     }
 
     public MediaEncoderSettings Settings { get; }
@@ -40,9 +35,10 @@ public sealed class EncoderSettingsViewModel : IPropertyEditorContextVisitor, IS
     {
     }
 
-    private void InitializeCoreObject(MediaEncoderSettings obj)
+    private void InitializeCoreObject(MediaEncoderSettings obj, Func<IProperty, bool>? shows)
     {
         List<IPropertyAdapter> props = CoreObjectPropertyEditorBuilder.CreateSettingsAdapters(obj);
+        if (shows is not null) props.RemoveAll(adapter => adapter.GetEngineProperty() is { } property && !shows(property));
 
         var tempItems = new List<IPropertyEditorContext?>(props.Count);
         CoreObjectPropertyEditorBuilder.CreateContexts(props, _extensionProvider, context =>
