@@ -823,12 +823,9 @@ internal sealed partial class HtmlCompositionSync
             return own == places?.GetValueOrDefault(t.ClipId)?.Picture ? 0 : 1;
         }
 
-        // While the file is first read after the scene was opened, nothing is remembered of what followed it, and this is what was last read of each
-        // clip before that.
-        Dictionary<string, ClipRaw>? readBefore = placement.LastText is null ? placement.Raw : null;
         HtmlCompositionElements.TiedElement MarkAnotherPiece(HtmlCompositionElements.TiedElement t)
             => IsOfVideo(t) && pictures.TryGetValue(t.ClipId, out Element? picture)
-                && IsOfAnotherPiece(t, picture, tied, planned, deferred, readBefore, places?.GetValueOrDefault(t.ClipId)?.Element == t.Element.Id.Value)
+                && IsOfAnotherPiece(t, picture, tied, planned, deferred, placement, places?.GetValueOrDefault(t.ClipId)?.Element == t.Element.Id.Value)
                 ? t with { IsOfAnotherPiece = true }
                 : t;
 
@@ -853,24 +850,24 @@ internal sealed partial class HtmlCompositionSync
         List<HtmlCompositionElements.TiedElement> tied,
         ILookup<string, HtmlPlannedElement> planned,
         Dictionary<Guid, DeferredEdit> deferred,
-        Dictionary<string, ClipRaw>? readBefore,
+        Placement placement,
         bool stoodForClip)
     {
         bool StartsWith(Element other) => SameTime(sound.Element.Start.Value, other.Start.Value);
         Follower? follower = _followers.GetValueOrDefault((sound.ClipId, sound.Element.Id.Value));
         if (follower?.Picture is { } own)
         {
-            return own != picture.Id.Value && !(StartsWith(picture) && PlaysSamePart(sound.Element, picture));
+            return own != picture.Id.Value && !(StartsWith(picture) && PlaysSamePart(sound, picture, placement));
         }
 
         bool StartsWithAnotherPicture()
             => tied.Any(t => t.ClipId == sound.ClipId && IsPicture(t) && t.Element != picture && StartsWith(t.Element));
         bool IsHeldBehind()
-            => readBefore is not null
+            => placement.LastText is null
                && deferred.ContainsKey(picture.Id.Value)
                && !IsAt(picture, planned[sound.ClipId].First())
                && !tied.Any(t => t.ClipId == sound.ClipId && t.Content == HtmlElementContent.Sound && deferred.ContainsKey(t.Element.Id.Value))
-               && readBefore.TryGetValue(sound.ClipId, out ClipRaw read) && PlaysAs(sound.Element, read);
+               && placement.Raw.TryGetValue(sound.ClipId, out ClipRaw read) && PlaysAs(sound.Element, read);
         bool isWithIt = StartsWith(picture) && (SameTime(sound.Element.Length.Value, picture.Length.Value) || !StartsWithAnotherPicture());
         return !isWithIt
                && !(follower is null && AgreesWithFile(sound, planned))
@@ -885,16 +882,19 @@ internal sealed partial class HtmlCompositionSync
     // Whether the sound plays the part of its media, at the speed and the volume, that the clip said.
     private static bool PlaysAs(Element sound, ClipRaw clip)
         => sound.Objects.OfType<Sound>().FirstOrDefault() is { } heard
-           && SameTime(heard.OffsetPosition.Value, MediaTime.FromSeconds(clip.MediaStart ?? 0))
-           && Math.Abs(heard.Speed.Value - ((clip.PlaybackRate is > 0 ? clip.PlaybackRate.Value : 1) * 100)) < 0.001
+           && PlaysSamePart(heard, clip)
            && Math.Abs(heard.Gain.Value - ((clip.Volume ?? 1) * 100)) < 0.001;
 
-    // Whether the sound plays the part of its media that the picture does, at the same speed.
-    private static bool PlaysSamePart(Element sound, Element picture)
-        => sound.Objects.OfType<Sound>().FirstOrDefault() is { } heard
-           && picture.Objects.OfType<SourceVideo>().FirstOrDefault() is { } seen
-           && SameTime(heard.OffsetPosition.Value, seen.OffsetPosition.Value)
-           && Math.Abs(heard.Speed.Value - seen.Speed.Value) < 0.001f;
+    private static bool PlaysSamePart(Sound heard, ClipRaw clip)
+        => SameTime(heard.OffsetPosition.Value, MediaTime.FromSeconds(clip.MediaStart ?? 0))
+           && Math.Abs(heard.Speed.Value - ((clip.PlaybackRate is > 0 ? clip.PlaybackRate.Value : 1) * 100)) < 0.001;
+
+    // A video drawn by the page takes its offset and speed from the last reading of the file.
+    private static bool PlaysSamePart(HtmlCompositionElements.TiedElement sound, Element picture, Placement placement)
+        => sound.Element.Objects.OfType<Sound>().FirstOrDefault() is { } heard
+           && (picture.Objects.OfType<SourceVideo>().FirstOrDefault() is { } seen
+               ? SameTime(heard.OffsetPosition.Value, seen.OffsetPosition.Value) && Math.Abs(heard.Speed.Value - seen.Speed.Value) < 0.001f
+               : placement.Raw.TryGetValue(sound.ClipId, out ClipRaw clip) && PlaysSamePart(heard, clip));
 
     // Whether the element is where the file puts its clip. The page element is the person's once it is made, and its time says nothing.
     private static bool AgreesWithFile(HtmlCompositionElements.TiedElement tied, ILookup<string, HtmlPlannedElement> planned)

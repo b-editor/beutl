@@ -6485,6 +6485,24 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(TimeOf(sound), Is.EqualTo((3d, 4d)));
     }
 
+    [Test]
+    public void A_sound_follows_a_drawn_picture_pasted_in_place()
+    {
+        HtmlCompositionSync sync = PlaceMediaWith(Edit(MediaComposition, "src=\"a.mp4\"", "src=\"https://example.com/a.mp4\""));
+        File.WriteAllText(_media, MediaComposition);
+        sync.Reconcile(_media);
+        Element picture = At("demo"), sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        _scene.RemoveChild(picture);
+        Element pasted = Paste(picture, 0);
+        sync.Flush();
+
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), DemoTimes, Timing(5, 4)));
+        sync.Reconcile(_media);
+
+        Assert.That((TimeOf(pasted), TimeOf(sound)), Is.EqualTo(((5d, 4d), (5d, 4d))));
+    }
+
     // The page goes on drawing a video whose file was not local, once it names one that is, and the sound that comes then is the picture's.
     [Test]
     public void A_copy_of_the_sound_of_a_video_that_the_page_draws_stays_where_it_is_when_the_sound_is_deleted()
