@@ -1,0 +1,62 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sty="using:FluentAvalonia.Styling"
+                    xmlns:styling="using:Beutl.Controls.Styling">
+    <!--  The fills of boxes, buttons and switches. A box has a fill and no border, so that rows of them do not look like a
+          table; only the one whose text is being edited has an outline. High contrast draws no fills, so there every box has a
+          border, which takes the color of what is selected while its text is edited.
+
+          The fields of the property panel use these brushes by their names, and ControlFillResources gives them to the parts of
+          every other screen. An app that does not include Styles.axaml includes this file for the same look.  -->
+    <ResourceDictionary.MergedDictionaries>
+        <styling:ControlFillResources />
+    </ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <StaticResource x:Key="PropertyFieldNameForeground" ResourceKey="TextFillColorSecondaryBrush" />
+            <SolidColorBrush x:Key="PropertyFieldBackground" Color="#07000000" />
+            <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="#0D000000" />
+            <SolidColorBrush x:Key="PropertyFieldBackgroundDisabled" Color="#05000000" />
+            <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="Transparent" />
+            <!--  The heading of a row that opens, and a button, one step stronger than a field.  -->
+            <SolidColorBrush x:Key="PropertyHeadingBackground" Color="#0D000000" />
+            <SolidColorBrush x:Key="PropertyHeadingBackgroundPointerOver" Color="#14000000" />
+            <SolidColorBrush x:Key="PropertyHeadingBackgroundPressed" Color="#0A000000" />
+            <!--  Behind one of several numbers in a field, under the pointer and while its text is edited.  -->
+            <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="#16000000" />
+            <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="#FFFFFFFF" />
+            <!--  What can be turned on while it is off, and the track of a slider.  -->
+            <SolidColorBrush x:Key="SwitchOffBackground" Color="#17000000" />
+            <SolidColorBrush x:Key="SwitchOffBackgroundPointerOver" Color="#1F000000" />
+            <SolidColorBrush x:Key="SwitchOffBackgroundDisabled" Color="#0F000000" />
+            <SolidColorBrush x:Key="SliderTrackBackground" Color="#1C000000" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <StaticResource x:Key="PropertyFieldNameForeground" ResourceKey="TextFillColorSecondaryBrush" />
+            <SolidColorBrush x:Key="PropertyFieldBackground" Color="#07FFFFFF" />
+            <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="#0CFFFFFF" />
+            <SolidColorBrush x:Key="PropertyFieldBackgroundDisabled" Color="#05FFFFFF" />
+            <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="Transparent" />
+            <SolidColorBrush x:Key="PropertyHeadingBackground" Color="#0DFFFFFF" />
+            <SolidColorBrush x:Key="PropertyHeadingBackgroundPointerOver" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="PropertyHeadingBackgroundPressed" Color="#0AFFFFFF" />
+            <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="#18FFFFFF" />
+            <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="#66000000" />
+            <SolidColorBrush x:Key="SwitchOffBackground" Color="#17FFFFFF" />
+            <SolidColorBrush x:Key="SwitchOffBackgroundPointerOver" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="SwitchOffBackgroundDisabled" Color="#0FFFFFFF" />
+            <SolidColorBrush x:Key="SliderTrackBackground" Color="#1CFFFFFF" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+            <StaticResource x:Key="PropertyFieldNameForeground" ResourceKey="TextFillColorSecondaryBrush" />
+            <SolidColorBrush x:Key="PropertyFieldBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="Transparent" />
+            <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="{DynamicResource SystemColorButtonTextColor}" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{DynamicResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="PropertyHeadingBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="PropertyHeadingBackgroundPointerOver" Color="Transparent" />
+            <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="Transparent" />
+            <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="Transparent" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

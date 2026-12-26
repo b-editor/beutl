@@ -11,8 +11,8 @@
     <UserControl.Styles>
         <Style Selector="Border.destinationCard">
             <Setter Property="Padding" Value="10" />
-            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="10" />
         </Style>
@@ -117,8 +117,8 @@
                                FontWeight="SemiBold"
                                Text="{x:Static lang:Strings.BrowserDownloadAfter}" />
                     <Border Padding="10"
-                            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                            Background="{DynamicResource PropertyFieldBackground}"
+                            BorderBrush="{DynamicResource PropertyFieldBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="10">
                         <CheckBox x:Name="AddToTimelineCheckBox"

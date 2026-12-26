@@ -29,7 +29,7 @@
     </Design.PreviewWith>
 
     <ControlTheme x:Key="{x:Type local:OptionsDisplayItem}" TargetType="local:OptionsDisplayItem">
-        <Setter Property="Background" Value="{DynamicResource ButtonBackground}" />
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="{DynamicResource ButtonBorderThemeThickness}" />
         <Setter Property="Padding" Value="12" />
@@ -155,12 +155,10 @@
             </Setter>
         </Style>
         <Style Selector="^:clickable /template/ Border#LayoutRoot:pointerover">
-            <Setter Property="Background" Value="{DynamicResource ButtonBackgroundPointerOver}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrushPointerOver}" />
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
         </Style>
         <Style Selector="^:clickable:pressed /template/ Border#LayoutRoot:pointerover">
-            <Setter Property="Background" Value="{DynamicResource ButtonBackgroundPressed}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrushPressed}" />
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
         </Style>
 
         <Style Selector="^:navigates">
@@ -243,8 +241,6 @@
         </Style>
 
         <Style Selector="^:disabled /template/ Border#LayoutRoot">
-            <Setter Property="Background" Value="{DynamicResource ControlFillColorDisabledBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDisabledBrush}" />
             <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
         </Style>
     </ControlTheme>

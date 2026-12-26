@@ -18,10 +18,11 @@
         </Border>
     </Design.PreviewWith>
 
+    <!--  A field that shows all of its few choices, with a fill behind the one that is taken.  -->
     <ControlTheme x:Key="SegmentedTabStrip" TargetType="TabStrip">
         <Setter Property="ItemContainerTheme" Value="{DynamicResource SegmentedTabStripItem}" />
-        <Setter Property="Background" Value="{DynamicResource ControlAltFillColorSecondaryBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+        <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
         <Setter Property="Template">
@@ -45,10 +46,12 @@
     <ControlTheme x:Key="SegmentedTabStripItem" TargetType="TabStripItem">
         <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
         <Setter Property="Padding" Value="11,4,11,5" />
-        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        <!--  The corners of the field less the room around the choice.  -->
+        <Setter Property="CornerRadius" Value="6" />
         <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -57,11 +60,17 @@
             <ControlTemplate>
                 <Panel>
                     <Border Name="PART_LayoutRoot"
-                            Margin="3,2"
+                            Margin="2"
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="{TemplateBinding CornerRadius}" />
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <Border.Transitions>
+                            <Transitions>
+                                <BrushTransition Property="Background" Duration="00:00:00.167" />
+                            </Transitions>
+                        </Border.Transitions>
+                    </Border>
                     <ContentPresenter Name="PART_ContentPresenter"
                                       Margin="0,3"
                                       Padding="{TemplateBinding Padding}"
@@ -72,38 +81,15 @@
                                       FontFamily="{TemplateBinding FontFamily}"
                                       FontSize="{TemplateBinding FontSize}"
                                       FontWeight="{TemplateBinding FontWeight}" />
-                    <Rectangle Name="PART_SelectedPipe"
-                               Width="16"
-                               Height="{DynamicResource TabItemPipeThickness}"
-                               VerticalAlignment="Bottom"
-                               Fill="{DynamicResource AccentFillColorDefaultBrush}"
-                               IsVisible="False"
-                               RadiusX="1"
-                               RadiusY="1"
-                               RenderTransform="scaleX(0)">
-                        <Rectangle.Transitions>
-                            <Transitions>
-                                <TransformOperationsTransition Easing="0,0 0,1"
-                                                               Property="RenderTransform"
-                                                               Duration="00:00:00.167" />
-                            </Transitions>
-                        </Rectangle.Transitions>
-                    </Rectangle>
                 </Panel>
             </ControlTemplate>
         </Setter>
 
         <Style Selector="^:selected">
-            <Style Selector="^ /template/ Border#PART_LayoutRoot">
-                <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
-                <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="Margin" Value="-1" />
-            </Style>
-            <Style Selector="^ /template/ Rectangle#PART_SelectedPipe">
-                <Setter Property="IsVisible" Value="True" />
-                <Setter Property="RenderTransform" Value="scaleX(1)" />
-            </Style>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource PropertyFieldNumberPointerOver}" />
+            <!--  Seen in high contrast alone, which draws no fill.  -->
+            <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
         </Style>
 
         <Style Selector="^:not(:selected)">

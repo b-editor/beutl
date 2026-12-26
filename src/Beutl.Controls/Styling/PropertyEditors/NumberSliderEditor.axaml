@@ -12,10 +12,13 @@
           the number's text, which has to show through it.  -->
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
+            <!--  What the box under the pointer has more than at rest.  -->
+            <SolidColorBrush x:Key="ValueSliderFieldPointerOver" Color="#06000000" />
             <SolidColorBrush x:Key="ValueSliderFieldTint" Color="#12000000" />
             <SolidColorBrush x:Key="ValueSliderFieldStrongTint" Color="#1F000000" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="ValueSliderFieldPointerOver" Color="#05FFFFFF" />
             <SolidColorBrush x:Key="ValueSliderFieldTint" Color="#12FFFFFF" />
             <SolidColorBrush x:Key="ValueSliderFieldStrongTint" Color="#28FFFFFF" />
         </ResourceDictionary>
@@ -126,7 +129,7 @@
           whole because a brush fading from Transparent, which is a white, passes through colors brighter than it ends on.  -->
     <ControlTheme x:Key="{x:Type local:ValueSliderField}" TargetType="local:ValueSliderField">
         <Setter Property="Opacity" Value="0" />
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background" Value="{DynamicResource ValueSliderFieldPointerOver}" />
         <Setter Property="Foreground" Value="{DynamicResource ValueSliderFieldTint}" />
         <Setter Property="ThumbBrush" Value="{DynamicResource TextFillColorSecondaryBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushPointerOver}" />
@@ -322,7 +325,7 @@
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
             </Style>
             <Style Selector="^:text-focused /template/ Border#FieldBorder">
-                <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushFocused}" />
             </Style>
         </Style>
 
@@ -347,6 +350,10 @@
             <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
         </Style>
 
+        <!--  A field lights up by itself.  -->
+        <Style Selector="^:field /template/ local|ValueSliderField#PART_Slider">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
         <!--  A drag darkens the whole box, as well as the fill.  -->
         <Style Selector="^:sliding /template/ local|ValueSliderField#PART_Slider">
             <Setter Property="Opacity" Value="1" />

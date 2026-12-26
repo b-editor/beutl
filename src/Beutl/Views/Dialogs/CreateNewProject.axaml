@@ -230,7 +230,8 @@
                         <!-- A deleted template can be put back until the dialog closes. -->
                         <Border x:Name="TemplateDeletedBar"
                                 Padding="12,4,4,4"
-                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                Background="{DynamicResource PropertyFieldBackground}"
+                                BorderBrush="{DynamicResource PropertyFieldBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="{DynamicResource ControlCornerRadius}"
                                 IsVisible="{CompiledBinding TemplateDeletedMessage.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -257,7 +258,8 @@
                                  SelectedItem="{CompiledBinding SelectedUserTemplate.Value, Mode=TwoWay}" />
                         <Border Margin="0,0,0,6"
                                 Padding="12"
-                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                Background="{DynamicResource PropertyFieldBackground}"
+                                BorderBrush="{DynamicResource PropertyFieldBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="{DynamicResource ControlCornerRadius}"
                                 IsVisible="{CompiledBinding ShowsUserTemplatesHint.Value}">

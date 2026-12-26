@@ -5,10 +5,12 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Language;
 using Beutl.Testing.Headless;
+using FluentAvalonia.Styling;
 
 namespace Beutl.HeadlessUITests;
 
@@ -255,7 +257,43 @@ public sealed class PropertyFieldTests
         Assert.That((DataValidationErrors.GetHasErrors(editor), editor.HeaderTooltip), Is.EqualTo((false, $"What it is.\n{editor.Value.FullName}")));
     }
 
+    // A text box has a light fill with dark text there, where a field has no fill.
+    [AvaloniaTest]
+    public void The_values_of_fields_are_as_readable_as_their_names_in_high_contrast()
+    {
+        using ThemeVariantScope theme = ThemeVariantScope.Use(FluentAvaloniaTheme.HighContrastTheme);
+        var number = new NumberEditor<float> { Header = "Number", Value = 5 };
+        var numbers = new Vector2Editor<float> { Header = "Numbers", FirstValue = 5, SecondValue = 6 };
+        var panel = new StackPanel { Children = { number, numbers } };
+        using var host = new FieldHost(panel, 300);
+        TextBox[] values = Boxes(panel);
+        Assert.That(values, Has.Length.EqualTo(3));
+
+        Color names = ColorOf(Text(number, "Number").Foreground);
+        Color outline = Resource("SystemColorButtonTextColor");
+        foreach (TextBox value in values)
+        {
+            Assert.That(ColorOf(value.Foreground), Is.EqualTo(names), $"{value.Text} at rest");
+            host.Window.MouseMove(HeadlessTestHelpers.Center(value, host.Window));
+            HeadlessTestHelpers.Render(2);
+            Assert.That(ColorOf(value.Foreground), Is.EqualTo(names), $"{value.Text} under the pointer");
+        }
+
+        Assert.That(new Control[] { number, numbers }.Select(field => ColorOf(FieldBorder(field).BorderBrush)), Is.All.EqualTo(outline));
+        values[0].Focus();
+        HeadlessTestHelpers.Render(2);
+        Assert.That(ColorOf(FieldBorder(number).BorderBrush), Is.EqualTo(Resource("SystemColorHighlightColor")), "While it is edited.");
+
+        Color Resource(string key) => (Color)number.FindResource(FluentAvaloniaTheme.HighContrastTheme, key)!;
+    }
+
     private static TextBox[] Boxes(Control field) => [.. field.GetVisualDescendants().OfType<TextBox>()];
+
+    private static Border FieldBorder(Control field) => field.GetVisualDescendants().OfType<Border>().First(border => border.Name == "FieldBorder");
+
+    private static TextBlock Text(Control field, string text) => field.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == text);
+
+    private static Color ColorOf(IBrush? brush) => ((ISolidColorBrush)brush!).Color;
 
     // Shows content, with every editor in it as a field, at the top left corner of a window.
     private sealed class FieldHost : IDisposable
