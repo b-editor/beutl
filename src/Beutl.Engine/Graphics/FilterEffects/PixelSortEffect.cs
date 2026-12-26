@@ -8,26 +8,64 @@ using Beutl.Language;
 namespace Beutl.Graphics.Effects;
 
 /// <summary>
-/// Pixel sort filter effect using rank-based gather sort via GLSL fragment shaders.
-/// Three sorting passes regardless of image size: Prepare → Rank → Gather+Restore.
-/// Each pixel computes its rank within its segment in O(L) where L is segment length.
+/// Pixel sort filter effect using a GPU compute scanline sort and fullscreen gather pass.
+/// Three passes regardless of image size: Dispatch (compute indirect workgroup counts) →
+/// Sort (compute per-scanline segmented sort in shared memory with an image-backed fallback for
+/// scanlines wider than shared memory) → Gather (fullscreen RGB gather preserving destination alpha).
 /// </summary>
 [Display(Name = nameof(GraphicsStrings.PixelSortEffect), ResourceType = typeof(GraphicsStrings))]
 public sealed partial class PixelSortEffect : FilterEffect
 {
-    private const string PrepareShaderSource = """
+    private const string DispatchShaderSource = """
         #version 450
 
-        layout(location = 0) in vec2 fragCoord;
-        layout(location = 0) out vec4 outColor;
+        layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
 
         layout(set = 0, binding = 0) uniform sampler2D srcTexture;
+        layout(set = 0, binding = 1, std430) writeonly buffer DispatchArgs {
+            uint x;
+            uint y;
+            uint z;
+        } dispatchArgs;
+
+        layout(constant_id = 0) const int sortDir = 0;
+
+        void main() {
+            ivec2 size = textureSize(srcTexture, 0);
+            int lineCount = (sortDir == 0) ? size.y : size.x;
+            dispatchArgs.x = uint(max(0, lineCount));
+            dispatchArgs.y = 1u;
+            dispatchArgs.z = 1u;
+        }
+        """;
+
+    private const string SortShaderSource = """
+        #version 450
+
+        layout(local_size_x = 128, local_size_y = 1, local_size_z = 1) in;
+
+        layout(set = 0, binding = 0) uniform sampler2D srcTexture;
+        layout(set = 0, binding = 1, r32ui) coherent uniform uimage2D indexImage;
+
         layout(constant_id = 0) const int sortKeyType = 0;
+        layout(constant_id = 1) const int sortDir = 0;
+        layout(constant_id = 2) const int ascending = 1;
 
         layout(push_constant) uniform PushConstants {
             float thresholdMin;
             float thresholdMax;
         } pc;
+
+        const int WG_SIZE = 128;
+        const int MAX_SHARED = 4032;
+        const int SMALL_LIMIT = 64;
+        const int MAX_LARGE_SEGMENTS = 62;
+
+        // 4032*4 + 62*4 + 4 + 4 = 16,384 bytes (fits within Vulkan 1.0 guaranteed minimum maxComputeSharedMemorySize).
+        shared uint s_data[MAX_SHARED];
+        shared uint s_largeStarts[MAX_LARGE_SEGMENTS];
+        shared uint s_largeCount;
+        shared int s_segBound;
 
         float hue(vec4 c) {
             float cMax = max(c.r, max(c.g, c.b));
@@ -56,74 +94,268 @@ public sealed partial class PixelSortEffect : FilterEffect
             return dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
         }
 
-        void main() {
-            ivec2 coord = ivec2(gl_FragCoord.xy);
+        bool comesAfter(uint a, uint b) {
+            return (ascending == 1) ? (a > b) : (a < b);
+        }
+
+        // Packs (half-float encoded key << 16) | originalIndex into a single non-zero uint for sortable pixels,
+        // or 0u for anchor pixels. Positive IEEE 754 binary16 bit patterns preserve numeric order, and placing
+        // originalIndex in the low 16 bits preserves stable tie-breaking (and exact reversal when descending).
+        uint packPixel(ivec2 coord, int idx) {
             vec4 color = texelFetch(srcTexture, coord, 0);
             float key = computeKey(color);
-            bool isAnchor = (key < pc.thresholdMin || key > pc.thresholdMax);
-            float encodedKey = isAnchor ? 0.0 : max(1.0 / 255.0, key * 0.998 + 0.001);
-            outColor = vec4(color.rgb, encodedKey);
+            if (!(key >= pc.thresholdMin && key <= pc.thresholdMax)) {
+                return 0u;
+            }
+            float encodedKey = max(1.0 / 255.0, key * 0.998 + 0.001);
+            uint halfBits = packHalf2x16(vec2(encodedKey, 0.0)) & 0xFFFFu;
+            return (halfBits << 16) | (uint(idx) & 0xFFFFu);
         }
-        """;
 
-    private const string RankShaderSource = """
-        #version 450
+        void shellSortShared(int segStart, int segLen) {
+            const int gaps[4] = int[4](23, 9, 4, 1);
+            for (int g = 0; g < 4; g++) {
+                int gap = gaps[g];
+                if (gap >= segLen) continue;
+                for (int i = gap; i < segLen; i++) {
+                    uint temp = s_data[segStart + i];
+                    int j = i;
+                    while (j >= gap && comesAfter(s_data[segStart + j - gap], temp)) {
+                        s_data[segStart + j] = s_data[segStart + j - gap];
+                        j -= gap;
+                    }
+                    s_data[segStart + j] = temp;
+                }
+            }
+        }
 
-        layout(location = 0) in vec2 fragCoord;
-        layout(location = 0) out vec4 outColor;
+        // Batcher's odd-even mergesort works directly on arbitrary segment lengths without power-of-2 padding.
+        void oddEvenMergeSortShared(int segStart, int segLen) {
+            int tid = int(gl_LocalInvocationID.x);
+            for (int p = 1; p < segLen; p <<= 1) {
+                int blockMask = ~(2 * p - 1);
+                for (int k = p; k >= 1; k >>= 1) {
+                    int jStart = (k == p) ? 0 : k;
+                    int lowMask = k - 1;
+                    for (int t = tid; ; t += WG_SIZE) {
+                        int low = t & lowMask;
+                        int u = ((t - low) << 1) | low;
+                        int a = jStart + u;
+                        int b = a + k;
+                        if (b >= segLen) break;
+                        if ((a & blockMask) == (b & blockMask)) {
+                            int ia = segStart + a;
+                            int ib = segStart + b;
+                            uint va = s_data[ia];
+                            uint vb = s_data[ib];
+                            if (comesAfter(va, vb)) {
+                                s_data[ia] = vb;
+                                s_data[ib] = va;
+                            }
+                        }
+                    }
+                    barrier();
+                }
+            }
+        }
 
-        layout(set = 0, binding = 0) uniform sampler2D srcTexture;
-        layout(constant_id = 0) const int sortDir = 0;
+        void oddEvenMergeSortImage(int segStart, int segLen, int lineIdx) {
+            int tid = int(gl_LocalInvocationID.x);
+            for (int p = 1; p < segLen; p <<= 1) {
+                int blockMask = ~(2 * p - 1);
+                for (int k = p; k >= 1; k >>= 1) {
+                    int jStart = (k == p) ? 0 : k;
+                    int lowMask = k - 1;
+                    for (int t = tid; ; t += WG_SIZE) {
+                        int low = t & lowMask;
+                        int u = ((t - low) << 1) | low;
+                        int a = jStart + u;
+                        int b = a + k;
+                        if (b >= segLen) break;
+                        if ((a & blockMask) == (b & blockMask)) {
+                            int pa = segStart + a;
+                            int pb = segStart + b;
+                            ivec2 ca = (sortDir == 0) ? ivec2(pa, lineIdx) : ivec2(lineIdx, pa);
+                            ivec2 cb = (sortDir == 0) ? ivec2(pb, lineIdx) : ivec2(lineIdx, pb);
+                            uint va = imageLoad(indexImage, ca).r;
+                            uint vb = imageLoad(indexImage, cb).r;
+                            if (comesAfter(va, vb)) {
+                                imageStore(indexImage, ca, uvec4(vb, 0u, 0u, 0u));
+                                imageStore(indexImage, cb, uvec4(va, 0u, 0u, 0u));
+                            }
+                        }
+                    }
+                    memoryBarrierImage();
+                    barrier();
+                }
+            }
+        }
 
         void main() {
-            ivec2 coord = ivec2(gl_FragCoord.xy);
-            int idx     = (sortDir == 0) ? coord.x : coord.y;
-            int lineIdx = (sortDir == 0) ? coord.y : coord.x;
-            int maxIdx  = (sortDir == 0) ? textureSize(srcTexture, 0).x : textureSize(srcTexture, 0).y;
+            ivec2 size = textureSize(srcTexture, 0);
+            int lineCount = (sortDir == 0) ? size.y : size.x;
+            int lineLen   = (sortDir == 0) ? size.x : size.y;
+            int lineIdx   = int(gl_WorkGroupID.x);
+            int tid       = int(gl_LocalInvocationID.x);
 
-            float myKey = texelFetch(srcTexture, coord, 0).a;
-
-            // Anchor → output zero marker
-            if (myKey < 0.0005) {
-                outColor = vec4(0.0);
+            if (lineIdx >= lineCount || lineLen <= 0) {
                 return;
             }
 
-            // Find segment start
-            int segStart = idx;
-            for (int s = idx - 1; s >= 0; s--) {
-                ivec2 c = (sortDir == 0) ? ivec2(s, lineIdx) : ivec2(lineIdx, s);
-                if (texelFetch(srcTexture, c, 0).a < 0.0005) break;
-                segStart = s;
-            }
+            if (lineLen <= MAX_SHARED) {
+                if (tid == 0) {
+                    s_largeCount = 0u;
+                }
+                for (int i = tid; i < lineLen; i += WG_SIZE) {
+                    ivec2 coord = (sortDir == 0) ? ivec2(i, lineIdx) : ivec2(lineIdx, i);
+                    s_data[i] = packPixel(coord, i);
+                }
+                barrier();
 
-            // Find segment end
-            int segEnd = idx;
-            for (int s = idx + 1; s < maxIdx; s++) {
-                ivec2 c = (sortDir == 0) ? ivec2(s, lineIdx) : ivec2(lineIdx, s);
-                if (texelFetch(srcTexture, c, 0).a < 0.0005) break;
-                segEnd = s;
-            }
+                // Phase 1: detect segments in contiguous chunks (read-only on s_data).
+                // Consecutive starts of length >= 2 are at least 3 pixels apart, so a chunk of <= 32
+                // pixels contains at most 11 small segments of length >= 2.
+                int chunkSize = (lineLen + WG_SIZE - 1) / WG_SIZE;
+                int cStart = tid * chunkSize;
+                int cEnd = min(lineLen, cStart + chunkSize);
+                uint mySmall[11];
+                int mySmallCount = 0;
+                int i = cStart;
+                while (i < cEnd) {
+                    if (s_data[i] != 0u && (i == 0 || s_data[i - 1] == 0u)) {
+                        int end = i;
+                        int limit = min(lineLen - 1, i + SMALL_LIMIT - 1);
+                        while (end < limit && s_data[end + 1] != 0u) {
+                            end++;
+                        }
+                        int len = end - i + 1;
+                        bool isSmall = (end == lineLen - 1 || s_data[end + 1] == 0u);
+                        if (isSmall) {
+                            if (len >= 2) {
+                                mySmall[mySmallCount++] = (uint(i) << 16) | uint(len);
+                            }
+                            i = end + 2;
+                        } else {
+                            uint slot = atomicAdd(s_largeCount, 1u);
+                            s_largeStarts[slot] = uint(i);
+                            i = end + 1;
+                        }
+                    } else {
+                        i++;
+                    }
+                }
+                barrier();
 
-            // Compute rank: count elements with strictly smaller key,
-            // or same key but lower index (stable sort)
-            int rank = 0;
-            for (int j = segStart; j <= segEnd; j++) {
-                if (j == idx) continue;
-                ivec2 c = (sortDir == 0) ? ivec2(j, lineIdx) : ivec2(lineIdx, j);
-                float otherKey = texelFetch(srcTexture, c, 0).a;
-                if (otherKey < myKey || (otherKey == myKey && j < idx)) {
-                    rank++;
+                // Phase 2: sort all small segments (len <= 64) in parallel with zero barriers.
+                for (int s = 0; s < mySmallCount; s++) {
+                    uint packedSeg = mySmall[s];
+                    int segStart = int(packedSeg >> 16);
+                    int segLen = int(packedSeg & 0xFFFFu);
+                    shellSortShared(segStart, segLen);
+                }
+                barrier();
+
+                // Phase 3: cooperatively sort each large segment (len > 64) with odd-even mergesort.
+                uint largeCount = s_largeCount;
+                for (uint s = 0u; s < largeCount; s++) {
+                    int segStart = int(s_largeStarts[s]);
+                    if (tid == 0) {
+                        s_segBound = lineLen;
+                    }
+                    barrier();
+                    for (int pos = segStart + SMALL_LIMIT + tid; pos < lineLen; pos += WG_SIZE) {
+                        if (s_data[pos] == 0u) {
+                            atomicMin(s_segBound, pos);
+                            break;
+                        }
+                    }
+                    barrier();
+                    int segLen = s_segBound - segStart;
+                    oddEvenMergeSortShared(segStart, segLen);
+                }
+
+                // Write resolved source indices to indexImage.
+                for (int pos = tid; pos < lineLen; pos += WG_SIZE) {
+                    uint v = s_data[pos];
+                    uint srcIdx = (v == 0u) ? uint(pos) : (v & 0xFFFFu);
+                    ivec2 coord = (sortDir == 0) ? ivec2(pos, lineIdx) : ivec2(lineIdx, pos);
+                    imageStore(indexImage, coord, uvec4(srcIdx, 0u, 0u, 0u));
+                }
+            } else {
+                // Fallback for ultra-wide scanlines (> 4032 px, e.g. 4K DCI / 8K / 16K).
+                for (int pos = tid; pos < lineLen; pos += WG_SIZE) {
+                    ivec2 coord = (sortDir == 0) ? ivec2(pos, lineIdx) : ivec2(lineIdx, pos);
+                    imageStore(indexImage, coord, uvec4(packPixel(coord, pos), 0u, 0u, 0u));
+                }
+                memoryBarrierImage();
+                barrier();
+
+                int cursor = 0;
+                while (cursor < lineLen) {
+                    if (tid == 0) {
+                        s_segBound = lineLen;
+                    }
+                    barrier();
+                    for (int pos = cursor + tid; pos < lineLen; pos += WG_SIZE) {
+                        ivec2 coord = (sortDir == 0) ? ivec2(pos, lineIdx) : ivec2(lineIdx, pos);
+                        if (imageLoad(indexImage, coord).r != 0u) {
+                            atomicMin(s_segBound, pos);
+                            break;
+                        }
+                    }
+                    barrier();
+                    int segStart = s_segBound;
+                    if (segStart >= lineLen) {
+                        break;
+                    }
+
+                    if (tid == 0) {
+                        s_segBound = lineLen;
+                    }
+                    barrier();
+                    for (int pos = segStart + 1 + tid; pos < lineLen; pos += WG_SIZE) {
+                        ivec2 coord = (sortDir == 0) ? ivec2(pos, lineIdx) : ivec2(lineIdx, pos);
+                        if (imageLoad(indexImage, coord).r == 0u) {
+                            atomicMin(s_segBound, pos);
+                            break;
+                        }
+                    }
+                    barrier();
+                    int segEnd = s_segBound;
+                    int segLen = segEnd - segStart;
+
+                    if (segLen > 1) {
+                        if (segLen <= MAX_SHARED) {
+                            for (int k = tid; k < segLen; k += WG_SIZE) {
+                                int pos = segStart + k;
+                                ivec2 coord = (sortDir == 0) ? ivec2(pos, lineIdx) : ivec2(lineIdx, pos);
+                                s_data[k] = imageLoad(indexImage, coord).r;
+                            }
+                            barrier();
+                            oddEvenMergeSortShared(0, segLen);
+                            for (int k = tid; k < segLen; k += WG_SIZE) {
+                                int pos = segStart + k;
+                                ivec2 coord = (sortDir == 0) ? ivec2(pos, lineIdx) : ivec2(lineIdx, pos);
+                                imageStore(indexImage, coord, uvec4(s_data[k], 0u, 0u, 0u));
+                            }
+                            memoryBarrierImage();
+                            barrier();
+                        } else {
+                            oddEvenMergeSortImage(segStart, segLen, lineIdx);
+                        }
+                    }
+
+                    cursor = segEnd + 1;
+                }
+
+                // Unpack final source indices (and map anchors to their own coordinate).
+                for (int pos = tid; pos < lineLen; pos += WG_SIZE) {
+                    ivec2 coord = (sortDir == 0) ? ivec2(pos, lineIdx) : ivec2(lineIdx, pos);
+                    uint v = imageLoad(indexImage, coord).r;
+                    uint srcIdx = (v == 0u) ? uint(pos) : (v & 0xFFFFu);
+                    imageStore(indexImage, coord, uvec4(srcIdx, 0u, 0u, 0u));
                 }
             }
-
-            // Encode: R = rank low byte, G = rank high byte, B = 1.0 (sortable marker)
-            outColor = vec4(
-                float(rank & 255) / 255.0,
-                float((rank >> 8) & 255) / 255.0,
-                1.0,
-                0.0
-            );
         }
         """;
 
@@ -133,83 +365,39 @@ public sealed partial class PixelSortEffect : FilterEffect
         layout(location = 0) in vec2 fragCoord;
         layout(location = 0) out vec4 outColor;
 
-        layout(set = 0, binding = 0) uniform sampler2D rankTexture;
+        layout(set = 0, binding = 0) uniform usampler2D indexTexture;
         layout(set = 0, binding = 1) uniform sampler2D originalTexture;
         layout(constant_id = 0) const int sortDir = 0;
-        layout(constant_id = 1) const int ascending = 1;
 
         void main() {
             ivec2 coord = ivec2(gl_FragCoord.xy);
-            int idx     = (sortDir == 0) ? coord.x : coord.y;
-            int lineIdx = (sortDir == 0) ? coord.y : coord.x;
-            int maxIdx  = (sortDir == 0) ? textureSize(rankTexture, 0).x : textureSize(rankTexture, 0).y;
-
-            vec4 rankData = texelFetch(rankTexture, coord, 0);
-
-            // Anchor → output original
-            if (rankData.b < 0.5) {
-                outColor = texelFetch(originalTexture, coord, 0);
-                return;
-            }
-
-            // Find segment boundaries using B channel
-            int segStart = idx;
-            for (int s = idx - 1; s >= 0; s--) {
-                ivec2 c = (sortDir == 0) ? ivec2(s, lineIdx) : ivec2(lineIdx, s);
-                if (texelFetch(rankTexture, c, 0).b < 0.5) break;
-                segStart = s;
-            }
-
-            int segEnd = idx;
-            for (int s = idx + 1; s < maxIdx; s++) {
-                ivec2 c = (sortDir == 0) ? ivec2(s, lineIdx) : ivec2(lineIdx, s);
-                if (texelFetch(rankTexture, c, 0).b < 0.5) break;
-                segEnd = s;
-            }
-
-            // Target rank for this output position
-            int targetRank = (ascending == 1)
-                ? (idx - segStart)
-                : (segEnd - idx);
-
-            // Find the element whose rank == targetRank
+            int srcIdx = int(texelFetch(indexTexture, coord, 0).r);
+            ivec2 srcCoord = (sortDir == 0) ? ivec2(srcIdx, coord.y) : ivec2(coord.x, srcIdx);
             vec4 originalAtIdx = texelFetch(originalTexture, coord, 0);
-
-            for (int j = segStart; j <= segEnd; j++) {
-                ivec2 cj = (sortDir == 0) ? ivec2(j, lineIdx) : ivec2(lineIdx, j);
-                vec4 rd = texelFetch(rankTexture, cj, 0);
-                int rank = int(rd.r * 255.0 + 0.5) + int(rd.g * 255.0 + 0.5) * 256;
-
-                if (rank == targetRank) {
-                    vec4 srcColor = texelFetch(originalTexture, cj, 0);
-                    outColor = vec4(srcColor.rgb, originalAtIdx.a);
-                    return;
-                }
-            }
-
-            // Fallback
-            outColor = originalAtIdx;
+            vec4 srcColor = texelFetch(originalTexture, srcCoord, 0);
+            outColor = vec4(srcColor.rgb, originalAtIdx.a);
         }
         """;
 
     // Only immutable definitions are retained here. Device pipelines belong to the renderer's cache.
-    // Indexed by sort key.
-    private static readonly ShaderProgram[] s_preparePrograms = [.. Enumerable.Range(0, 6).Select(static key =>
-        ShaderProgram.Fullscreen(new ShaderSource(PrepareShaderSource))
-            .Specialize([SpecializationConstant.Create(0, key, ShaderStage.Fragment)]))];
+    // Indexed by direction.
+    private static readonly ShaderProgram[] s_dispatchPrograms = [.. Enumerable.Range(0, 2).Select(static direction =>
+        ShaderProgram.Compute(new ShaderSource(DispatchShaderSource))
+            .Specialize([SpecializationConstant.Create(0, direction, ShaderStage.Compute)]))];
+
+    // Indexed by (sortKey * 4) + (direction * 2) + (ascending ? 1 : 0).
+    private static readonly ShaderProgram[] s_sortPrograms = [.. Enumerable.Range(0, 24).Select(static index =>
+        ShaderProgram.Compute(new ShaderSource(SortShaderSource))
+            .Specialize([
+                SpecializationConstant.Create(0, index / 4, ShaderStage.Compute),
+                SpecializationConstant.Create(1, (index / 2) % 2, ShaderStage.Compute),
+                SpecializationConstant.Create(2, index % 2, ShaderStage.Compute)
+            ]))];
 
     // Indexed by direction.
-    private static readonly ShaderProgram[] s_rankPrograms = [.. Enumerable.Range(0, 2).Select(static direction =>
-        ShaderProgram.Fullscreen(new ShaderSource(RankShaderSource))
-            .Specialize([SpecializationConstant.Create(0, direction, ShaderStage.Fragment)]))];
-
-    // Indexed by direction * 2 + (ascending ? 1 : 0).
-    private static readonly ShaderProgram[] s_gatherPrograms = [.. Enumerable.Range(0, 4).Select(static index =>
+    private static readonly ShaderProgram[] s_gatherPrograms = [.. Enumerable.Range(0, 2).Select(static direction =>
         ShaderProgram.Fullscreen(new ShaderSource(GatherRestoreShaderSource))
-            .Specialize([
-                SpecializationConstant.Create(0, index / 2, ShaderStage.Fragment),
-                SpecializationConstant.Create(1, index % 2, ShaderStage.Fragment)
-            ]))];
+            .Specialize([SpecializationConstant.Create(0, direction, ShaderStage.Fragment)]))];
 
     public PixelSortEffect()
     {
@@ -239,29 +427,34 @@ public sealed partial class PixelSortEffect : FilterEffect
         {
             int sortKey = GetSortKeyIndex(SortKey);
             int direction = GetDirectionIndex(Direction);
-            var programs = (Prepare: s_preparePrograms[sortKey], Rank: s_rankPrograms[direction],
-                Gather: s_gatherPrograms[(direction * 2) + (Ascending ? 1 : 0)]);
+            int sortIndex = (sortKey * 4) + (direction * 2) + (Ascending ? 1 : 0);
+            var programs = (
+                Dispatch: s_dispatchPrograms[direction],
+                Sort: s_sortPrograms[sortIndex],
+                Gather: s_gatherPrograms[direction]);
             context.ShaderGraph((Programs: programs,
                 Thresholds: new Vector2(ThresholdMin / 100, ThresholdMax / 100)), static (graph, state) =>
             {
-                ShaderImage prepared = graph.Image2D("prepared", graph.Source);
-                ShaderImage ranks = graph.Image2D("ranks", graph.Source);
+                ShaderBuffer dispatchArgs = graph.Buffer<DispatchCommand>("dispatch-args", 1);
+                ShaderImage sortedIndices = graph.Image2D("sorted-indices", graph.Source, TextureFormat.R32UInt);
                 ShaderImage output = graph.Image2D("sorted", graph.Source);
-                prepared.RasterSource = ranks.RasterSource = output.RasterSource = graph.Source;
-                graph.Fullscreen("prepare", state.Programs.Prepare, pass =>
+                sortedIndices.RasterSource = output.RasterSource = graph.Source;
+                graph.Compute("dispatch", state.Programs.Dispatch, pass =>
                 {
                     pass.SampledImage(0, graph.Source, SamplerState.NearestClamp);
-                    pass.ColorAttachment(0, prepared);
-                    pass.PushConstants(state.Thresholds);
+                    pass.StorageBuffer(1, dispatchArgs, ResourceAccess.Write);
+                    pass.Dispatch(1);
                 });
-                graph.Fullscreen("rank", state.Programs.Rank, pass =>
+                graph.Compute("sort", state.Programs.Sort, pass =>
                 {
-                    pass.SampledImage(0, prepared, SamplerState.NearestClamp);
-                    pass.ColorAttachment(0, ranks);
+                    pass.SampledImage(0, graph.Source, SamplerState.NearestClamp);
+                    pass.StorageImage(1, sortedIndices, ResourceAccess.Write);
+                    pass.PushConstants(state.Thresholds);
+                    pass.DispatchIndirect(dispatchArgs);
                 });
                 graph.Fullscreen("gather", state.Programs.Gather, pass =>
                 {
-                    pass.SampledImage(0, ranks, SamplerState.NearestClamp);
+                    pass.SampledImage(0, sortedIndices, SamplerState.NearestClamp);
                     pass.SampledImage(1, graph.Source, SamplerState.NearestClamp);
                     pass.ColorAttachment(0, output);
                 });

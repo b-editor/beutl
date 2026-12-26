@@ -71,7 +71,7 @@ public class PixelSortEffectTests
         using var context = new FilterEffectContext(new Rect(0, 0, 16, 16));
         context.ApplyTransactional(resource);
         var item = (FEItem_ShaderGraph)context.GetOrderedItems().Single();
-        Assert.That(item.Description.PassNames, Is.EqualTo(new[] { "prepare", "rank", "gather" }));
+        Assert.That(item.Description.PassNames, Is.EqualTo(new[] { "dispatch", "sort", "gather" }));
     }
 
     [Test]
