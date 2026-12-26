@@ -479,6 +479,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
     public ReactivePropertySlim<bool> IsPlaying { get; } = new();
 
+    internal bool IsBufferedPlayback => IsPlaying.Value && !_isShuttling;
+
     // The task spans loop re-arms and pause drains, where IsPlaying can already be false.
     internal bool IsPlaybackActive => IsPlaying.Value || _isPausing || !Volatile.Read(ref _playbackTask).IsCompleted;
 

@@ -196,6 +196,32 @@ public class PreviewRenderTests
         });
 
     [AvaloniaTest]
+    public Task SwitchingToneMappingOnLastShuttleFrameRefreshesPreview()
+        => WithCachedPreview(UIToneMappingOperator.Auto, async (editor, config) =>
+        {
+            var player = editor.Player;
+            player.CurrentFrame.Value = MediaTime.FromFrames(1, player.GetFrameRate());
+            Drain();
+
+            // Hold the final seek open until its cached picture is on screen and the setting has changed.
+            bool switchedOnCachedFrame = false;
+            using var seek = player.CurrentFrame.Where(time => time == MediaTime.Zero).Take(1).Subscribe(_ =>
+            {
+                Drain();
+                var bitmap = player.PreviewImage.Value!.Value;
+                switchedOnCachedFrame = player.IsPlaying.Value
+                    && bitmap.Width == 63 && bitmap.ColorType == BitmapColorType.Bgra8888;
+                config.ToneMappingMode.Value = UIToneMappingOperator.Reinhard;
+            });
+
+            player.ShuttleBackward();
+            await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsPlaybackActive, TimeSpan.FromSeconds(60));
+            Drain();
+            Assert.That(switchedOnCachedFrame, Is.True);
+            Assert.That(player.PreviewImage.Value!.Value.ColorSpace, Is.EqualTo(BitmapColorSpace.LinearSrgb));
+        });
+
+    [AvaloniaTest]
     public Task ChangingOperatorAndExposureKeepsLinearPreview() => WithCachedPreview(UIToneMappingOperator.Reinhard, (editor, config) =>
     {
         var image = editor.Player.PreviewImage.Value!;
@@ -408,7 +434,13 @@ public class PreviewRenderDuringPlaybackTests
             var element = new Element { Length = { Value = T(FrameCount) } };
             element.AddObject(drawable);
             scene.Children.Add(element);
-            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            // Let the paused preview compile the effect before the playback clock starts.
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+                using var image = editor.Player.PreviewImage.Value?.TryClone();
+                return image?.Value is { } bitmap && FrameOf(bitmap) == 0;
+            }, TimeSpan.FromSeconds(60), "The paused preview did not draw the first bar.");
 
             var sampleLock = new object();
             int newest = 0;

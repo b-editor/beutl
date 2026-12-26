@@ -54,9 +54,9 @@ public partial class EditViewModel
                     if (preserveLinearLight)
                         Player.NotifyLinearLightRequired();
                     // Disabling the cache can leave its last 8-bit frame on screen.
-                    // While playback runs, its next frame covers the switch; a redraw of the playhead would
-                    // compete with playback on the render thread and could finish after newer frames.
-                    if (!Player.IsPlaying.Value)
+                    // A playhead redraw can finish behind newer buffered frames. Shuttling uses
+                    // the preview redraw itself and has no queued frames to cover the switch.
+                    if (!Player.IsBufferedPlayback)
                         Player.QueuePreviewRender();
                 }
             }
