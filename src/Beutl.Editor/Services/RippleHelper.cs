@@ -76,9 +76,11 @@ internal static class RippleHelper
             Element[] lockedOnLayer = LockedOnLayer(scene, layer);
             toShift.AddRange(getCandidates(layer).TakeWhile(e =>
             {
-                // A locked element blocks an element that would pass over it, not only one that would land on it.
-                TimeRange swept = e.Range.Union(e.Range.WithStart(e.Start.Value + delta));
-                return !Array.Exists(lockedOnLayer, l => swept.Intersects(l.Range));
+                // A locked element blocks an element that would pass over it, not only one that would land on it. A locked
+                // group takes in none.
+                TimeRange destination = e.Range.WithStart(e.Start.Value + delta);
+                TimeRange swept = e.Range.Union(destination);
+                return !Array.Exists(lockedOnLayer, l => swept.Intersects(l.Range)) && !scene.IsPlaceLocked(layer, destination);
             }));
         }
 
