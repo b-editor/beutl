@@ -241,7 +241,8 @@ public partial class ImmediateCanvas : IDisposable, IPopable
             DrawableBrushMaterializer,
             RenderTargetLeaseSession,
             ResolveCanvasSvgDensity(brush, scale),
-            canvasTotalMatrix);
+            canvasTotalMatrix,
+            _renderTargetValue.RawValue.Context);
 
     private float ResolveCanvasSvgDensity(Brush.Resource? brush, float fallbackScale)
     {

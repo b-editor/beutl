@@ -96,6 +96,7 @@ public partial class ImmediateCanvas
         }
         finally
         {
+            SharedFillPaint.Shader = null;
             cleanup?.Dispose();
         }
     }
@@ -153,17 +154,24 @@ public partial class ImmediateCanvas
         if (img is null)
             return;
 
-        if (destination is { } dest)
+        try
         {
-            var src = SKRect.Create(bmp.Width, bmp.Height);
-            Canvas.DrawImage(img, src, dest.ToSKRect(), samplingOverride ?? BitmapSampling(size, bmp.Width, bmp.Height), SharedFillPaint);
-            return;
-        }
+            if (destination is { } dest)
+            {
+                var src = SKRect.Create(bmp.Width, bmp.Height);
+                Canvas.DrawImage(img, src, dest.ToSKRect(), samplingOverride ?? BitmapSampling(size, bmp.Width, bmp.Height), SharedFillPaint);
+                return;
+            }
 
-        SKSamplingOptions sampling = RenderScaleUtilities.IsExactIntegerReduction(SurfaceDensity)
-            ? s_compositeSampling
-            : BitmapSampling(size, bmp.Width, bmp.Height);
-        Canvas.DrawImage(img, 0, 0, sampling, SharedFillPaint);
+            SKSamplingOptions sampling = RenderScaleUtilities.IsExactIntegerReduction(SurfaceDensity)
+                ? s_compositeSampling
+                : BitmapSampling(size, bmp.Width, bmp.Height);
+            Canvas.DrawImage(img, 0, 0, sampling, SharedFillPaint);
+        }
+        finally
+        {
+            SharedFillPaint.Shader = null;
+        }
     }
 
     /// <summary>
@@ -209,9 +217,16 @@ public partial class ImmediateCanvas
 
         int count = Canvas.Save();
         Canvas.ClipRect(bounds.ToSKRect());
-        // The paint goes around the whole drawing, so that a blend mode treats it as one image.
-        Canvas.DrawPicture(picture, SharedFillPaint);
-        Canvas.RestoreToCount(count);
+        try
+        {
+            // The paint goes around the whole drawing, so that a blend mode treats it as one image.
+            Canvas.DrawPicture(picture, SharedFillPaint);
+        }
+        finally
+        {
+            SharedFillPaint.Shader = null;
+            Canvas.RestoreToCount(count);
+        }
     }
 
     public void DrawVideoSource(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen)
@@ -285,7 +300,14 @@ public partial class ImmediateCanvas
             DrawEllipseStroke(rect, pen);
 
         ConfigureFillPaint(rect, fill);
-        Canvas.DrawOval(rect.ToSKRect(), SharedFillPaint);
+        try
+        {
+            Canvas.DrawOval(rect.ToSKRect(), SharedFillPaint);
+        }
+        finally
+        {
+            SharedFillPaint.Shader = null;
+        }
 
         if (!strokeBeneath)
             DrawEllipseStroke(rect, pen);
@@ -314,7 +336,14 @@ public partial class ImmediateCanvas
             DrawRectangleStroke(rect, pen);
 
         ConfigureFillPaint(rect, fill);
-        Canvas.DrawRect(rect.ToSKRect(), SharedFillPaint);
+        try
+        {
+            Canvas.DrawRect(rect.ToSKRect(), SharedFillPaint);
+        }
+        finally
+        {
+            SharedFillPaint.Shader = null;
+        }
 
         if (!strokeBeneath)
             DrawRectangleStroke(rect, pen);
@@ -449,17 +478,38 @@ public partial class ImmediateCanvas
             if (strokeBeneath)
             {
                 ConfigureStrokePaint(brushBounds, pen, scale: 1f);
-                Canvas.DrawPath(stroke!, SharedStrokePaint);
+                try
+                {
+                    Canvas.DrawPath(stroke!, SharedStrokePaint);
+                }
+                finally
+                {
+                    SharedStrokePaint.Shader = null;
+                }
             }
 
             ConfigureFillPaint(brushBounds, fill, scale: 1f);
-            KeepTextColorExact(SharedFillPaint);
-            Canvas.DrawText(textBlob, 0, 0, SharedFillPaint);
+            try
+            {
+                KeepTextColorExact(SharedFillPaint);
+                Canvas.DrawText(textBlob, 0, 0, SharedFillPaint);
+            }
+            finally
+            {
+                SharedFillPaint.Shader = null;
+            }
 
             if (stroke != null && !strokeBeneath)
             {
                 ConfigureStrokePaint(brushBounds, pen, scale: 1f);
-                Canvas.DrawPath(stroke, SharedStrokePaint);
+                try
+                {
+                    Canvas.DrawPath(stroke, SharedStrokePaint);
+                }
+                finally
+                {
+                    SharedStrokePaint.Shader = null;
+                }
             }
         }
         finally
@@ -502,7 +552,14 @@ public partial class ImmediateCanvas
     internal void DrawStrokePath(SKPath strokePath, Rect bounds, Pen.Resource pen)
     {
         ConfigureStrokePaint(bounds, pen);
-        Canvas.DrawPath(strokePath, SharedStrokePaint);
+        try
+        {
+            Canvas.DrawPath(strokePath, SharedStrokePaint);
+        }
+        finally
+        {
+            SharedStrokePaint.Shader = null;
+        }
     }
 
     public void DrawGeometry(Geometry.Resource geometry, Brush.Resource? fill, Pen.Resource? pen)
@@ -518,20 +575,41 @@ public partial class ImmediateCanvas
         if (strokeBeneath)
         {
             ConfigureStrokePaint(rect, pen);
-            Canvas.DrawPath(stroke!, SharedStrokePaint);
+            try
+            {
+                Canvas.DrawPath(stroke!, SharedStrokePaint);
+            }
+            finally
+            {
+                SharedStrokePaint.Shader = null;
+            }
         }
 
         if (fill != null || _directBlendMode is not null || _productRectangleCoverage)
         {
             ConfigureFillPaint(geometry.Bounds, fill);
-            if (!TryDrawProductCoverageRectangle(geometry, SharedFillPaint))
-                Canvas.DrawPath(skPath, SharedFillPaint);
+            try
+            {
+                if (!TryDrawProductCoverageRectangle(geometry, SharedFillPaint))
+                    Canvas.DrawPath(skPath, SharedFillPaint);
+            }
+            finally
+            {
+                SharedFillPaint.Shader = null;
+            }
         }
 
         if (stroke != null && !strokeBeneath)
         {
             ConfigureStrokePaint(rect, pen);
-            Canvas.DrawPath(stroke, SharedStrokePaint);
+            try
+            {
+                Canvas.DrawPath(stroke, SharedStrokePaint);
+            }
+            finally
+            {
+                SharedStrokePaint.Shader = null;
+            }
         }
     }
 
