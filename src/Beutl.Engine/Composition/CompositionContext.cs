@@ -54,9 +54,9 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
     // inside a frame-rate step, so the split measured the video offset with negative local time clamped.
     internal bool ControllerStartsBeforeTarget { get; set; }
 
-    // A continued trail sample whose controller begins its target before the target's start, so the split's clamped
-    // video offset must not be integrated again.
-    internal bool ContinuedControllerBeforeTarget { get; set; }
+    // The target time a continued input sample's time controller gives at its own start when it begins the target
+    // before the target's start, where the split measured its offset.
+    internal MediaTime? ControllerTargetTimeAtStart { get; set; }
 
     internal bool IsContinuedInputSample { get; set; }
 

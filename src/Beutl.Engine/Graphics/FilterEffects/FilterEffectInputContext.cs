@@ -106,8 +106,6 @@ public sealed class FilterEffectInputContext
             // before the uncut clip's start does not continue it.
             context.IsContinuedInputSample = continuesBeforeStart != false
                 && (continuedInput || EvaluationContext.IsContinuedInputSample);
-            context.ContinuedControllerBeforeTarget = context.IsContinuedInputSample
-                && EvaluationContext.ControllerStartsBeforeTarget;
             if (continuesBeforeStart is { } continues)
             {
                 context.ContinuesBeforeStart = continues;

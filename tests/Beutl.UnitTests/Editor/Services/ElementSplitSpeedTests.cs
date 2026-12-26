@@ -1127,6 +1127,77 @@ public sealed class ElementSplitSpeedTests
         }
     }
 
+    // An effect on the controller itself reads continued pictures from the controller's target time at its own start,
+    // where its split offset was measured, and matches the uncut samples before the cut.
+    [TestCase("echo", "wait", 45)]
+    [TestCase("blur", "wait", 45)]
+    [TestCase("echo", "frameRate", 47)]
+    [TestCase("blur", "frameRate", 47)]
+    public void Split_EffectOnController_MatchesTheUncutSamplesBeforeTheCut(
+        string effectName, string mode, int cutFrame)
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        var keys = TrimTestMedia.CreateSpeedRamp(false);
+        ((KeyFrame<float>)keys.KeyFrames[1]).Value.Value = 100;
+        video.Speed.SetKeyFrameAnimation(keys);
+        var controller = new DrawableTimeController();
+        if (mode == "wait") controller.OffsetPosition.Value = MediaTime.FromSeconds(-1);
+        else controller.FrameRate.Value = 8f;
+        controller.FilterEffect.Value = effectName == "echo" ? new Echo() : new MotionBlur();
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video, controller);
+        var fps = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(cutFrame, fps);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, fps);
+        var uncut = Read();
+        _service.Split(_harness.Scene, [element], cut);
+        var actual = Read();
+        for (int i = 0; i < times.Length; i++)
+        {
+            var expected = uncut[i].Where(x => x.Time < cut).ToArray();
+            var got = actual[i].Where(x => x.Time < cut).ToArray();
+            Assert.That(got, Is.EqualTo(expected), $"Frame {cutFrame + i}, {effectName} on controller, {mode}");
+        }
+
+        (MediaTime Time, MediaTime? Position)[][] Read()
+        {
+            using var compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+            return times.Select(time =>
+            {
+                var root = compositor.EvaluateGraphics(time, fps).Objects.OfType<DrawableTimeController.Resource>().Single();
+                var effect = Descendants(root).OfType<Drawable.Resource>().Select(d => d.FilterEffect)
+                    .Single(f => f is Echo.Resource or MotionBlur.Resource);
+                return SamplingEffectInputs(effect!).ToArray();
+            }).ToArray();
+        }
+    }
+
+    // Stepped Motion alone on keyed video holds the picture at the cut for the two frames its stepped time is before
+    // the cut. The split values are those of 71939a47f.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_SteppedMotionWithoutController_KeepsTheClippedStepAtTheCut(bool ramp)
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        var keys = TrimTestMedia.CreateSpeedRamp(false);
+        if (!ramp) ((KeyFrame<float>)keys.KeyFrames[1]).Value.Value = 100;
+        video.Speed.SetKeyFrameAnimation(keys);
+        video.FilterEffect.Value = new SteppedMotion();
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        var fps = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 46, 120, fps);
+        MediaTime[] uncut = HeldVideoPositions(times);
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(46, fps));
+        MediaTime[] actual = HeldVideoPositions(times);
+        MediaTime clipped = new MediaTime(ramp ? 1164867200L : 1081920000L);
+        Assert.Multiple(() =>
+        {
+            Assert.That(actual[..2], Is.EqualTo(new[] { clipped, clipped }), "Frames 46 and 47");
+            Assert.That(actual[2..], Is.EqualTo(uncut[2..]), "Frames 48 to 119");
+        });
+    }
+
     [Test]
     [NonParallelizable]
     public void Split_TrailOnMovingShape_PreservesLocalTransformAndPixels()

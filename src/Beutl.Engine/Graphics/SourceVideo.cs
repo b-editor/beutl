@@ -309,10 +309,19 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
             MediaTime time = context.Time;
             bool continuesBeforeStart = context.ContinuesBefore(obj, start);
             bool integrateBeforeStart = continuesBeforeStart && context.IsContinuedInputSample
-                && !context.ContinuedControllerBeforeTarget;
+                && !context.ControllerStartsBeforeTarget;
+            MediaTime calculationStart = start;
+            if (continuesBeforeStart && context.IsContinuedInputSample && context.ControllerStartsBeforeTarget
+                && context.ControllerTargetTimeAtStart is { } targetTimeAtStart)
+            {
+                // Read the continued input from the controller's target time at its own start, where its split
+                // offset was measured, instead of from the cut.
+                calculationStart = targetTimeAtStart;
+                integrateBeforeStart = true;
+            }
             // A time before the start that the uncut element showed is read from the offset; every other negative time
             // is read back from the end of the file.
-            RequestedPosition = NormalizeRequestedPosition(this, obj.CalculateRequestedPosition(time, this, start, integrateBeforeStart),
+            RequestedPosition = NormalizeRequestedPosition(this, obj.CalculateRequestedPosition(time, this, calculationStart, integrateBeforeStart),
                 OffsetPosition, normalizeReverse: !continuesBeforeStart || time >= start);
 
             if (RequestedPosition != RenderedPosition)
