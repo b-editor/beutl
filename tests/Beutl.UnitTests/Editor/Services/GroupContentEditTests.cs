@@ -1,6 +1,7 @@
 ﻿using Beutl.Configuration;
 using Beutl.Editor.Services;
 using Beutl.Engine.Expressions;
+using Beutl.Graphics;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.UnitTests.TestInfrastructure;
@@ -133,6 +134,56 @@ public class GroupContentEditTests
     }
 
     [Test]
+    public void NothingComesIntoALockedGroupByTheWay()
+    {
+        const string Elements = "g@0+3 5-9, wall@1 2-4, a@2 5-9, x@4 0-2";
+        using var timeline = new GroupTestTimeline(Elements);
+        timeline["g"].IsLocked.Value = true;
+        timeline.History.Commit("Lock");
+
+        // Beside the wall the only place is in the group.
+        (MediaTime Start, int Layer) preview = ElementMoveService.PreviewMove(timeline.Scene, [timeline["x"]], timeline["x"], Seconds(2.5), -3);
+        Assert.That(preview, Is.EqualTo((MediaTime.Zero, 4)));
+        Assert.That(Moves(timeline).Move(timeline.Scene, [timeline["x"]], Seconds(2.5), -3), Is.EqualTo(ElementMoveOutcome.None));
+
+        using var nudge = new ElementNudgeService(timeline.History, s_config);
+        nudge.Nudge(timeline.Scene, [timeline["wall"]], 45);
+        nudge.Flush();
+
+        // Its last row is free, but one that is put there would be one of its rows.
+        new LayerMoveService(timeline.History).ApplyMove(timeline.Scene, 4, 3, [timeline["x"]]);
+        Assert.That(timeline.ToString(), Is.EqualTo(Elements));
+    }
+
+    [Test]
+    public void AnElementIsAskedForItsLockOnceForEachGroupAroundIt()
+    {
+        using var timeline = new GroupTestTimeline(
+            string.Join(", ", Enumerable.Range(0, 40).Select(row => $"g{row}@{row}+{40 - row} 0-9")) + ", x@40 0-9, other@50+0 0-9");
+        timeline["other"].IsLocked.Value = true;
+        Assert.That(timeline.Scene.IsElementLocked(timeline["x"]), Is.False);
+        timeline["g0"].IsLocked.Value = true;
+        Assert.That(timeline.Scene.IsElementLocked(timeline["x"]), Is.True);
+    }
+
+    // A group and what is in it can both be between others on their rows. A change of speed is the group that slides.
+    [Test]
+    public void AGroupAndItsContentSlideOnce()
+    {
+        using var timeline = new GroupTestTimeline("f@0 0-2, b@0 4-6, c@1 0-2, m@1 2-4, d@1 4-6");
+        timeline.Add("g@0+1 2-4", new DrawableTimeController());
+        timeline.History.Commit("Group");
+        var service = new ElementResizeService(timeline.History, s_config, new DecoderRegistry(new()));
+        ElementSlideLane[] lanes =
+        [
+            new(timeline["f"], [timeline["g"]], timeline["b"]),
+            new(timeline["c"], [timeline["m"]], timeline["d"]),
+        ];
+        Assert.That(Edit(timeline, () => service.Slide(timeline.Scene, lanes, Seconds(1))),
+            Is.EqualTo("f@0 0-3, g@0+1 3-5, b@0 5-6, c@1 0-3, m@1 3-5, d@1 5-6"));
+    }
+
+    [Test]
     public void ACountWithAnExpressionIsNeverWritten()
     {
         using var timeline = new GroupTestTimeline("g@0+1 0-5, a@1 0-5, x@3 0-5");
@@ -191,6 +242,10 @@ public class GroupContentEditTests
         Assert.That(Edit(timeline, () => Structure(timeline).Split(timeline.Scene, Targets(timeline, "g"), Seconds(4))),
             Is.EqualTo("g@0+3 0-4, g@0+1 4-6, a@1 0-4, a@1 4-6, b@2 0-3, c@3 0-2, far@4 0-9"));
 
+        using var nested = new GroupTestTimeline("outer@0+3 4-9, inner@1+2 0-6, a@2 0-6, b@3 0-3");
+        Assert.That(Edit(nested, () => Structure(nested).Split(nested.Scene, Targets(nested, "inner"), Seconds(4))),
+            Is.EqualTo("outer@0+2 4-9, inner@1+2 0-4, inner@1+1 4-6, a@2 0-4, a@2 4-6, b@3 0-3"));
+
         using var spare = new GroupTestTimeline("g@0+5 0-6, a@1 0-6, b@2 0-3");
         Assert.That(Edit(spare, () => Structure(spare).Split(spare.Scene, Targets(spare, "g"), Seconds(4))),
             Is.EqualTo("g@0+5 0-4, g@0+5 4-6, a@1 0-4, a@1 4-6, b@2 0-3"));
@@ -203,6 +258,9 @@ public class GroupContentEditTests
     // The elements below an effect stay when others are in their way, and close up among themselves as ever.
     [TestCase("x@0 0-2, g@0+1 4-8, a@1 0-4, b@1 4-8", "x", "g@0+1 2-6, a@1 0-4, b@1 4-8")]
     [TestCase("g@0+1 0-9, x@1 0-2, a@1 3-5, b@1 10-12", "x", "g@0+1 0-9, a@1 1-3, b@1 8-10")]
+    // What stays of one group is in the way of the content of the next.
+    [TestCase("x@0 0-1, g@0+2 10-12, a@1 10-12, c@2 10-12, wall@2 8-10, h@0+1 13-15, b@1 12-15", "x",
+        "g@0+2 9-11, h@0+1 12-14, a@1 10-12, b@1 12-15, wall@2 8-10, c@2 10-12")]
     public void ARippleDeleteMovesGroupsAsAWhole(string before, string deleted, string after)
     {
         using var timeline = new GroupTestTimeline(before);
@@ -267,6 +325,16 @@ public class GroupContentEditTests
         using var timeline = new GroupTestTimeline("g@0+1 0-20, a@1 0-2, b@1 3-5, c@1 8-9, late@1 22-24");
         Assert.That(Edit(timeline, () => new ElementGapService(timeline.History, s_config).CloseAllGaps(timeline.Scene)),
             Is.EqualTo("g@0+1 0-20, a@1 0-2, b@1 2-4, c@1 4-5, late@1 5-7"));
+    }
+
+    // Two that start together stay, whichever comes first, as one of them is the first of the group.
+    [TestCase("g@0+1 5-10, x@1 0-1, a@1 6-12, b@1 6-8")]
+    [TestCase("g@0+1 5-10, x@1 0-1, b@1 6-8, a@1 6-12")]
+    public void ContentThatStartsTogetherKeepsItsPlace(string elements)
+    {
+        using var timeline = new GroupTestTimeline(elements);
+        Assert.That(new ElementGapService(timeline.History, s_config).CloseAllGaps(timeline.Scene), Is.Zero);
+        Assert.That(timeline.ToString(), Is.EqualTo(elements));
     }
 
     [Test]
