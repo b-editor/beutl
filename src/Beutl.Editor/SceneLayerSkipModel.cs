@@ -1,6 +1,7 @@
 ﻿using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Media;
+using Beutl.Models;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Editor;
@@ -12,8 +13,8 @@ internal static class SceneLayerSkipModel
 {
     // Both preflight entry points follow the same output and matte dependencies. A matte ignores solo
     // and output visibility, but still obeys enable/mute and is needed only while its consumer is active.
-    public static IEnumerable<(Element Element, TimeRange? Window, MediaTime? FrameOrigin)> EnumerateRenderableElements(
-        Scene scene, CompositionTarget target, TimeRange? window, Rational? frameRate = null, MediaTime? frameOrigin = null)
+    public static IEnumerable<(Element Element, TimeRange? Window, ExportFrames? FrameGrid)> EnumerateRenderableElements(
+        Scene scene, CompositionTarget target, TimeRange? window, Rational? frameRate = null, ExportFrames? frameGrid = null)
     {
         SceneLayerSnapshot layers = SceneLayerSnapshot.Build(scene);
         var visiting = new HashSet<Element>();
@@ -21,14 +22,14 @@ internal static class SceneLayerSkipModel
         Rational rate = frameRate ?? scene.GetFrameRate();
         TimeRange? replayWindow = null;
         foreach (Element element in scene.Children)
-            foreach (var item in Visit(element, window, false, frameOrigin))
+            foreach (var item in Visit(element, window, false, frameGrid))
                 yield return item;
 
         // drawnOver: the frames over which a held transition side draws element while element plays at
         // that side's held time, requested. Its matte and portal inputs follow these frames, as they do in
         // SceneCompositor, and only its content follows the held time.
-        IEnumerable<(Element, TimeRange?, MediaTime?)> Visit(
-            Element element, TimeRange? requested, bool matte, MediaTime? origin, bool remapped = false,
+        IEnumerable<(Element, TimeRange?, ExportFrames?)> Visit(
+            Element element, TimeRange? requested, bool matte, ExportFrames? grid, bool remapped = false,
             TimeRange? drawnOver = null)
         {
             if (!element.IsEnabled.Value
@@ -42,8 +43,8 @@ internal static class SceneLayerSkipModel
                 foreach ((TimeRange evaluatedWindow, TimeRange contentWindow) in EvaluationWindows(element, requested))
                 {
                     TimeRange frameWindow = drawnOver ?? evaluatedWindow;
-                    MediaTime? dependencyOrigin = remapped ? null : origin;
-                    yield return (element, remapped ? null : contentWindow, dependencyOrigin);
+                    ExportFrames? dependencyGrid = remapped ? null : grid;
+                    yield return (element, remapped ? null : contentWindow, dependencyGrid);
                     if (target == CompositionTarget.Graphics && element.MatteMode.Value != MatteMode.None)
                     {
                         // A controller replays a captured clip outside its authored range. Its content
@@ -51,12 +52,12 @@ internal static class SceneLayerSkipModel
                         TimeRange matteWindow = remapped
                             ? replayWindow ??= scene.Children.Select(e => e.Range).Aggregate((a, b) => a.Union(b))
                             : frameWindow;
-                        foreach ((int source, TimeRange sourceWindow) in MatteWindows(element, matteWindow, dependencyOrigin))
+                        foreach ((int source, TimeRange sourceWindow) in MatteWindows(element, matteWindow, dependencyGrid))
                         {
                             foreach (Element candidate in scene.Children)
                             {
                                 if (candidate.ZIndex.Value != source) continue;
-                                foreach (var item in Visit(candidate, sourceWindow, true, dependencyOrigin))
+                                foreach (var item in Visit(candidate, sourceWindow, true, dependencyGrid))
                                     yield return item;
                             }
                         }
@@ -78,7 +79,7 @@ internal static class SceneLayerSkipModel
                             bool remapsInputs = remapped || element.Objects.SkipWhile(obj => obj != portal).Skip(1)
                                 .OfType<DrawableTimeController>().Any(controller => controller.IsEnabled.Value);
                             if (!matte && !remapsInputs && !held) continue;
-                            foreach ((int? count, TimeRange inputs) in PortalWindows(portal, frameWindow, contentWindow, origin))
+                            foreach ((int? count, TimeRange inputs) in PortalWindows(portal, frameWindow, contentWindow, grid))
                             {
                                 int start = portal.ZIndex.Value + 1;
                                 int? end = portal.ZIndex.Value + count;
@@ -89,14 +90,14 @@ internal static class SceneLayerSkipModel
                                     // Output inputs the frame's time covers are walked on their own.
                                     if (matte || remapsInputs)
                                     {
-                                        foreach (var item in Visit(candidate, inputs, matte, origin, remapsInputs))
+                                        foreach (var item in Visit(candidate, inputs, matte, grid, remapsInputs))
                                             yield return item;
                                     }
 
                                     if (!held) continue;
                                     foreach (TimeRange uncovered in Uncovered(candidate, inputs))
                                     {
-                                        foreach (var item in Visit(candidate, contentWindow, matte, origin, remapsInputs, uncovered))
+                                        foreach (var item in Visit(candidate, contentWindow, matte, grid, remapsInputs, uncovered))
                                             yield return item;
                                     }
                                 }
@@ -115,7 +116,7 @@ internal static class SceneLayerSkipModel
                                 || !candidate.CoversGraphicsTime(contentWindow.Start)) continue;
                             foreach (TimeRange uncovered in Uncovered(candidate, frameWindow))
                             {
-                                foreach (var item in Visit(candidate, contentWindow, false, origin, remapped, uncovered))
+                                foreach (var item in Visit(candidate, contentWindow, false, grid, remapped, uncovered))
                                     yield return item;
                             }
                         }
@@ -164,7 +165,7 @@ internal static class SceneLayerSkipModel
             if (covered.End < frames.End) yield return TimeRange.FromRange(covered.End, frames.End);
         }
 
-        IEnumerable<(int Source, TimeRange Window)> MatteWindows(Element element, TimeRange frames, MediaTime? origin)
+        IEnumerable<(int Source, TimeRange Window)> MatteWindows(Element element, TimeRange frames, ExportFrames? frameGrid)
         {
             if (frames.IsEmpty || element.MatteSourceKind.Value == MatteSourceKind.Layer)
             {
@@ -189,11 +190,8 @@ internal static class SceneLayerSkipModel
                 start = end;
                 // Known exports need only intervals containing an output frame. A time-remapped full
                 // walk has no frame grid and keeps every interval that could be sampled.
-                if (origin is { } frameStart)
-                {
-                    long frame = (sample - frameStart).ToFrame(rate, MidpointRounding.ToPositiveInfinity);
-                    sample = frameStart + MediaTime.FromFrames(frame, rate);
-                }
+                if (frameGrid is { } grid)
+                    sample = grid.TimeOf(grid.FirstFrameAtOrAfter(sample));
 
                 if (sample < end && element.GetMatteSourceZIndex(scene, sample) is { } source)
                     yield return (source, interval);
@@ -248,7 +246,7 @@ internal static class SceneLayerSkipModel
         }
 
         IEnumerable<(int? Count, TimeRange Window)> PortalWindows(
-            PortalObject portal, TimeRange frames, TimeRange content, MediaTime? frameOrigin)
+            PortalObject portal, TimeRange frames, TimeRange content, ExportFrames? frameGrid)
         {
             var context = new CompositionContext(content.Start) { FrameRate = rate };
             if (portal.Count.Expression == null || content.IsEmpty)
@@ -259,7 +257,7 @@ internal static class SceneLayerSkipModel
 
             // A full walk after a time remap has no known frame grid. A Count expression can
             // import any following layer between the original frames; null keeps all candidates.
-            if (frameOrigin is not { } origin)
+            if (frameGrid is not { } grid)
             {
                 yield return (null, frames);
                 yield break;
@@ -267,10 +265,9 @@ internal static class SceneLayerSkipModel
 
             // Sample the output's frame grid, not a new grid starting at the clipped element window.
             // Keep point windows: an input active only between rendered frames must not block export.
-            long first = (frames.Start - origin).ToFrame(rate, MidpointRounding.ToPositiveInfinity);
-            for (long frame = first; ; frame++)
+            for (long frame = grid.FirstFrameAtOrAfter(frames.Start); ; frame++)
             {
-                MediaTime time = origin + MediaTime.FromFrames(frame, rate);
+                MediaTime time = grid.TimeOf(frame);
                 if (time >= frames.End) break;
                 context.Time = time;
                 yield return (context.Get(portal.Count), new TimeRange(time, MediaTime.Zero));

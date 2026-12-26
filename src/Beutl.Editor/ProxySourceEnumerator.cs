@@ -9,6 +9,7 @@ using Beutl.IO;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
+using Beutl.Models;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
 using Beutl.ProjectSystem;
@@ -149,7 +150,7 @@ public static partial class ProxySourceEnumerator
         TimeRange? localRange = null,
         TimeRange? sceneWindow = null,
         Rational? frameRate = null,
-        MediaTime? frameOrigin = null)
+        ExportFrames? frameGrid = null)
     {
         foreach (EngineObject obj in element.Objects)
         {
@@ -173,7 +174,7 @@ public static partial class ProxySourceEnumerator
                 sceneWindow)
             {
                 FrameRate = frameRate,
-                FrameOrigin = frameOrigin
+                FrameGrid = frameGrid
             };
             foreach (FileSourceUse source in EnumerateObjectFileSources(obj, walkContext, skipDisabledElements, localRange))
             {
@@ -228,11 +229,17 @@ public static partial class ProxySourceEnumerator
                         && sceneDrawable.OffsetPosition.GetKeyFrameAnimation() is null
                         && walkContext.ConnectedNodeInputs?.Contains(sceneDrawable.OffsetPosition) != true
                             ? referencedScene.Start.Value + sceneDrawable.OffsetPosition.Value : null;
-                    TimeRange? graphicsWindow = graphicsShift is { } shift ? localRange?.AddStart(shift) : null;
+                    TimeRange? graphicsWindow = null;
+                    ExportFrames? graphicsGrid = null;
+                    if (graphicsShift is { } shift)
+                    {
+                        graphicsWindow = localRange?.AddStart(shift);
+                        graphicsGrid = walkContext.FrameGrid?.Shifted(shift - sceneDrawable.Start);
+                    }
+
                     foreach (FileSourceUse source in EnumerateReferencedSceneSources(
                         referencedScene, walkContext.VisitedScenes, skipDisabledElements, CompositionTarget.Graphics,
-                        graphicsWindow, graphicsWindow, walkContext.FrameRate,
-                        walkContext.FrameOrigin - sceneDrawable.Start + graphicsShift))
+                        graphicsWindow, graphicsWindow, walkContext.FrameRate, graphicsGrid))
                         yield return source;
 
                     break;
@@ -270,7 +277,7 @@ public static partial class ProxySourceEnumerator
                         // nor the scene-time window still maps — drop both to the conservative full walk.
                         // PostReconcile renders context.Get(Target), so resolve an expression-supplied one.
                         foreach (FileSourceUse source in EnumerateObjectFileSources(
-                            target, walkContext with { SceneWindow = null, FrameOrigin = null }, skipDisabledElements))
+                            target, walkContext with { SceneWindow = null, FrameGrid = null }, skipDisabledElements))
                             yield return source;
                     }
 
@@ -304,7 +311,7 @@ public static partial class ProxySourceEnumerator
             TimeRange? soundWindow = IsIdentityAudioMap(sceneSound) ? localRange?.AddStart(soundScene.Start.Value) : null;
             foreach (FileSourceUse source in EnumerateReferencedSceneSources(
                 soundScene, walkContext.VisitedScenes, skipDisabledElements, CompositionTarget.Audio, soundWindow, soundWindow,
-                walkContext.FrameRate, walkContext.FrameOrigin - sceneSound.Start + soundScene.Start.Value))
+                walkContext.FrameRate, walkContext.FrameGrid?.Shifted(soundScene.Start.Value - sceneSound.Start)))
                 yield return source;
         }
 
@@ -361,7 +368,7 @@ public static partial class ProxySourceEnumerator
     private static IEnumerable<FileSourceUse> EnumerateReferencedSceneSources(
         Scene scene, HashSet<(Scene, CompositionTarget?)> visitedScenes, bool skipDisabledElements, CompositionTarget? renderTarget,
         TimeRange? referencedSceneWindow = null, TimeRange? outerSceneWindow = null,
-        Rational? frameRate = null, MediaTime? frameOrigin = null)
+        Rational? frameRate = null, ExportFrames? frameGrid = null)
     {
         // Scene references are user-constructible and can cycle. Guard with a recursion STACK, not a
         // global visited set: dedup only scenes currently on the descent path (remove on exit) so a
@@ -378,7 +385,7 @@ public static partial class ProxySourceEnumerator
             if (skipDisabledElements && renderTarget is { } target)
             {
                 foreach (FileSourceUse source in EnumerateRenderableSceneSourceUses(
-                             scene, visitedScenes, target, referencedSceneWindow, frameRate, frameOrigin))
+                             scene, visitedScenes, target, referencedSceneWindow, frameRate, frameGrid))
                     yield return source;
                 yield break;
             }
@@ -401,7 +408,7 @@ public static partial class ProxySourceEnumerator
                 // referenced scene's own clock (outerSceneWindow, unshifted by child.Start).
                 TimeRange? childWindow = referencedSceneWindow?.SubtractStart(child.Start.Value);
                 foreach (FileSourceUse source in EnumerateElementFileSources(child, visitedScenes, skipDisabledElements, renderTarget,
-                             childWindow, outerSceneWindow, frameRate, frameOrigin))
+                             childWindow, outerSceneWindow, frameRate, frameGrid))
                     yield return source;
             }
         }
@@ -415,18 +422,18 @@ public static partial class ProxySourceEnumerator
     // element is walked in its own active window.
     internal static IEnumerable<IFileSource> EnumerateRenderableSceneSources(
         Scene scene, HashSet<(Scene, CompositionTarget?)> visitedScenes, CompositionTarget target,
-        TimeRange? window, Rational? frameRate, MediaTime? frameOrigin)
-        => EnumerateRenderableSceneSourceUses(scene, visitedScenes, target, window, frameRate, frameOrigin).Select(use => use.Source);
+        TimeRange? window, Rational? frameRate, ExportFrames? frameGrid)
+        => EnumerateRenderableSceneSourceUses(scene, visitedScenes, target, window, frameRate, frameGrid).Select(use => use.Source);
 
     private static IEnumerable<FileSourceUse> EnumerateRenderableSceneSourceUses(
         Scene scene, HashSet<(Scene, CompositionTarget?)> visitedScenes, CompositionTarget target,
-        TimeRange? window, Rational? frameRate, MediaTime? frameOrigin)
+        TimeRange? window, Rational? frameRate, ExportFrames? frameGrid)
     {
-        foreach ((Element child, TimeRange? active, MediaTime? origin) in SceneLayerSkipModel.EnumerateRenderableElements(
-                     scene, target, window, frameRate, frameOrigin))
+        foreach ((Element child, TimeRange? active, ExportFrames? childGrid) in SceneLayerSkipModel.EnumerateRenderableElements(
+                     scene, target, window, frameRate, frameGrid))
         {
             foreach (FileSourceUse source in EnumerateElementFileSources(child, visitedScenes, true, target,
-                         active?.SubtractStart(child.Start.Value), active, frameRate, origin))
+                         active?.SubtractStart(child.Start.Value), active, frameRate, childGrid))
                 yield return source;
         }
     }
@@ -454,7 +461,9 @@ public static partial class ProxySourceEnumerator
     {
         public IReadOnlySet<IProperty>? ConnectedNodeInputs { get; init; }
         public Rational? FrameRate { get; init; }
-        public MediaTime? FrameOrigin { get; init; }
+
+        // The export's frames in this scene's time; null where they are not known.
+        public ExportFrames? FrameGrid { get; init; }
     }
 
     // The SceneSound audio graph is a pass-through (no time remap) only when Shift and Speed are both

@@ -1,6 +1,7 @@
 ﻿using Beutl.Composition;
 using Beutl.IO;
 using Beutl.Media;
+using Beutl.Models;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Editor;
@@ -53,10 +54,12 @@ public static class ExportSourceValidator
         if (targets.Contains(CompositionTarget.Graphics))
             _ = MediaTime.FromFrames(0, rate);
 
+        // Sampled at the times that an export of the window renders.
+        var frames = new ExportFrames(scene, sceneWindow.Start, rate);
         foreach (CompositionTarget target in targets)
         {
             foreach (IFileSource source in ProxySourceEnumerator.EnumerateRenderableSceneSources(
-                         scene, visitedScenes, target, sceneWindow, rate, sceneWindow.Start))
+                         scene, visitedScenes, target, sceneWindow, rate, frames))
             {
                 if (source.Uri is { IsFile: true } uri)
                     paths.Add(uri.LocalPath);
