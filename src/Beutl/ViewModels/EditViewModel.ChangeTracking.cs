@@ -54,7 +54,10 @@ public partial class EditViewModel
                     if (preserveLinearLight)
                         Player.NotifyLinearLightRequired();
                     // Disabling the cache can leave its last 8-bit frame on screen.
-                    Player.QueuePreviewRender();
+                    // While playback runs, its next frame covers the switch; a redraw of the playhead would
+                    // compete with playback on the render thread and could finish after newer frames.
+                    if (!Player.IsPlaying.Value)
+                        Player.QueuePreviewRender();
                 }
             }
             else if (e.PropertyName is nameof(EditorConfig.IsFrameCacheEnabled))
