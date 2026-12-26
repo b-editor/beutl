@@ -20,6 +20,8 @@ public sealed partial class TimelineTabViewModel
 
     internal ReactivePropertySlim<bool> CanMoveSelected { get; } = new();
 
+    internal ReactivePropertySlim<bool> CanDeleteSelected { get; } = new();
+
     // Set by the view while the pointer drags something over the timeline, which the bar would be in the way of.
     internal ReactivePropertySlim<bool> IsPointerDragging { get; } = new();
 
@@ -47,6 +49,7 @@ public sealed partial class TimelineTabViewModel
         CanGroupSelected.AddTo(_disposables);
         CanDuplicateSelected.AddTo(_disposables);
         CanMoveSelected.AddTo(_disposables);
+        CanDeleteSelected.AddTo(_disposables);
         UpdateSelectionBar();
     }
 
@@ -70,6 +73,8 @@ public sealed partial class TimelineTabViewModel
             CanGroupSelected.Value = CanGroupSelection();
             CanDuplicateSelected.Value = CanDuplicateSelectedElements();
             CanMoveSelected.Value = _selection.SelectedElements.Any(element => !Scene.IsElementLocked(element));
+            // An element whose file recovery keeps does not move, but it can be deleted.
+            CanDeleteSelected.Value = _selection.SelectedElements.Any(element => !Scene.IsElementLockedByUser(element));
         }
 
         ShowsSelectionBar.Value = shows;

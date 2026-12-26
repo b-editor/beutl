@@ -99,6 +99,9 @@ public class ElementAlignmentServiceTests
                 Is.EqualTo("a@0 1-3, v@1 1-3, s@2 1-4"));
             Assert.That(Align("a@0 1-3, b@1 4-6, c@2 5-7", ElementAlignment.Start, "a b c", timeline => timeline["b"].IsLocked.Value = true),
                 Is.EqualTo("a@0 1-3, b@1 4-6, c@2 1-3"));
+            Assert.That(Align("a@0 0-5, x@1 5-6, b@1 10-11", ElementAlignment.Sequence, "a b",
+                    timeline => timeline.Scene.Groups.Add(ImmutableHashSet.Create(timeline["a"].Id.Value, timeline["x"].Id.Value))),
+                Is.EqualTo("a@0 0-5, x@1 5-6, b@1 6-7"), "the next one does not land on what came along with the one before");
         });
     }
 

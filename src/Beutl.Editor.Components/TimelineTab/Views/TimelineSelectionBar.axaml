@@ -92,7 +92,7 @@
                     AutomationProperties.Name="{x:Static lang:Strings.Delete}"
                     Classes="icon"
                     Click="DeleteClick"
-                    IsEnabled="{Binding CanMoveSelected.Value}"
+                    IsEnabled="{Binding CanDeleteSelected.Value}"
                     Theme="{StaticResource TransparentButton}">
                 <icons:FluentIcon FontSize="16" Icon="Delete" />
             </Button>

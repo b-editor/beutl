@@ -2,6 +2,7 @@
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Editor;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -122,7 +123,7 @@ public sealed class TimelineSelectionBarTests
         Assert.That(menu.Items, Has.Count.EqualTo(expected.Length));
         for (int i = 0; i < expected.Length; i++)
         {
-            ((FAMenuFlyoutItem)menu.Items[i]!).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            ((FAMenuFlyoutItem)menu.Items[i]!).RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             HeadlessTestHelpers.Render(2);
             Assert.That(Places(host), Is.EqualTo(expected[i]));
             Assert.That(History(host).UndoCount, Is.EqualTo(undoCount + 1));
@@ -150,7 +151,7 @@ public sealed class TimelineSelectionBarTests
     }
 
     [AvaloniaTest]
-    public async Task The_bar_leaves_while_the_pointer_drags_the_clips()
+    public async Task The_bar_leaves_while_the_pointer_drags_the_elements()
     {
         using TimelineTestHost host = await CreateAsync();
         Select(host, "a", "b");
@@ -171,6 +172,50 @@ public sealed class TimelineSelectionBarTests
         host.Window.MouseUp(from + new AvaPoint(40, 0), MouseButton.Left);
         await RestAsync();
         Assert.That(IsShown(host), Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task The_bar_leaves_while_something_is_dragged_in()
+    {
+        using TimelineTestHost host = await CreateAsync();
+        Select(host, "a", "b");
+        await RestAsync();
+        Control panel = host.View.FindControl<Control>("TimelinePanel")!;
+        using var data = new DataTransfer();
+        data.Add(DataTransferItem.CreateText("Something from another program"));
+
+        foreach (RoutedEvent<DragEventArgs> end in new[] { DragDrop.DragLeaveEvent, DragDrop.DropEvent })
+        {
+            Drag(DragDrop.DragOverEvent);
+            await RestAsync();
+            Assert.That(IsShown(host), Is.False);
+
+            Drag(end);
+            await RestAsync();
+            Assert.That(IsShown(host), Is.True, end.Name);
+        }
+
+        void Drag(RoutedEvent<DragEventArgs> kind)
+            => panel.RaiseEvent(new DragEventArgs(kind, data, panel, new AvaPoint(300, 60), KeyModifiers.None));
+    }
+
+    [AvaloniaTest]
+    public async Task Elements_whose_files_recovery_keeps_can_only_be_deleted()
+    {
+        using TimelineTestHost host = await CreateAsync();
+        foreach (string name in new[] { "a", "b" })
+            Find(host, name).SuppressedStorageSource = new SuppressedStorageSource([], Find(host, name).Uri!, HasNonFallbackIncidents: true);
+        Select(host, "a", "b");
+        await RestAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Part<Button>(host, "alignButton").IsEnabled, Is.False);
+            Assert.That(Part<Button>(host, "deleteButton").IsEnabled, Is.True);
+        });
+
+        HeadlessTestHelpers.Click(Part<Button>(host, "deleteButton"));
+        HeadlessTestHelpers.Settle();
+        Assert.That(host.Scene.Children.Select(element => element.Name.Value), Is.EqualTo(new[] { "c" }));
     }
 
     [AvaloniaTest]
