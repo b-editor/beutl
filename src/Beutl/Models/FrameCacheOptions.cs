@@ -9,12 +9,17 @@ public record FrameCacheOptions(
 {
     public PixelSize? Size { get; init; }
 
+    public bool PreserveLinearLight { get; init; }
+
     internal PixelSize GetSize(PixelSize original)
     {
         return Scale switch
         {
             FrameCacheScale.Original => original,
             FrameCacheScale.Manual => Size ?? original,
+            // ToSize divides by the scale. Keep the legacy 8-bit dimensions unchanged.
+            FrameCacheScale.Half when PreserveLinearLight => PixelSize.FromSize(original.ToSize(2), 1),
+            FrameCacheScale.Quarter when PreserveLinearLight => PixelSize.FromSize(original.ToSize(4), 1),
             FrameCacheScale.Half => PixelSize.FromSize(original.ToSize(0.5f), 1),
             _ => PixelSize.FromSize(original.ToSize(0.5f), 0.5f)
         };
@@ -30,7 +35,8 @@ public record FrameCacheOptions(
     /// </remarks>
     internal bool ProducesSameCacheData(FrameCacheOptions other)
     {
-        return ColorType == other.ColorType
+        return PreserveLinearLight == other.PreserveLinearLight
+            && (PreserveLinearLight || ColorType == other.ColorType)
             && Scale == other.Scale
             && (Scale != FrameCacheScale.Manual || Size == other.Size);
     }

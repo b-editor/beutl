@@ -1,15 +1,20 @@
 ﻿using Avalonia.Headless.NUnit;
 using Beutl.Composition;
+using Beutl.Configuration;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Media.Pixel;
+using Beutl.Media.Source;
+using Beutl.Models;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
 using Beutl.ProjectSystem;
 using Beutl.Services;
+using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using Reactive.Bindings;
 
 namespace Beutl.HeadlessUITests;
 
@@ -115,4 +120,113 @@ public class PreviewRenderTests
 
         Assert.Fail("Rendered frame contains no red pixel; SceneRenderer produced a blank/transparent frame.");
     }
+
+    private static Ref<Bitmap> CacheMarker()
+        => Ref<Bitmap>.Create(new Bitmap(63, 37, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb));
+
+    private static Ref<Bitmap> ReadCache(FrameCacheManager cache)
+    {
+        Assert.That(cache.TryGet(0, out var result), Is.True);
+        return result!;
+    }
+
+    private static void Drain() => RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+
+    private static async Task WithCachedPreview(UIToneMappingOperator mode, Func<EditViewModel, EditorConfig, Task> check)
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        var config = TestShell.Configuration.EditorConfig;
+        var saved = (config.IsFrameCacheEnabled.Value, config.UseHdrPreview.Value, config.ToneMappingMode.Value,
+            config.ToneMappingExposure.Value, config.FrameCacheScale.Value);
+        try
+        {
+            config.IsFrameCacheEnabled.Value = true;
+            config.UseHdrPreview.Value = false;
+            config.ToneMappingMode.Value = mode;
+            config.FrameCacheScale.Value = FrameCacheConfigScale.Original;
+            var editor = await TestShell.OpenNewSceneEditorAsync("linear-cache", 320, 240);
+            editor.Player.QueuePreviewRender();
+            Drain();
+            // Distinguish a hit from a freshly rendered 320 x 240 snapshot.
+            using var marker = CacheMarker();
+            editor.FrameCacheManager.Value.Add(0, marker);
+            editor.Player.QueuePreviewRender();
+            Drain();
+            Assert.That(editor.Player.PreviewImage.Value!.Value.Width, Is.EqualTo(63));
+            await check(editor, config);
+        }
+        finally
+        {
+            (config.IsFrameCacheEnabled.Value, config.UseHdrPreview.Value, config.ToneMappingMode.Value,
+                config.ToneMappingExposure.Value, config.FrameCacheScale.Value) = saved;
+            Drain();
+        }
+    }
+
+    [AvaloniaTest]
+    public Task PausedPreviewRefreshes() => CheckRefresh(false, false);
+
+    [AvaloniaTest]
+    public Task DisabledCacheRefreshes() => CheckRefresh(true, false);
+
+    [AvaloniaTest]
+    public Task HdrRefreshes() => CheckRefresh(false, true);
+
+    [AvaloniaTest]
+    public Task HdrRefreshesWithDisabledCache() => CheckRefresh(true, true);
+
+    private static Task CheckRefresh(bool disable, bool hdr)
+        => WithCachedPreview(UIToneMappingOperator.Auto, (editor, config) =>
+        {
+            Assert.That(editor.Player.PreviewImage.Value!.Value.ColorType, Is.EqualTo(BitmapColorType.Bgra8888));
+            if (disable)
+                config.IsFrameCacheEnabled.Value = false;
+            if (hdr)
+                config.UseHdrPreview.Value = true;
+            else
+                config.ToneMappingMode.Value = UIToneMappingOperator.Reinhard;
+            Drain();
+            Assert.That(editor.Player.PreviewImage.Value!.Value.ColorSpace, Is.EqualTo(BitmapColorSpace.LinearSrgb));
+            return Task.CompletedTask;
+        });
+
+    [AvaloniaTest]
+    public Task ChangingOperatorAndExposureKeepsLinearPreview() => WithCachedPreview(UIToneMappingOperator.Reinhard, (editor, config) =>
+    {
+        var image = editor.Player.PreviewImage.Value!;
+        Assert.That(image.Value.ColorSpace, Is.EqualTo(BitmapColorSpace.LinearSrgb));
+        var cache = editor.FrameCacheManager.Value;
+        config.ToneMappingMode.Value = UIToneMappingOperator.ACES;
+        config.ToneMappingExposure.Value += 1;
+        Drain();
+        Assert.That(editor.Player.PreviewImage.Value, Is.SameAs(image));
+        using var hit = ReadCache(cache);
+        Assert.That(hit.Value.Width, Is.EqualTo(63));
+        editor.PreviewScale.Value = editor.PreviewScaleOptions.First(x => x != editor.PreviewScale.Value);
+        Drain();
+        Assert.That(editor.FrameCacheManager.Value, Is.Not.SameAs(cache));
+        using var marker = CacheMarker();
+        editor.FrameCacheManager.Value.Add(0, marker);
+        using var replacement = ReadCache(editor.FrameCacheManager.Value);
+        Assert.That(replacement.Value.ColorSpace, Is.EqualTo(BitmapColorSpace.LinearSrgb));
+        return Task.CompletedTask;
+    });
+
+    [AvaloniaTest]
+    public Task PlaybackReadsLinearCache() => WithCachedPreview(UIToneMappingOperator.Reinhard, async (editor, config) =>
+    {
+        using var playing = new ReactivePropertySlim<bool>(true);
+        using var player = new BufferedPlayer(editor, playing, editor.Player.GetFrameRate(), CancellationToken.None);
+        player.Start(new PlaybackRange(0, 1));
+        await HeadlessTestHelpers.WaitUntilAsync(() => player.QueuedFrames > 0, TimeSpan.FromSeconds(60), pump: false);
+        playing.Value = false;
+        await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TimeSpan.FromSeconds(60), pump: false);
+        Assert.That(player.TryDequeue(out var frame), Is.True);
+        using (frame)
+        {
+            Assert.That(frame.Bitmap.Value.Width, Is.EqualTo(63));
+            Assert.That(frame.Bitmap.Value.ColorSpace, Is.EqualTo(BitmapColorSpace.LinearSrgb));
+        }
+    });
 }

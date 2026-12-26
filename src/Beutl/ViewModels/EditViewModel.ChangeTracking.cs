@@ -42,6 +42,17 @@ public partial class EditViewModel
                     Scale = (FrameCacheScale)config.FrameCacheScale.Value
                 };
             }
+            else if (e.PropertyName is nameof(EditorConfig.ToneMappingMode) or nameof(EditorConfig.UseHdrPreview))
+            {
+                var cache = FrameCacheManager.Value;
+                bool preserveLinearLight = NeedsLinearLight(config);
+                if (cache.Options.PreserveLinearLight != preserveLinearLight)
+                {
+                    cache.Options = cache.Options with { PreserveLinearLight = preserveLinearLight };
+                    // Disabling the cache can leave its last 8-bit frame on screen.
+                    Player.QueuePreviewRender();
+                }
+            }
             else if (e.PropertyName is nameof(EditorConfig.IsFrameCacheEnabled))
             {
                 _logger.LogInformation("Updating FrameCacheManager IsEnabled due to EditorConfig change.");
