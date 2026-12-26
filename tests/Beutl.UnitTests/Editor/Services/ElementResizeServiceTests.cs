@@ -27,6 +27,7 @@ public class ElementResizeServiceTests
     private Scene _scene = null!;
     private HistoryManager _history = null!;
     private ElementResizeService _service = null!;
+    private ElementStructureService _split = null!;
 
     [SetUp]
     public void Setup()
@@ -36,6 +37,7 @@ public class ElementResizeServiceTests
         _scene = _harness.Scene;
         _history = _harness.History;
         _service = new ElementResizeService(_history, _testConfiguration.EditorConfig, decoders: _decoders);
+        _split = new ElementStructureService(_history, _testConfiguration.EditorConfig, decoders: _decoders);
     }
 
     [TearDown]
@@ -2118,6 +2120,138 @@ public class ElementResizeServiceTests
             Assert.That(service.ResizeToOriginalDuration(_scene, Array.Empty<Element>()), Is.False);
             Assert.That(_history.UndoCount, Is.EqualTo(before));
         });
+    }
+
+    [TestCase(115)]
+    [TestCase(100)]
+    public void Resize_RightEdgeOfSplitLoopingVideoUnderNegativeOffsetController_AppliesRequestedLength(int frames)
+    {
+        var rate = new Rational(30);
+        Element back = SplitLoopingVideoUnderNegativeOffsetController();
+        Assert.That(back.Length.Value, Is.EqualTo(MediaTime.FromFrames(105, rate)));
+        SlippableMedia.ResizeConstraints constraints = SlippableMedia.CreateResizeConstraints(back, _decoders);
+        MediaTime? maximum = constraints.GetMaximumDuration();
+        MediaTime requested = MediaTime.FromFrames(frames, rate);
+        if (maximum is { } limit && limit < requested) requested = limit;
+
+        _service.Resize(_scene, [new ElementResizeRequest(back, back.Start.Value, requested, back.ZIndex.Value)]);
+
+        Assert.That(back.Length.Value, Is.EqualTo(MediaTime.FromFrames(frames, rate)));
+    }
+
+    [Test]
+    public void ResizeToOriginalDuration_SplitLoopingVideoUnderNegativeOffsetController_ResizesToItsRemainingLength()
+    {
+        var rate = new Rational(30);
+        Element back = SplitLoopingVideoUnderNegativeOffsetController();
+
+        bool resized = _service.ResizeToOriginalDuration(_scene, back);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resized, Is.True);
+            Assert.That(back.Length.Value, Is.EqualTo(MediaTime.FromFrames(15, rate)));
+        });
+    }
+
+    [Test]
+    public void Resize_RightEdgeOfSplitBackPieceNearVideoEnd_ShrinksByFiveFrames()
+    {
+        var rate = new Rational(30);
+        Element back = SplitVideoNearEndUnderNegativeOffsetController();
+        Assert.That(back.Length.Value, Is.EqualTo(MediaTime.FromFrames(15, rate)));
+        MediaTime requested = ClampToMaximumLength(back, MediaTime.FromFrames(10, rate));
+
+        _service.Resize(_scene, [new ElementResizeRequest(back, back.Start.Value, requested, back.ZIndex.Value)]);
+
+        Assert.That(back.Length.Value, Is.EqualTo(MediaTime.FromFrames(10, rate)));
+    }
+
+    [Test]
+    public void Resize_RightEdgeOfSplitBackPieceNearVideoEnd_KeepsFifteenFramesWhenGrown()
+    {
+        var rate = new Rational(30);
+        Element back = SplitVideoNearEndUnderNegativeOffsetController();
+        MediaTime requested = ClampToMaximumLength(back, MediaTime.FromFrames(20, rate));
+
+        _service.Resize(_scene, [new ElementResizeRequest(back, back.Start.Value, requested, back.ZIndex.Value)]);
+
+        Assert.That(back.Length.Value, Is.EqualTo(MediaTime.FromFrames(15, rate)));
+    }
+
+    [Test]
+    public void ResizeToOriginalDuration_SplitBackPieceNearVideoEnd_KeepsFifteenFrames()
+    {
+        var rate = new Rational(30);
+        Element back = SplitVideoNearEndUnderNegativeOffsetController();
+
+        _service.ResizeToOriginalDuration(_scene, back);
+
+        Assert.That(back.Length.Value, Is.EqualTo(MediaTime.FromFrames(15, rate)));
+    }
+
+    [TestCase(5)]
+    [TestCase(100)]
+    public void Roll_SplitBackPieceUnderNegativeOffsetController_AllowsLeftRollAsMain(int frames)
+    {
+        var rate = new Rational(30);
+        Element front = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4));
+        Element back = SplitBackPieceUnderNegativeOffsetController(front, durationSeconds: 60);
+        MediaTime start = back.Start.Value;
+        int allowed = Math.Min(frames, 14);
+
+        bool applied = _service.Roll(_scene, [new ElementTrimPair(front, back)], MediaTime.FromFrames(-frames, rate));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(applied, Is.True);
+            Assert.That(back.Start.Value, Is.EqualTo(start - MediaTime.FromFrames(allowed, rate)));
+            Assert.That(front.Length.Value, Is.EqualTo(MediaTime.FromFrames(15 - allowed, rate)));
+        });
+    }
+
+    private MediaTime ClampToMaximumLength(Element element, MediaTime requested)
+    {
+        MediaTime? maximum = SlippableMedia.CreateResizeConstraints(element, _decoders).GetMaximumDuration();
+        return maximum is { } limit && limit < requested ? limit : requested;
+    }
+
+    private Element SplitLoopingVideoUnderNegativeOffsetController()
+    {
+        var rate = new Rational(30);
+        var video = new SourceVideo
+        {
+            Source = { Value = TrimTestMedia.CreateVideoSource(10) },
+            IsLoop = { Value = true },
+        };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4));
+        element.Objects.Add(video);
+        element.Objects.Add(new DrawableTimeController
+        {
+            OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
+            Speed = { Value = 150f },
+        });
+        _split.Split(_scene, [element], MediaTime.FromFrames(15, rate));
+        return _scene.Children.Single(child => child != element);
+    }
+
+    private Element SplitVideoNearEndUnderNegativeOffsetController()
+    {
+        var rate = new Rational(30);
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(6));
+        element.Objects.Add(new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(5) } });
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        _split.Split(_scene, [element], MediaTime.FromFrames(165, rate));
+        return _scene.Children.Single(child => child != element);
+    }
+
+    private Element SplitBackPieceUnderNegativeOffsetController(Element element, int durationSeconds)
+    {
+        var rate = new Rational(30);
+        element.Objects.Add(new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(durationSeconds) } });
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        _split.Split(_scene, [element], MediaTime.FromFrames(15, rate));
+        return _scene.Children.Single(child => child != element);
     }
 
     private Element AddVideoElement(MediaTime start, MediaTime length, Rational frameRate, int frameCount)

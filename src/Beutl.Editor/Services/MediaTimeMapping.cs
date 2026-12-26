@@ -208,20 +208,10 @@ internal sealed partial class MediaTimeMapping
         MediaTime offset = default, bool plainOnly = false)
     {
         bool continuesBeforeStart = false;
-        bool partiallyContinuesBeforeStart = false;
         foreach (Controller controller in _controllers)
         {
-            range = controller.Map(range, elementRange, out bool continued, out bool partial, out bool replaces);
-            if (replaces)
-            {
-                continuesBeforeStart = continued;
-                partiallyContinuesBeforeStart = partial;
-            }
-            else
-            {
-                continuesBeforeStart |= continued;
-                partiallyContinuesBeforeStart |= partial;
-            }
+            range = controller.Map(range, elementRange, out bool continued, out bool replaces);
+            continuesBeforeStart = replaces ? continued : continuesBeforeStart | continued;
         }
 
         TimeRange sourceRange = _sourceClock.GetRange(elementRange);
@@ -235,19 +225,11 @@ internal sealed partial class MediaTimeMapping
             ? Loop(range.Shift(offset), duration)
             : null;
         if (wrapped.HasValue && !plain && !plainOnly) return wrapped.Value;
-        if (!extrapolate && _videoDuration is { } original && range.Min < MediaTime.Zero)
+        if (!extrapolate && !continuesBeforeStart && _videoDuration is { } original && range.Min < MediaTime.Zero)
         {
-            if (partiallyContinuesBeforeStart)
-            {
-                // Only part of the interval continues before the start. Keep both the continuing negative
-                // positions and the positions that read back from the end within the bounds.
-                Interval readBack = WrapNegative(range, original);
-                range = new Interval(Min(range.Min, readBack.Min), Max(range.Max, readBack.Max));
-            }
-            else if (!continuesBeforeStart)
-            {
-                range = WrapNegative(range, original);
-            }
+            range = range.Max < MediaTime.Zero
+                ? range.Shift(original)
+                : Interval.Between(Min(range.Min + original, MediaTime.Zero), Max(original, range.Max));
         }
         range = range.Shift(offset);
         // Counted without its loop, a video plays one cycle from where the loop starts reading.
@@ -257,11 +239,6 @@ internal sealed partial class MediaTimeMapping
             ? new Interval(Min(range.Min, looped.Min), Max(range.Max, looped.Max))
             : range;
     }
-
-    private static Interval WrapNegative(Interval range, MediaTime duration)
-        => range.Max < MediaTime.Zero
-            ? range.Shift(duration)
-            : Interval.Between(Min(range.Min + duration, MediaTime.Zero), Max(duration, range.Max));
 
     private (bool Loop, bool Plain) LoopModes(Interval time, MediaTime ownerStart)
     {
@@ -452,20 +429,14 @@ internal sealed partial class MediaTimeMapping
             return moment;
         }
 
-        public Interval Map(Interval time, TimeRange elementRange) => Map(time, elementRange, out _, out _, out _);
-
-        public Interval Map(Interval time, TimeRange elementRange, out bool continuesBeforeStart)
-            => Map(time, elementRange, out continuesBeforeStart, out _, out _);
+        public Interval Map(Interval time, TimeRange elementRange) => Map(time, elementRange, out _, out _);
 
         // continuesBeforeStart: the interval reaches the target before its start where the uncut clip had reached it.
-        // partiallyContinues: only some of its negative times continue, the rest read back from the source's end.
         // replacesInherited: a GridOffset above zero places the uncut time before the target, so this answer replaces
         // the outer controller's instead of adding to it.
-        public Interval Map(Interval time, TimeRange elementRange, out bool continuesBeforeStart,
-            out bool partiallyContinues, out bool replacesInherited)
+        public Interval Map(Interval time, TimeRange elementRange, out bool continuesBeforeStart, out bool replacesInherited)
         {
             continuesBeforeStart = false;
-            partiallyContinues = false;
             replacesInherited = false;
             if (MapBeforeFrames(time, elementRange) is not ({ } local, var targetStart))
                 return time;
@@ -474,14 +445,7 @@ internal sealed partial class MediaTimeMapping
             if (_gridOffset > MediaTime.Zero && local.Min < MediaTime.Zero)
             {
                 replacesInherited = true;
-                if (local.Min + _gridOffset >= RoundingSlack)
-                {
-                    continuesBeforeStart = true;
-                }
-                else if (local.Max + _gridOffset >= RoundingSlack)
-                {
-                    partiallyContinues = true;
-                }
+                continuesBeforeStart = Add(local.Min, _gridOffset) >= RoundingSlack;
             }
             return local.Shift(targetStart);
         }
@@ -516,7 +480,8 @@ internal sealed partial class MediaTimeMapping
         }
 
         private MediaTime Quantize(MediaTime time)
-            => MediaTime.FromSeconds(Math.Floor((time + _gridOffset).ToSeconds() * _frameRate) / _frameRate) - _gridOffset;
+            => Add(MediaTime.FromSeconds(Math.Floor(Add(time, _gridOffset).ToSeconds() * _frameRate) / _frameRate),
+                -_gridOffset);
 
     }
 

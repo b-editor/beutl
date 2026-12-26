@@ -2347,6 +2347,24 @@ public sealed class ElementSplitSpeedTests
         Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
     }
 
+    [Test]
+    public void Split_NestedControllersWithFractionalOffsets_DoesNotFlashTheEndAtTheFirstFrame()
+    {
+        var rate = new Rational(30);
+        const float outerSpeed = 33.3f;
+        MediaTime innerOffset = MediaTime.FromSeconds(-(10 / 30d) * ((double)outerSpeed / 100d));
+        var inner = new DrawableTimeController { OffsetPosition = { Value = innerOffset } };
+        var outer = new DrawableTimeController { Speed = { Value = outerSpeed } };
+        Element element = AddVideoUnder(inner, outer);
+        MediaTime[] times = [MediaTime.FromFrames(10, rate)];
+        double[] uncut = VideoPositions(times);
+        Assert.That(uncut[0], Is.EqualTo(0).Within(1e-6));
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(3, rate));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
     [TestCase(15)]
     [TestCase(45)]
     [TestCase(75)]

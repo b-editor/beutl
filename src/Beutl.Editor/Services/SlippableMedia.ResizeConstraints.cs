@@ -46,7 +46,7 @@ internal static partial class SlippableMedia
             MediaTime startDelta = (start ?? elementStart) - elementStart;
             bool Fits(MediaTime length) => FitsProvider(length, allowRecovery: false)
                 && targets.All(t => t.Fits(length, startDelta));
-            if (!Fits(MediaTime.Zero)) return MediaTime.Zero;
+            if (!Fits(new MediaTime(1))) return MediaTime.Zero; // Zero length skips the controllers, so probe the shortest real length.
 
             long maximum = long.MaxValue - Math.Max(0, (start ?? elementStart).Flicks);
             long high = Math.Min(MediaTime.FlicksPerSecond, maximum);

@@ -26,6 +26,7 @@ public class ElementSlipServiceTests
     private Scene _scene = null!;
     private HistoryManager _history = null!;
     private ElementSlipService _service = null!;
+    private ElementStructureService _split = null!;
 
     [SetUp]
     public void Setup()
@@ -34,6 +35,7 @@ public class ElementSlipServiceTests
         _scene = _harness.Scene;
         _history = _harness.History;
         _service = new ElementSlipService(_history, decoders: _decoders);
+        _split = new ElementStructureService(_history, new Beutl.Configuration.EditorConfig(), decoders: _decoders);
     }
 
     [TearDown]
@@ -44,6 +46,31 @@ public class ElementSlipServiceTests
 
     private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0)
         => _harness.AddElement(start, length, zIndex);
+
+    [TestCase(5)]
+    [TestCase(100)]
+    public void Slip_SplitBackPieceUnderNegativeOffsetController_AllowsLeftSlipAsMain(int frames)
+    {
+        var rate = new Rational(30);
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4));
+        var video = new SourceVideo { Source = { Value = CreateVideoSource(60) } };
+        element.Objects.Add(video);
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        _split.Split(_scene, [element], MediaTime.FromFrames(15, rate));
+        Element back = _scene.Children.Single(child => child != element);
+        MediaTime offset = BackVideo(back).OffsetPosition.Value;
+        int allowed = Math.Min(frames, 15);
+
+        bool applied = _service.Slip(_scene, [back], MediaTime.FromFrames(-frames, rate));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(applied, Is.True);
+            Assert.That(BackVideo(back).OffsetPosition.Value, Is.EqualTo(offset - MediaTime.FromFrames(allowed, rate)));
+        });
+
+        static SourceVideo BackVideo(Element back) => back.Objects.OfType<SourceVideo>().Single();
+    }
 
     // Adds the SourceVideo, SourceSound or SceneSound that mediaType names without a source, so its length is unknown.
     private static IProperty<MediaTime> AddMediaWithoutSource(Element element, string mediaType)
