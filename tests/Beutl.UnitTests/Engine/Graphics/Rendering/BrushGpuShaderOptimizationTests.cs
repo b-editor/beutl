@@ -180,6 +180,92 @@ public sealed class BrushGpuShaderOptimizationTests
     }
 
     [Test]
+    public void DrawableBrush_LetterboxedAndUpscaledAtDensity2_DoesNotBleedPastItsEdge()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            GpuResourceReclaimQueue.FlushAndDrain();
+            // 64x32 becomes 96x48 in the middle of a 96x96 square.
+            var bounds = new Rect(0, 0, 96, 96);
+            using DrawableBrush.Resource gpuBrush = CreateColorDrawableBrush(Colors.White, 64, 32, Stretch.Uniform, TileMode.None);
+            using DrawableBrush.Resource cpuBrush = CreateColorDrawableBrush(Colors.White, 64, 32, Stretch.Uniform, TileMode.None);
+            using var gpuNode = new RectangleRenderNode(bounds, gpuBrush, null);
+            using var cpuNode = new RectangleRenderNode(bounds, cpuBrush, null);
+            using var gpuRenderer = CreateRenderer(gpuNode, domain: bounds, density: 2f);
+            using var cpuRenderer = CreateRenderer(cpuNode, new CpuRenderTargetFactory(), bounds, density: 2f);
+
+            using RenderNodeRasterization gpuRaster = gpuRenderer.Rasterize();
+            using RenderNodeRasterization cpuRaster = cpuRenderer.Rasterize();
+
+            for (int y = 40; y < 56; y++)
+            {
+                Assert.That(ReadAlpha(gpuRaster.Bitmap!, 96, y), Is.EqualTo(ReadAlpha(cpuRaster.Bitmap!, 96, y)).Within(0.01f),
+                    $"Row {y} beside the top edge of the content");
+            }
+        });
+    }
+
+    [Test]
+    public void ImageBrush_RepeatingAtNativeSize_BlendsNeighborsAtAHalfPixelTranslation()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            GpuResourceReclaimQueue.FlushAndDrain();
+            var source = new ImageSource();
+            source.ReadFrom(CreateImageUri(16, static (x, _) => x % 2 == 0 ? Colors.Black : Colors.White));
+            var brush = new ImageBrush(source);
+            brush.Stretch.Value = Stretch.Fill;
+            brush.TileMode.Value = TileMode.Tile;
+            brush.BitmapInterpolationMode.Value = BitmapInterpolationMode.LowQuality;
+            brush.DestinationRect.Value = new RelativeRect(0, 0, 16, 16, RelativeUnit.Absolute);
+            using ImageBrush.Resource resource = brush.ToResource(CompositionContext.Default);
+            using RenderTarget destination = RenderTarget.Create(s_size.Width, s_size.Height)
+                ?? throw new InvalidOperationException("Could not create GPU destination target.");
+
+            using (var canvas = new ImmediateCanvas(destination, RenderIntent.Preview))
+            {
+                canvas.Clear();
+                using (canvas.PushTransform(Matrix.CreateTranslation(0.5f, 0)))
+                    canvas.DrawRectangle(s_bounds, resource, null);
+            }
+
+            using Bitmap snapshot = destination.Snapshot();
+            ReadOnlySpan<ushort> row = snapshot.GetRow<ushort>(64);
+            for (int x = 40; x < 60; x++)
+            {
+                Assert.That((float)BitConverter.UInt16BitsToHalf(row[x * 4]), Is.InRange(0.1f, 0.9f),
+                    $"Pixel {x} lies halfway between a black and a white column.");
+            }
+        });
+    }
+
+    [Test]
+    public void DrawableBrush_OnACpuDestination_IsCopiedOffTheGpu()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            GpuResourceReclaimQueue.FlushAndDrain();
+            using DrawableBrush.Resource brush = CreateColorDrawableBrush(Colors.Coral, 128, 128, Stretch.Fill, TileMode.None);
+            using var node = new RectangleRenderNode(s_bounds, brush, null);
+            using var renderer = CreateRenderer(node);
+            using var destination = new CpuRenderTarget(s_size);
+
+            using (var canvas = new ImmediateCanvas(destination, RenderIntent.Preview))
+            {
+                canvas.Clear();
+                renderer.Render(canvas);
+            }
+
+            using Bitmap snapshot = destination.Snapshot();
+            AssertPixelColor(snapshot, 64, 64, Colors.Coral);
+            Assert.That(renderer.TargetPoolStatistics.LeasedTargets, Is.Zero);
+        });
+    }
+
+    [Test]
     public void TwoSameSizedDrawableBrushesInOneFrame_DoNotOverwriteEachOther()
     {
         VulkanTestEnvironment.EnsureAvailable();
@@ -380,15 +466,16 @@ public sealed class BrushGpuShaderOptimizationTests
         });
     }
 
-    private static RenderNodeRenderer CreateRenderer(RenderNode root, IRenderTargetFactory? factory = null)
+    private static RenderNodeRenderer CreateRenderer(
+        RenderNode root, IRenderTargetFactory? factory = null, Rect? domain = null, float density = 1f)
         => new(
             root,
             new RenderNodeRenderRequest
             {
                 Intent = RenderIntent.Preview,
-                TargetDomain = s_bounds,
-                OutputScale = 1f,
-                MaxWorkingScale = 1f,
+                TargetDomain = domain ?? s_bounds,
+                OutputScale = density,
+                MaxWorkingScale = density,
                 CacheOptions = RenderCacheOptions.Disabled,
                 Purpose = RenderRequestPurpose.Frame,
             },
@@ -481,20 +568,25 @@ public sealed class BrushGpuShaderOptimizationTests
 
     private static Uri CreateQuadrantImageUri(int size)
     {
+        int half = size / 2;
+        return CreateImageUri(size, (x, y) => (x < half, y < half) switch
+        {
+            (true, true) => Colors.Red,
+            (false, true) => Colors.Lime,
+            (true, false) => Colors.Blue,
+            (false, false) => Colors.White,
+        });
+    }
+
+    private static Uri CreateImageUri(int size, Func<int, int, Color> getColor)
+    {
         using var bitmap = new Bitmap(size, size);
         Span<Bgra8888> px = bitmap.GetPixelSpan<Bgra8888>();
-        int half = size / 2;
         for (int y = 0; y < size; y++)
         {
             for (int x = 0; x < size; x++)
             {
-                Color c = (x < half, y < half) switch
-                {
-                    (true, true) => Colors.Red,
-                    (false, true) => Colors.Lime,
-                    (true, false) => Colors.Blue,
-                    (false, false) => Colors.White,
-                };
+                Color c = getColor(x, y);
                 px[(y * size) + x] = new Bgra8888(c.R, c.G, c.B, c.A);
             }
         }
@@ -530,9 +622,8 @@ public sealed class BrushGpuShaderOptimizationTests
     }
 
     private static void AssertPixelAlpha(Bitmap bitmap, int x, int y, float expectedAlpha)
-    {
-        ReadOnlySpan<ushort> row = bitmap.GetRow<ushort>(y);
-        float a = (float)BitConverter.UInt16BitsToHalf(row[(x * 4) + 3]);
-        Assert.That(a, Is.EqualTo(expectedAlpha).Within(0.03f));
-    }
+        => Assert.That(ReadAlpha(bitmap, x, y), Is.EqualTo(expectedAlpha).Within(0.03f));
+
+    private static float ReadAlpha(Bitmap bitmap, int x, int y)
+        => (float)BitConverter.UInt16BitsToHalf(bitmap.GetRow<ushort>(y)[(x * 4) + 3]);
 }

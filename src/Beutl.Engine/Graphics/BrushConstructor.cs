@@ -376,7 +376,7 @@ public readonly struct BrushConstructor(
             if (skImage is not null
                 && canUseImageDirectly
                 && _renderTargetLeaseSession is not { HasTargetFactory: true }
-                && CanUseDirectImageShader(tileBrush, in calc, contentSize, skImage, contentDensity))
+                && CanUseDirectImageShader(tileBrush, in calc, contentSize, skImage, contentDensity, s))
             {
                 SKImage shaderImage = skImage;
                 SKImage? rasterFallback = null;
@@ -397,15 +397,7 @@ public readonly struct BrushConstructor(
                     if (_canvasTotalMatrix is { } canvasTotalMatrix)
                     {
                         SKMatrix imageToDevice = canvasTotalMatrix.PreConcat(directTransform);
-                        bool isUnscaledAxisAligned =
-                            MathF.Abs(imageToDevice.ScaleX - 1f) < 1e-4f
-                            && MathF.Abs(imageToDevice.ScaleY - 1f) < 1e-4f
-                            && MathF.Abs(imageToDevice.SkewX) < 1e-4f
-                            && MathF.Abs(imageToDevice.SkewY) < 1e-4f
-                            && imageToDevice.Persp0 == 0f
-                            && imageToDevice.Persp1 == 0f
-                            && imageToDevice.Persp2 == 1f;
-                        if (isUnscaledAxisAligned)
+                        if (tileBrush is DrawableBrush.Resource)
                         {
                             // Match the intermediate path's nearest shader sampling when the brush-local
                             // mapping is already pixel-aligned; applying cubic/linear resampling across a
@@ -413,16 +405,16 @@ public readonly struct BrushConstructor(
                             SKMatrix imageToIntermediate = SKMatrix.CreateScale(s, s)
                                 .PreConcat(calc.IntermediateTransform.ToSKMatrix())
                                 .PreConcat(SKMatrix.CreateScale(1f / contentDensity, 1f / contentDensity));
-                            useDefaultSampling =
-                                MathF.Abs(imageToIntermediate.ScaleX - 1f) < 1e-4f
-                                && MathF.Abs(imageToIntermediate.ScaleY - 1f) < 1e-4f
-                                && MathF.Abs(imageToIntermediate.SkewX) < 1e-4f
-                                && MathF.Abs(imageToIntermediate.SkewY) < 1e-4f
-                                && imageToIntermediate.Persp0 == 0f
-                                && imageToIntermediate.Persp1 == 0f
-                                && imageToIntermediate.Persp2 == 1f
-                                && MathF.Abs(imageToIntermediate.TransX - MathF.Round(imageToIntermediate.TransX)) < 1e-4f
-                                && MathF.Abs(imageToIntermediate.TransY - MathF.Round(imageToIntermediate.TransY)) < 1e-4f;
+                            useDefaultSampling = IsUnscaledAxisAligned(imageToDevice)
+                                && IsUnscaledAxisAligned(imageToIntermediate)
+                                && HasWholePixelTranslation(imageToIntermediate);
+                        }
+                        else
+                        {
+                            // An image keeps its filter at a sub-pixel position, or it would snap from pixel to
+                            // pixel during a slow pan.
+                            useDefaultSampling = IsUnscaledAxisAligned(imageToDevice)
+                                && HasWholePixelTranslation(imageToDevice);
                         }
                     }
 
@@ -514,12 +506,26 @@ public readonly struct BrushConstructor(
            && GraphicsContextFactory.SharedContext is { } shared
            && ReferenceEquals(intermediateContext, shared.SkiaContext);
 
+    private static bool IsUnscaledAxisAligned(in SKMatrix matrix)
+        => MathF.Abs(matrix.ScaleX - 1f) < 1e-4f
+           && MathF.Abs(matrix.ScaleY - 1f) < 1e-4f
+           && MathF.Abs(matrix.SkewX) < 1e-4f
+           && MathF.Abs(matrix.SkewY) < 1e-4f
+           && matrix.Persp0 == 0f
+           && matrix.Persp1 == 0f
+           && matrix.Persp2 == 1f;
+
+    private static bool HasWholePixelTranslation(in SKMatrix matrix)
+        => MathF.Abs(matrix.TransX - MathF.Round(matrix.TransX)) < 1e-4f
+           && MathF.Abs(matrix.TransY - MathF.Round(matrix.TransY)) < 1e-4f;
+
     private static bool CanUseDirectImageShader(
         TileBrush.Resource tileBrush,
         in TileBrushCalculator calc,
         Size contentSize,
         SKImage skImage,
-        float contentDensity)
+        float contentDensity,
+        float canvasDensity)
     {
         if (tileBrush is not (ImageBrush.Resource or DrawableBrush.Resource))
             return false;
@@ -563,8 +569,8 @@ public readonly struct BrushConstructor(
                 && MathF.Abs(transformed.Height - intermediateRect.Height) <= eps;
             if (!fillsIntermediate)
             {
-                float scaleX = MathF.Abs(calc.IntermediateTransform.M11) / contentDensity;
-                float scaleY = MathF.Abs(calc.IntermediateTransform.M22) / contentDensity;
+                float scaleX = MathF.Abs(calc.IntermediateTransform.M11) * canvasDensity / contentDensity;
+                float scaleY = MathF.Abs(calc.IntermediateTransform.M22) * canvasDensity / contentDensity;
                 if (scaleX > 1f + eps || scaleY > 1f + eps)
                     return false;
             }
