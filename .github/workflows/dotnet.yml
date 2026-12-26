@@ -277,13 +277,6 @@ jobs:
           for pid in "${pids[@]}"; do wait "$pid"; done
           du -h "$RUNNER_TEMP"/TestBinaries-*.tar.zst
 
-      # EXPERIMENT, to be reverted: keeps event.json empty while the uploads start, so that all of them fail as they do now and then.
-      - name: Keep event.json empty for a while
-        id: experiment
-        background: true
-        run: |
-          timeout 8 bash -c 'while true; do truncate -s 0 "$RUNNER_TEMP/_github_workflow/event.json"; sleep 0.002; done' || true
-
       # The runner writes event.json again whenever a step starts. An upload that reads it in that moment finds it empty
       # and fails, which stopped one run in ten. Such a one goes again below, once no step starts beside it.
       - name: Share unit test binaries
