@@ -9,6 +9,8 @@ public record FrameCacheOptions(
 {
     public PixelSize? Size { get; init; }
 
+    public bool PreserveLinearLight { get; init; }
+
     internal PixelSize GetSize(PixelSize original)
     {
         return Scale switch
@@ -30,7 +32,8 @@ public record FrameCacheOptions(
     /// </remarks>
     internal bool ProducesSameCacheData(FrameCacheOptions other)
     {
-        return ColorType == other.ColorType
+        return PreserveLinearLight == other.PreserveLinearLight
+            && (PreserveLinearLight || ColorType == other.ColorType)
             && Scale == other.Scale
             && (Scale != FrameCacheScale.Manual || Size == other.Size);
     }

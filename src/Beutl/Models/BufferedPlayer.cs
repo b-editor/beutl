@@ -113,6 +113,7 @@ internal sealed class BufferedPlayer : IDisposable
         _editViewModel.NestedSceneEdited += OnSceneEdited;
         _editViewModel.Player.CleanPreviewChanged += OnPreviewFrameRequirementsChanged;
         _editViewModel.Player.EffectComparisonTargetChanged += OnPreviewFrameRequirementsChanged;
+        _editViewModel.Player.LinearLightRequired += OnLinearLightRequired;
         if (_loop != null) _loop.PassAdded += OnPassAdded;
     }
 
@@ -334,6 +335,9 @@ internal sealed class BufferedPlayer : IDisposable
     private void OnPreviewFrameRequirementsChanged(object? sender, EventArgs e)
         => InvalidateQueuedFrames([(int.MinValue, int.MaxValue)], invalidateCache: false);
 
+    private void OnLinearLightRequired(object? sender, EventArgs e)
+        => InvalidateQueuedFrames([(int.MinValue, int.MaxValue)], invalidateCache: false, requireLinearLight: true);
+
     // Comparison frames are already consistent. Keep the short queue and render subsequent pairs from the edit.
     private void OnSceneEdited(object? sender, EventArgs e)
     {
@@ -347,7 +351,8 @@ internal sealed class BufferedPlayer : IDisposable
         InvalidateQueuedFrames(ranges, invalidateCache: true, keepComparisonFrames: true);
     }
 
-    private void InvalidateQueuedFrames((int Start, int End)[] ranges, bool invalidateCache, bool keepComparisonFrames = false)
+    private void InvalidateQueuedFrames((int Start, int End)[] ranges, bool invalidateCache,
+        bool keepComparisonFrames = false, bool requireLinearLight = false)
     {
         if (_isDisposed || _producerStopped)
             return;
@@ -355,6 +360,9 @@ internal sealed class BufferedPlayer : IDisposable
         var dropped = new List<Frame>();
         lock (_queue)
         {
+            if (requireLinearLight && _queue.All(frame => frame.Bitmap.Value.ColorSpace.GammaIsLinear))
+                return;
+
             _editVersion++;
             for (int count = _queue.Count; count > 0; count--)
             {
@@ -481,11 +489,13 @@ internal sealed class BufferedPlayer : IDisposable
     }
 
     // Takes the bitmap. A frame after the first one an edit dropped would come out of order, so it is drawn again.
-    private EnqueueResult TryQueue(Frame frame)
+    internal EnqueueResult TryQueue(Frame frame)
     {
         lock (_queue)
         {
             if (!_restartFrame.HasValue
+                // An old cache read can finish after the switch even when no queued frame needed a restart.
+                && (!_editViewModel.FrameCacheManager.Value.Options.PreserveLinearLight || frame.Bitmap.Value.ColorSpace.GammaIsLinear)
                 && ReferenceEquals(frame.Comparison?.Target, _editViewModel.Player.ComparisonTarget))
             {
                 _queue.Enqueue(frame);
@@ -570,6 +580,7 @@ internal sealed class BufferedPlayer : IDisposable
             _editViewModel.NestedSceneEdited -= OnSceneEdited;
             _editViewModel.Player.CleanPreviewChanged -= OnPreviewFrameRequirementsChanged;
             _editViewModel.Player.EffectComparisonTargetChanged -= OnPreviewFrameRequirementsChanged;
+            _editViewModel.Player.LinearLightRequired -= OnLinearLightRequired;
             if (_loop != null) _loop.PassAdded -= OnPassAdded;
             _waitRenderGate.Cancel();
             // A parked producer runs once more to see the disposal and stop.
@@ -587,7 +598,7 @@ internal sealed class BufferedPlayer : IDisposable
 
     internal sealed record RenderFailure(Exception Exception, int Frame);
 
-    private enum EnqueueResult
+    internal enum EnqueueResult
     {
         Queued,
         Dropped,

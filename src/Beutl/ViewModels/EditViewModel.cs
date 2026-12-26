@@ -353,11 +353,17 @@ public sealed partial class EditViewModel
             .Select(v => (long)(v * 1024 * 1024));
     }
 
+    private static bool NeedsLinearLight(EditorConfig config)
+        => config.UseHdrPreview.Value || config.ToneMappingMode.Value.Resolve(showsHdr: false) != UIToneMappingOperator.None;
+
     private FrameCacheOptions CreateFrameCacheOptions()
     {
         EditorConfig config = this.GetRequiredService<GlobalConfiguration>().EditorConfig;
         return new FrameCacheOptions(Scale: (FrameCacheScale)config.FrameCacheScale.Value,
-            ColorType: (FrameCacheColorType)config.FrameCacheColorType.Value);
+            ColorType: (FrameCacheColorType)config.FrameCacheColorType.Value)
+        {
+            PreserveLinearLight = NeedsLinearLight(config)
+        };
     }
 
     // Telemetryで使う
