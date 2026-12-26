@@ -211,6 +211,8 @@ public class SceneAudioEvaluationPerformanceTests
         {
             Duration = { Value = MediaTime.FromSeconds(5) },
         };
+        var layer = new TimelineLayer { ZIndex = { Value = 1 } };
+        scene.Layers.Add(layer);
         var shape = new RectShape { Width = { Value = 80 }, Height = { Value = 80 } };
         var gfxElement = new Element { Length = { Value = MediaTime.FromSeconds(5) }, ZIndex = { Value = 1 } };
         gfxElement.AddObject(shape);
@@ -230,6 +232,58 @@ public class SceneAudioEvaluationPerformanceTests
 
         Assert.That(compositor.PlaybackVersion, Is.GreaterThan(before),
             "When an audio object uses a dynamic expression, graphics edits must still invalidate playback.");
+
+        _ = compositor.EvaluateAudio(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)));
+        before = compositor.PlaybackVersion;
+
+        layer.IsVideoMuted.Value = true;
+
+        Assert.That(compositor.PlaybackVersion, Is.GreaterThan(before),
+            "An audio expression can read a layer's flags as well.");
+    }
+
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public void ComputePlaybackLatency_SoundGroupAfterASoundInItsElement_AddsTheirLatencies(
+        bool withDisabledPortal, bool forEmbeddedScene)
+    {
+        string[] paths = CreateDistinctWaves(2);
+        var scene = new Scene(32, 32, "group-flow")
+        {
+            Duration = { Value = MediaTime.FromSeconds(2) },
+        };
+        AddSourceClip(
+            scene, paths[0], startSeconds: 0, lengthSeconds: 2, zIndex: 0,
+            new LimiterEffect { Lookahead = { Value = 5f }, Threshold = { Value = 0f } });
+        Element element = scene.Children[0];
+        if (withDisabledPortal)
+            element.AddObject(new PortalObject { IsEnabled = { Value = false } });
+        element.AddObject(new SoundGroup
+        {
+            Effect = { Value = new LimiterEffect { Lookahead = { Value = 10f }, Threshold = { Value = 0f } } },
+        });
+        AddSourceClip(scene, paths[1], startSeconds: 0, lengthSeconds: 2, zIndex: 1);
+
+        using var composer = new SceneComposer(
+            scene,
+            new SceneRenderServices(TestFonts.Manager, new CountingDecoderRegistry().Registry),
+            disableResourceShare: true,
+            forceOriginalSource: true)
+        {
+            SampleRate = SampleRate,
+        };
+        var fullRange = new TimeRange(MediaTime.Zero, scene.Duration.Value);
+
+        int latency = composer.Compositor.ComputePlaybackLatency(
+            composer, fullRange, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), forEmbeddedScene);
+        int evaluated = composer.GetPlaybackLatency(composer.Compositor.EvaluateAudio(fullRange), forEmbeddedScene);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(latency, Is.EqualTo(720), "5 ms in the sound and 10 ms in the group, at 48 kHz.");
+            Assert.That(latency, Is.EqualTo(evaluated));
+        });
     }
 
     [Test]

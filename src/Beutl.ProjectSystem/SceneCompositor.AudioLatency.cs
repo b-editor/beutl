@@ -36,16 +36,16 @@ public sealed partial class SceneCompositor
         if (ReferenceEquals(sender, Scene) && e is ElementEditedEventArgs)
             return false;
 
-        // Scene.OnLayerFlagChanged / OnLayerZIndexChanged raise Scene.Edited(layer, EventArgs.Empty);
-        // ObserveLayer handles ZIndex, IsSolo, and IsAudioMuted directly, leaving IsVideoMuted graphics-only.
-        if (sender is TimelineLayer)
-            return false;
-
-        // If any audio object has a dynamic expression (which could reference a Drawable or Element property),
+        // If any audio object has a dynamic expression (which could reference a Drawable, Element or layer property),
         // conservatively treat scene edits as audio-affecting.
         AudioEligibilitySnapshot? eligibility = _audioEligibility;
         if (eligibility?.HasAudioExpressions == true)
             return true;
+
+        // Scene.OnLayerFlagChanged / OnLayerZIndexChanged raise Scene.Edited(layer, EventArgs.Empty);
+        // ObserveLayer handles ZIndex, IsSolo, and IsAudioMuted directly, leaving IsVideoMuted graphics-only.
+        if (sender is TimelineLayer)
+            return false;
 
         if (sender is Element element)
             return ElementAffectsAudio(element, eligibility);
@@ -492,6 +492,25 @@ public sealed partial class SceneCompositor
             return true;
         }
 
+        // elementFlow is the list that context collects into. It is left empty for the next element.
+        bool RecordElementLatencies(
+            Element element, CompositorContext context, PooledList<EngineObject.Resource> elementFlow)
+        {
+            CollectResourcesFromElement(element, context, tmpObjects);
+            bool alignable = true;
+            foreach (EngineObject.Resource resource in elementFlow.Span)
+            {
+                if (resource is Sound.Resource soundRes && !RecordSoundLatencies(soundRes))
+                {
+                    alignable = false;
+                    break;
+                }
+            }
+
+            elementFlow.Clear();
+            return alignable;
+        }
+
         bool EvaluatePortalSubset()
         {
             using var portalElements = new PooledList<Element>();
@@ -506,13 +525,8 @@ public sealed partial class SceneCompositor
                 scanRange.Start, this, portalFlow, portalElements, CompositionTarget.Audio);
             for (int i = 0; i < portalElements.Count; i++)
             {
-                portalFlow.Clear();
-                CollectResourcesFromElement(portalElements[i], portalCtx, tmpObjects);
-                foreach (EngineObject.Resource resource in portalFlow.Span)
-                {
-                    if (resource is Sound.Resource soundRes && !RecordSoundLatencies(soundRes))
-                        return false;
-                }
+                if (!RecordElementLatencies(portalElements[i], portalCtx, portalFlow))
+                    return false;
             }
 
             return true;
@@ -541,6 +555,16 @@ public sealed partial class SceneCompositor
 
                 tmpObjects.Clear();
                 element.CollectObjects(CompositionTarget.Audio, tmpObjects);
+                if (HasOperatorAfterInput(tmpObjects.Span))
+                {
+                    if ((forEmbeddedScene || ElementHasPotentialFixedLatency(element))
+                        && !RecordElementLatencies(element, GetSingleContext(), flow))
+                    {
+                        return 0;
+                    }
+                    continue;
+                }
+
                 foreach (EngineObject obj in tmpObjects.Span)
                 {
                     if (obj is not Sound sound || !sound.IsEnabled.Value)
@@ -802,6 +826,19 @@ public sealed partial class SceneCompositor
         } while (expanded);
 
         return marked;
+    }
+
+    // An operator such as SoundGroup takes in the sounds before it in the element, so their latencies add up and the
+    // objects cannot be read one by one.
+    private static bool HasOperatorAfterInput(ReadOnlySpan<EngineObject> objects)
+    {
+        for (int i = 1; i < objects.Length; i++)
+        {
+            if (objects[i] is IFlowOperator)
+                return true;
+        }
+
+        return false;
     }
 
     private static bool ElementHasPotentialFixedLatency(Element element)
