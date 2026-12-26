@@ -20,7 +20,8 @@ public class FittedFrameProviderTests
     [TestCase(1001, 563, 1080, 1080, 563, 563, TestName = "A_crop_of_an_odd_frame_keeps_the_height")]
     // The next smaller size of this shape would take a ninth of the frame off.
     [TestCase(1920, 1080, 1082, 1922, 608, 1080, TestName = "A_crop_to_an_unusual_shape_is_rounded")]
-    [TestCase(1920, 1080, 1, 1000, 1, 1000, TestName = "A_crop_is_never_empty")]
+    [TestCase(1920, 1080, 1, 1000, 1, 1000, TestName = "A_narrow_crop_has_the_very_shape")]
+    [TestCase(1920, 1080, 2, 8192, 1, 1080, TestName = "A_crop_is_never_empty")]
     public void The_crop_has_the_shape_of_the_output(
         int frameWidth, int frameHeight, int outputWidth, int outputHeight, int width, int height)
     {

@@ -106,17 +106,27 @@ public sealed class EncodingExportFormatTests
         RequireEncoder("gif");
         FFmpegEncodingController controller = FFmpegTestHelpers.CreateController(
             Path.Combine(_directory, "other.gif"), new PixelSize(16, 16), new Rational(10), 44100, 2);
-        controller.VideoSettings.Codec.Value = new CodecRecord("libx264", "libx264");
-        controller.VideoSettings.Format.Value = FFPixelFormat.YUV420P;
-        controller.VideoSettings.Options.Value = [new AdditionalOption("preset", "medium"), new AdditionalOption("tune", "film")];
-        using var frames = new GradientFrameProvider(3, new Rational(10), 16, 16);
+        controller.VideoSettings.Codec.Value = new CodecRecord("libx265", "libx265");
+        controller.VideoSettings.Format.Value = FFPixelFormat.YUV420P10LE;
+        controller.VideoSettings.ColorTrc.Value = FFColorTransfer.SMPTE2084;
+        controller.VideoSettings.ColorPrimaries.Value = FFColorPrimaries.BT2020;
+        controller.VideoSettings.ColorSpace.Value = FFColorSpace.BT2020_NCL;
+        controller.VideoSettings.ColorRange.Value = FFColorRange.MPEG;
+        // A GIF knows the last one, and neither preset nor tune.
+        controller.VideoSettings.Options.Value = [new("preset", "medium"), new("profile", "main10"), new("tune", "film"), new("global_palette", "0")];
+        using var frames = new SolidFrameProvider(new PixelSize(16, 16), 3);
         using var samples = new EmptySampleProvider();
 
         await controller.Encode(frames, samples, CancellationToken.None);
 
+        Assert.That(controller.Warnings, Is.Empty);
+        Assert.That(controller.WrittenVideoOptions!.Keys, Does.Contain("global_palette").And.Not.Contain("preset").And.Not.Contain("tune"));
         using var reader = OpenVideo(controller.OutputFile);
         Assert.That(reader.VideoInfo.NumFrames, Is.EqualTo(3));
-        Assert.That(controller.Warnings, Is.Empty);
+        Assert.That(reader.ReadVideo(0, out Ref<Bitmap>? decoded), Is.True);
+        using (decoded)
+        using (Bitmap source = SolidFrameProvider.CreateFrame(new PixelSize(1, 1)))
+            Assert.That(decoded!.Value.GetRow(8).Slice(8 * 4, 4).ToArray(), Is.EqualTo(source.GetRow(0).ToArray()).Within(4));
     }
 
     [Test]
