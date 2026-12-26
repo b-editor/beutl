@@ -5682,6 +5682,71 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(TimeOf(left), Is.EqualTo((5d, 2d)));
     }
 
+    // A lock that came after the last reading has kept the picture from nothing that a sound could have followed beside it.
+    [Test]
+    public void A_sound_put_elsewhere_stays_there_beside_a_picture_that_was_locked_just_before_the_scene_was_closed()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        Element left = Split(sound, 2);
+        SetOffset(left, 3);
+        _scene.RemoveChild(sound);
+        sync.Flush();
+        At("demo").IsLocked.Value = true;
+        left.Uri = _host.GetElementUri(left);
+        Guid id = left.Id.Value;
+        SaveAndReload();
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(0, 3)));
+        sync = Follow();
+
+        At("logo").Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+
+        Assert.That(TimeOf(_scene.Children.Single(e => e.Id.Value == id)), Is.EqualTo((2d, 2d)));
+    }
+
+    // The sound that a lock holds where its picture is was following it, and not one that was put elsewhere.
+    [Test]
+    public void A_sound_put_elsewhere_stays_there_where_a_lock_holds_the_picture_and_its_sound_behind_the_file()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+        Element picture = At("demo"), sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        Element loose = Paste(sound, 0);
+        sync.Flush();
+        picture.IsLocked.Value = true;
+        sound.IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), Timing(2, 4), Timing(3, 4)));
+        sync.Reconcile(_media);
+        loose.Uri = _host.GetElementUri(loose);
+        Guid id = loose.Id.Value;
+        SaveAndReload();
+
+        Follow();
+
+        Assert.That(TimeOf(_scene.Children.Single(e => e.Id.Value == id)), Is.EqualTo((0d, 4d)));
+    }
+
+    // A lock that holds a sound of another video says nothing of which sound of this one was following.
+    [Test]
+    public void The_sound_of_a_video_follows_the_file_where_a_lock_holds_the_sound_of_another_video()
+    {
+        const string More = """<video id="more" src="b.mp4" data-start="5" data-duration="3" data-has-audio="true" data-track-index="3"></video></div>""";
+        HtmlCompositionSync sync = PlaceMediaWith(Edit(MediaComposition, "</div>", More));
+        At("demo").IsLocked.Value = true;
+        At("more (audio)").IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+        SaveAndReload();
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), Timing(2, 4), Timing(3, 4)));
+
+        Follow();
+
+        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((3d, 4d)));
+    }
+
     // Nothing has been read since the picture was unlocked, so it is still where the lock left it.
     [Test]
     public void The_sound_of_a_video_follows_the_file_where_its_picture_was_unlocked_just_before_the_scene_was_closed()

@@ -823,8 +823,10 @@ internal sealed partial class HtmlCompositionSync
             return own == places?.GetValueOrDefault(t.ClipId)?.Picture ? 0 : 1;
         }
 
+        // Nothing of the file has been read yet since the scene was opened, so nothing is remembered of what followed it.
+        bool isOpening = placement.LastText is null;
         HtmlCompositionElements.TiedElement MarkAnotherPiece(HtmlCompositionElements.TiedElement t)
-            => IsOfVideo(t) && pictures.TryGetValue(t.ClipId, out Element? picture) && IsOfAnotherPiece(t, picture, tied, planned, deferred)
+            => IsOfVideo(t) && pictures.TryGetValue(t.ClipId, out Element? picture) && IsOfAnotherPiece(t, picture, tied, planned, deferred, isOpening)
                 ? t with { IsOfAnotherPiece = true }
                 : t;
 
@@ -838,9 +840,9 @@ internal sealed partial class HtmlCompositionSync
     //    a. if it starts with it, and lasts as long as it where another picture of the clip starts there too;
     //    b. if it has never followed the file and is where the file puts the clip;
     //    c. if it was kept from the file when that was last read, as a lock does; or
-    //    d. if a lock holds this picture behind the file and it starts with no other picture of the clip. A lock does so where the picture was locked when
-    //       the file was last read, is not where the file puts the clip, and neither it nor a sound beside it has followed the file since the scene was
-    //       opened.
+    //    d. if a lock holds this picture behind the file and it starts with no other picture of the clip. That is asked while the file is first read after
+    //       the scene was opened, what followed it being remembered from then on, and is so where the picture was locked when the file was last read, is
+    //       not where the file puts the clip, and no sound of the clip was kept from the file then, which would be the one that followed it.
     //    Otherwise it belongs to another.
     // Where the clip has no picture in the scene, there is nothing to ask.
     private bool IsOfAnotherPiece(
@@ -848,7 +850,8 @@ internal sealed partial class HtmlCompositionSync
         Element picture,
         List<HtmlCompositionElements.TiedElement> tied,
         ILookup<string, HtmlPlannedElement> planned,
-        Dictionary<Guid, DeferredEdit> deferred)
+        Dictionary<Guid, DeferredEdit> deferred,
+        bool isOpening)
     {
         bool StartsWith(Element other) => SameTime(sound.Element.Start.Value, other.Start.Value);
         Follower? follower = _followers.GetValueOrDefault((sound.ClipId, sound.Element.Id.Value));
@@ -860,9 +863,10 @@ internal sealed partial class HtmlCompositionSync
         bool StartsWithAnotherPicture()
             => tied.Any(t => t.ClipId == sound.ClipId && IsPicture(t) && t.Element != picture && StartsWith(t.Element));
         bool IsHeldBehind()
-            => deferred.ContainsKey(picture.Id.Value)
+            => isOpening
+               && deferred.ContainsKey(picture.Id.Value)
                && !IsAt(picture, planned[sound.ClipId].First())
-               && !_followers.Any(f => f.Key.Element == picture.Id.Value || f.Value.Picture == picture.Id.Value);
+               && !tied.Any(t => t.ClipId == sound.ClipId && t.Content == HtmlElementContent.Sound && deferred.ContainsKey(t.Element.Id.Value));
         bool isWithIt = StartsWith(picture) && (SameTime(sound.Element.Length.Value, picture.Length.Value) || !StartsWithAnotherPicture());
         return !isWithIt
                && !(follower is null && AgreesWithFile(sound, planned))
