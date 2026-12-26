@@ -374,6 +374,29 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
         return _completedSerial;
     }
 
+    /// <summary>Waits until every command that <paramref name="serial"/> covers has completed, submitting them first if needed.</summary>
+    public void WaitForSerial(ulong serial)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        CollectCompletedSubmissions();
+        if (serial > _submittedSerial)
+            Flush(waitForCompletion: false);
+
+        // Batches complete in the order they were submitted, so this fence also covers the ones before it.
+        if (_inFlightSubmissions.FindLast(submission => submission.Serial <= serial) is not { } last)
+            return;
+
+        Fence fence = last.Fence;
+        Result result = _vk.WaitForFences(_device, 1, &fence, Vk.True, ulong.MaxValue);
+        if (result != Result.Success)
+        {
+            throw new InvalidOperationException($"Failed to wait for a Vulkan submission: {result}");
+        }
+
+        RecordEvent(VulkanCommandPoolEvent.FenceWait);
+        CollectCompletedSubmissions();
+    }
+
     public void DeferRelease(Action release)
     {
         ArgumentNullException.ThrowIfNull(release);

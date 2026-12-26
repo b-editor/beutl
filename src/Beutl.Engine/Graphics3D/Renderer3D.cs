@@ -4,6 +4,7 @@ using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.Backend;
 using Beutl.Graphics.Backend.Composite;
+using Beutl.Graphics.Backend.Vulkan;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Gizmo;
@@ -27,6 +28,8 @@ internal sealed class Renderer3D : IRenderer3D
 
     private readonly IGraphicsContext _context;
     private readonly IShaderCompiler _shaderCompiler;
+    private readonly VulkanContext? _vulkan;
+    private ulong _lastFrameSerial;
     private bool _disposed;
 
     private ViewportResources? _viewport;
@@ -46,6 +49,12 @@ internal sealed class Renderer3D : IRenderer3D
         AttachmentSampleCount.Validate(sampleCount);
         RequestedSampleCount = sampleCount;
         _context = context;
+        _vulkan = context switch
+        {
+            VulkanContext vulkan => vulkan,
+            CompositeContext composite => composite.Vulkan,
+            _ => null,
+        };
         _shaderCompiler = context.CreateShaderCompiler();
     }
 
@@ -381,6 +390,11 @@ internal sealed class Renderer3D : IRenderer3D
         if (_viewport is not { } viewport || _shadowManager == null)
             return;
 
+        // The passes keep one set of uniform buffers and descriptor sets, which the CPU writes again for every frame,
+        // so the device has to be done with this renderer's previous frame first.
+        _vulkan?.WaitForSubmission(_lastFrameSerial);
+        using var frame = new FrameScope(this);
+
         if (_pendingDepthResolveFallback is { } pending)
         {
             _pendingDepthResolveFallback = null;
@@ -615,6 +629,12 @@ internal sealed class Renderer3D : IRenderer3D
         }
 
         _hasRenderedDepth = true;
+    }
+
+    /// <summary>Remembers, also when a pass throws, the submission that covers what the frame recorded.</summary>
+    private readonly ref struct FrameScope(Renderer3D owner)
+    {
+        public void Dispose() => owner._lastFrameSerial = owner._vulkan?.PendingSubmissionSerial ?? 0;
     }
 
     /// <summary>
