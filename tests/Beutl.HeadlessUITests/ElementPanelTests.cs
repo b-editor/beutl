@@ -854,8 +854,9 @@ public sealed partial class ElementPanelTests
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
         var shape = (RectShape)panel.Object;
         Animate(shape.Width, (1, 10), (1.4, 60));
+        // It starts with the movement: the preview draws the frame at 0 s, and a drawable that has not changed is not drawn again.
         var gate = new GatedDrawable();
-        await TestShell.AddElementAsync(panel.EditorContext, () => gate, MediaTime.Zero, MediaTime.FromSeconds(2), 1);
+        await TestShell.AddElementAsync(panel.EditorContext, () => gate, MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), 1);
         using var movement = new MovementViewModel(panel.Editor(shape.Width));
         var shown = new List<MediaTime>();
         using IDisposable subscription = panel.Clock.CurrentTime.Subscribe(shown.Add);
