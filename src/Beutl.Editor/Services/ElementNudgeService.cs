@@ -69,6 +69,10 @@ internal sealed class ElementNudgeService : IElementNudgeService
         MediaTime delta = anchoredStart - anchor.Start.Value;
         if (delta == MediaTime.Zero) return;
 
+        // Nothing goes into a locked group.
+        Element[] elements = [.. targets];
+        if (ElementMoveService.LandsInLock(scene, elements, delta, 0)) return;
+
         if (_session is not { IsOpen: true })
         {
             // Another edit owns history until it ends; a nudge now would land in its entry.
@@ -81,7 +85,7 @@ internal sealed class ElementNudgeService : IElementNudgeService
             using (_session.Enter())
             {
                 GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, targets);
-                scene.MoveChildren(0, delta, targets.ToArray(), _configuration.AutoAdjustSceneDuration.Value);
+                scene.MoveChildren(0, delta, elements, _configuration.AutoAdjustSceneDuration.Value);
                 boxes?.Apply();
             }
         }
