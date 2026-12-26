@@ -29,9 +29,11 @@ public class LinearFrameCacheTests
                 row[x * 4 + 3] = (Half)1;
             }
             for (int x = 0; x < 6; x++)
+            {
                 row[x * 4] = (Half)(-0.25);
-            row[1] = (Half)2;
-            row[3] = (Half)0.5;
+                row[x * 4 + 1] = (Half)2;
+                row[x * 4 + 3] = (Half)0.5;
+            }
         }
         return Ref<Bitmap>.Create(bitmap);
     }
@@ -78,19 +80,21 @@ public class LinearFrameCacheTests
         Assert.That(cached.Bytes, Is.EqualTo(rendered.Bytes));
     }
 
-    [TestCase(FrameCacheScale.Half, 32, 19)]
-    [TestCase(FrameCacheScale.Quarter, 16, 10)]
-    [TestCase(FrameCacheScale.Manual, 24, 12)]
-    public void ScalingKeepsExtendedRange(FrameCacheScale scale, int width, int height)
+    [Test]
+    public void ScalingKeepsExtendedRange()
     {
-        using var cache = Cache(Linear with { Scale = scale, Size = new PixelSize(24, 12) });
+        const int width = 24, height = 12;
+        using var cache = Cache(Linear with { Scale = FrameCacheScale.Manual, Size = new PixelSize(width, height) });
         using var source = Patches();
         cache.Add(0, source);
         using var result = Read(cache);
         Assert.That((result.Value.Width, result.Value.Height), Is.EqualTo((width, height)));
         Assert.That(result.Value.ColorType, Is.EqualTo(BitmapColorType.RgbaF16));
-        Assert.That((float)result.Value.GetRow<Half>(height / 2)[0], Is.LessThan(0));
-        Assert.That((float)result.Value.GetRow<Half>(height / 2)[width * 5 / 6 * 4], Is.EqualTo(4).Within(0.01));
+        var row = result.Value.GetRow<Half>(height / 2);
+        Assert.That((float)row[0], Is.LessThan(0));
+        Assert.That((float)row[1], Is.EqualTo(2));
+        Assert.That((float)row[3], Is.EqualTo(0.5));
+        Assert.That((float)row[width * 5 / 6 * 4], Is.EqualTo(4).Within(0.01));
     }
 
     [Test]

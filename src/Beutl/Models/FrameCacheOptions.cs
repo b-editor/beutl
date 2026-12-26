@@ -17,9 +17,6 @@ public record FrameCacheOptions(
         {
             FrameCacheScale.Original => original,
             FrameCacheScale.Manual => Size ?? original,
-            // ToSize divides by the scale. Keep the legacy 8-bit dimensions unchanged.
-            FrameCacheScale.Half when PreserveLinearLight => PixelSize.FromSize(original.ToSize(2), 1),
-            FrameCacheScale.Quarter when PreserveLinearLight => PixelSize.FromSize(original.ToSize(4), 1),
             FrameCacheScale.Half => PixelSize.FromSize(original.ToSize(0.5f), 1),
             _ => PixelSize.FromSize(original.ToSize(0.5f), 0.5f)
         };
