@@ -1070,12 +1070,6 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>선택한 요소 연결 해제</value>
   </data>
-  <data name="Group_Count" xml:space="preserve">
-    <value>{0}개</value>
-  </data>
-  <data name="Group_Empty" xml:space="preserve">
-    <value>비어 있음</value>
-  </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>요소를 여기로 드래그하세요</value>
   </data>

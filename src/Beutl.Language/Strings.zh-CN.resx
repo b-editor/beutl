@@ -1070,12 +1070,6 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>取消所选元素的链接</value>
   </data>
-  <data name="Group_Count" xml:space="preserve">
-    <value>{0} 个</value>
-  </data>
-  <data name="Group_Empty" xml:space="preserve">
-    <value>空</value>
-  </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>将元素拖到此处</value>
   </data>

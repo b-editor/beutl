@@ -40,11 +40,6 @@ internal static class ElementKind
             .Select(_ => FindMainObject(element))
             .DistinctUntilChanged();
 
-    // How much is in a group.
-    public static string? FormatCount(int count, bool isEmpty) => isEmpty
-        ? Strings.Group_Empty
-        : count > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.Group_Count, count) : null;
-
     public static Icon GetIcon(EngineObject? obj) => GetGroupIcon(obj) ?? obj switch
     {
         TextBlock => Icon.TextT,

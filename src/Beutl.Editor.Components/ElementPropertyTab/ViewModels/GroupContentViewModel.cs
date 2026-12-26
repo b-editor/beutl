@@ -44,7 +44,6 @@ internal sealed class GroupContentViewModel : IDisposable
         // A lock changes what a group can do without changing the group.
         canEdit.Skip(1).Subscribe(_ => Invalidate()).AddTo(_disposables);
         _hasRoom.AddTo(_disposables);
-        CountText.AddTo(_disposables);
         HiddenCount.AddTo(_disposables);
         CanUngroup.AddTo(_disposables);
 
@@ -56,9 +55,6 @@ internal sealed class GroupContentViewModel : IDisposable
     public Element Element { get; }
 
     public CoreList<GroupMemberViewModel> Items { get; } = [];
-
-    // How much is in the group, as its bar on the timeline says it.
-    public ReactivePropertySlim<string?> CountText { get; } = new();
 
     // The elements that have no row until all are asked for.
     public ReactivePropertySlim<int> HiddenCount { get; } = new();
@@ -170,24 +166,22 @@ internal sealed class GroupContentViewModel : IDisposable
     {
         if (GroupElement.Of(Element) is not { } group) return;
 
-        GroupContents contents = GroupContents.Read(_scene, group);
-        CountText.Value = ElementKind.FormatCount(contents.Count, contents.IsEmpty);
+        IReadOnlyList<GroupContentItem> contents = GroupContentItem.Read(_scene, group);
         CanUngroup.Value = _groups.CanUngroup(_scene, [Element]);
         _hasRoom.Value = GroupRoom.CanMake(_scene, group);
-        int shown = _showsAll || contents.Items.Count <= MaxRows ? contents.Items.Count : FirstRows;
-        HiddenCount.Value = contents.Items.Count - shown;
-        UpdateItems(contents.Items.Take(shown));
+        int shown = _showsAll || contents.Count <= MaxRows ? contents.Count : FirstRows;
+        HiddenCount.Value = contents.Count - shown;
+        UpdateItems(contents.Take(shown));
     }
 
     private void UpdateItems(IEnumerable<GroupContentItem> contents)
     {
         Dictionary<Element, GroupMemberViewModel> gone = Items.ToDictionary(item => item.Element);
         var items = new List<GroupMemberViewModel>();
-        foreach ((Element element, int depth, int? count) in contents)
+        foreach ((Element element, int depth) in contents)
         {
             if (!gone.Remove(element, out GroupMemberViewModel? item)) item = new GroupMemberViewModel(element, _scene);
             item.Depth.Value = depth;
-            item.CountText.Value = count is { } inside ? ElementKind.FormatCount(inside, isEmpty: inside == 0) : null;
             items.Add(item);
         }
 
@@ -218,7 +212,6 @@ internal sealed class GroupMemberViewModel : IDisposable
         CanEdit = ElementEditability.Observe(element, scene)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
-        CountText.AddTo(_disposables);
         Depth.AddTo(_disposables);
     }
 
@@ -232,9 +225,6 @@ internal sealed class GroupMemberViewModel : IDisposable
     public ReadOnlyReactivePropertySlim<bool> IsEnabled { get; }
 
     public ReadOnlyReactivePropertySlim<bool> CanEdit { get; }
-
-    // How much is in the element when it is a group itself.
-    public ReactivePropertySlim<string?> CountText { get; } = new();
 
     // How many groups of the shown one it is in.
     public ReactivePropertySlim<int> Depth { get; } = new();

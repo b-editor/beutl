@@ -439,7 +439,6 @@
                                   IsHitTestVisible="False"
                                   IsVisible="{Binding GroupIcon.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                                   Icon="{Binding GroupIcon.Value, TargetNullValue=Group}" />
-                <!--  A group says how much is in it after its name.  -->
                 <Border x:Name="namePlate"
                         Grid.Column="7"
                         Margin="2,0,0,1"
@@ -454,29 +453,11 @@
                             <Setter Property="Background" Value="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}" />
                         </Style>
                     </Border.Styles>
-                    <Grid ColumnDefinitions="Auto,Auto">
-                        <TextBlock x:Name="textBlock"
-                                   VerticalAlignment="Center"
-                                   ClipToBounds="True"
-                                   Classes.group="{Binding IsGroup.Value}"
-                                   Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
-                                   Text="{Binding Name.Value}">
-                            <TextBlock.Styles>
-                                <Style Selector="TextBlock.group">
-                                    <Setter Property="FontWeight" Value="SemiBold" />
-                                </Style>
-                            </TextBlock.Styles>
-                        </TextBlock>
-                        <TextBlock x:Name="groupCount"
-                                   Grid.Column="1"
-                                   Margin="6,0,0,0"
-                                   VerticalAlignment="Center"
-                                   FontSize="12"
-                                   Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
-                                   IsVisible="{Binding GroupCountText.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                   Opacity="0.9"
-                                   Text="{Binding GroupCountText.Value}" />
-                    </Grid>
+                    <TextBlock x:Name="textBlock"
+                               VerticalAlignment="Center"
+                               ClipToBounds="True"
+                               Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                               Text="{Binding Name.Value}" />
                 </Border>
                 <TextBox x:Name="textBox"
                          Grid.Column="7"

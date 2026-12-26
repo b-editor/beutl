@@ -1145,12 +1145,6 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>Bỏ liên kết các phần tử đã chọn</value>
   </data>
-  <data name="Group_Count" xml:space="preserve">
-    <value>{0} phần tử</value>
-  </data>
-  <data name="Group_Empty" xml:space="preserve">
-    <value>Trống</value>
-  </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>Kéo phần tử vào đây</value>
   </data>

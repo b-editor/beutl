@@ -18,8 +18,7 @@ internal sealed class ElementHeadViewModel : IDisposable
     private readonly CompositeDisposable _disposables = [];
     private readonly IServiceProvider _services;
 
-    // groupCount says how much is in the element while it is a group.
-    public ElementHeadViewModel(Element element, IServiceProvider services, IObservable<string?>? groupCount = null)
+    public ElementHeadViewModel(Element element, IServiceProvider services)
     {
         Element = element;
         _services = services;
@@ -34,11 +33,10 @@ internal sealed class ElementHeadViewModel : IDisposable
             .AddTo(_disposables);
         IObservable<bool> canEdit = ElementEditability.Observe(element, services.GetService<Scene>());
         Description = Name
-            .CombineLatest(kind, element.Length.GetObservable(), IsLocked, groupCount ?? Observable.ReturnThenNever<string?>(null),
-                (name, what, length, locked, count) => string.Join(" ・ ", new[]
+            .CombineLatest(kind, element.Length.GetObservable(), IsLocked,
+                (name, what, length, locked) => string.Join(" ・ ", new[]
                 {
                     name == what ? null : what,
-                    count,
                     locked ? Strings.PropertyPanel_Locked : ElementKind.FormatLength(length),
                 }.OfType<string>()))
             .ToReadOnlyReactivePropertySlim("")
