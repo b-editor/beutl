@@ -18,6 +18,7 @@ internal sealed class RenderTargetLeaseSession : IDisposable
     private readonly long _maximumLiveBytes;
     private long _liveBytes;
     private List<RenderTargetLease>? _leases;
+    private List<RenderTargetLease>? _retainedGpuSamplingLeases;
     private List<Exception>? _cleanupFailures;
 
     internal RenderTargetLeaseSession(
@@ -66,6 +67,8 @@ internal sealed class RenderTargetLeaseSession : IDisposable
     internal SKSurface? ExternalSurface { get; private set; }
 
     internal float? OutputDensity { get; set; }
+
+    internal GRRecordingContext? GraphicsContext => _pool.ResolveSessionGraphicsContext(this);
 
     internal RenderCacheDeviceContextIdentity CacheDeviceContextIdentity => _cacheDeviceContextIdentity;
 
@@ -182,6 +185,17 @@ internal sealed class RenderTargetLeaseSession : IDisposable
         IsDisposed = true;
         try
         {
+            if (_retainedGpuSamplingLeases is { Count: > 0 } retained)
+            {
+                _retainedGpuSamplingLeases = null;
+                for (int index = retained.Count - 1; index >= 0; index--)
+                {
+                    RenderTargetLease lease = retained[index];
+                    if (lease.State == RenderTargetLeaseState.Leased)
+                        ReleaseForGpuSampling(lease);
+                }
+            }
+
             for (int index = (_leases?.Count ?? 0) - 1; index >= 0; index--)
             {
                 RenderTargetLease lease = _leases![index];
@@ -191,6 +205,7 @@ internal sealed class RenderTargetLeaseSession : IDisposable
         }
         finally
         {
+            _retainedGpuSamplingLeases = null;
             _leases = null;
             ExternalTarget = null;
             ExternalSurface = null;
@@ -220,6 +235,86 @@ internal sealed class RenderTargetLeaseSession : IDisposable
             return;
 
         _pool.Release(lease);
+    }
+
+    internal bool CanSampleOnSharedGpuContext(RenderTarget target)
+    {
+        if (target.RawValue.Context is not GRContext gpuContext)
+            return false;
+
+        if (!RenderThread.Dispatcher.CheckAccess()
+            || GraphicsContextFactory.SharedContext is not { } shared
+            || !ReferenceEquals(gpuContext, shared.SkiaContext))
+        {
+            return false;
+        }
+
+        return ExternalTarget is null
+            || ExternalTarget.RawValue.Context?.Handle == gpuContext.Handle;
+    }
+
+    internal void RetainForSessionGpuSampling(RenderTargetLease lease)
+    {
+        VerifyLeaseOwner(lease);
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (lease.State != RenderTargetLeaseState.Leased)
+        {
+            throw new InvalidOperationException(
+                "Only an active render-target lease can be retained for GPU sampling.");
+        }
+
+        (_retainedGpuSamplingLeases ??= []).Add(lease);
+    }
+
+    internal void ReleaseRetainedGpuSamplingLeasesAfterSync()
+    {
+        if (_retainedGpuSamplingLeases is not { Count: > 0 } retained)
+            return;
+
+        _retainedGpuSamplingLeases = null;
+        for (int index = retained.Count - 1; index >= 0; index--)
+        {
+            RenderTargetLease lease = retained[index];
+            if (lease.State != RenderTargetLeaseState.Leased)
+                continue;
+
+            if (!lease.Slot.Target.IsDisposed && lease.Slot.Target.CheckAccess())
+                SurfaceSnapshot.Release(lease.Slot.Surface);
+            _pool.Release(lease);
+        }
+    }
+
+    private void ReleaseForGpuSampling(RenderTargetLease lease)
+    {
+        VerifyLeaseOwner(lease);
+        if (lease.IsReleased)
+            return;
+
+        if (lease.Slot.Target.IsDisposed || lease.Slot.Surface.Context is not GRContext gpuContext)
+        {
+            _pool.Release(lease);
+            return;
+        }
+
+        _pool.DeferRelease(lease);
+        var deferredRelease = new DeferredRenderTargetLeaseRelease(lease);
+        bool onSharedContext = GraphicsContextFactory.SharedContext is { } shared
+            && ReferenceEquals(gpuContext, shared.SkiaContext);
+        if (!onSharedContext || !GpuResourceReclaimQueue.TryDefer(deferredRelease, lease.Slot.ByteSize))
+        {
+            try
+            {
+                gpuContext.Flush(true, true);
+            }
+            catch (Exception ex)
+            {
+                RecordCleanupFailure(ex);
+                try { _pool.RetireCurrentContext(); }
+                catch (Exception retirementFailure) { RecordCleanupFailure(retirementFailure); }
+            }
+
+            deferredRelease.Dispose();
+        }
     }
 
     internal void ReleaseForBackendReuse(RenderTargetLease lease)

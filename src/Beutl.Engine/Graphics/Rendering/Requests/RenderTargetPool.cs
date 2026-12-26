@@ -95,6 +95,17 @@ internal sealed partial class RenderTargetPool : IDisposable
 
     internal void ObserveLiveBytes(long liveBytes) => _peakLiveBytes = Math.Max(_peakLiveBytes, liveBytes);
 
+    internal GRRecordingContext? ResolveSessionGraphicsContext(RenderTargetLeaseSession request)
+    {
+        if (_hasContext)
+            return _graphicsContext;
+
+        if (_factory is null && request.ContextIdentity is ImplicitContextBinding { Context: { } backend })
+            return backend.SkiaContext;
+
+        return null;
+    }
+
     internal RenderCacheDeviceContextIdentity ResolveProgramCacheContext(RenderTargetLeaseSession request)
     {
         GRRecordingContext? graphicsContext;
@@ -472,6 +483,15 @@ internal sealed partial class RenderTargetPool : IDisposable
         }
 
         VerifySlotHolds(lease);
+        TargetSlot slot = lease.Slot;
+        if (!_disposed
+            && IsCurrentContext(lease.Session)
+            && !slot.Target.IsDisposed
+            && slot.Target.CheckAccess())
+        {
+            SurfaceSnapshot.Release(slot.Surface);
+        }
+
         ReleaseCore(lease);
     }
 
