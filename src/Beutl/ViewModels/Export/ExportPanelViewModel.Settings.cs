@@ -86,7 +86,7 @@ internal sealed partial class ExportPanelViewModel
         ExportStrings.CustomSizeLimit, null, "MB", () => CustomLimit.ToString("0.#", CultureInfo.CurrentCulture),
         text =>
         {
-            if (!ExportFieldText.TryReadNumber(text, out double limit) || limit is < 1 or > 10_000) return;
+            if (!ExportFieldText.TryReadNumber(text, out double limit) || limit is not (>= 1 and <= 10_000)) return;
 
             CustomLimit = limit;
             Release(LimitChoice);
@@ -145,10 +145,23 @@ internal sealed partial class ExportPanelViewModel
     // The rows with what they come to for the scene as it is now.
     private void ShowChoices()
     {
+        MoveRate();
         _format = SceneFormat;
         Choices.Replace(CreateChoices());
         ApplyChoices();
         if (Details.Value is not null) ShowDetailsOfDraft();
+    }
+
+    // The rates to choose from go by that of the scene, so the chosen one can have another place now, or none.
+    private void MoveRate()
+    {
+        (ExportPurpose, string) key = (ExportPurpose.YouTube, RateChoice);
+        if (_format.Rate == Scene.GetFrameRate() || !_options.TryGetValue(key, out int chosen)) return;
+
+        Rational[] before = FrameRates(_format.Rate);
+        int now = chosen < before.Length ? Array.IndexOf(FrameRates(Scene.GetFrameRate()), before[chosen]) : -1;
+        if (now < 0) _options.Remove(key);
+        else _options[key] = now;
     }
 
     // For a change that the panel makes itself, and not the user.
@@ -373,7 +386,7 @@ internal sealed partial class ExportPanelViewModel
 
         ExportChoiceViewModel Rate()
         {
-            Rational[] rates = FrameRates();
+            Rational[] rates = FrameRates(Scene.GetFrameRate());
             int same = Array.IndexOf(rates, Scene.GetFrameRate());
             return Choice(RateChoice, ExportStrings.FrameRate,
                 [.. rates.Select((rate, i) => ($"{rate.ToDouble():0.##} fps", i == same ? ExportStrings.FrameRate_Same_Tip : null))], same);
@@ -417,17 +430,13 @@ internal sealed partial class ExportPanelViewModel
     }
 
     // 30 and 60 frames a second. The one of the scene stands in for the one that it is close to, and beside them otherwise.
-    private Rational[] FrameRates()
-    {
-        Rational scene = Scene.GetFrameRate();
-        return
-        [
-            .. new[] { new Rational(30, 1), new Rational(60, 1) }
-                .Where(rate => Math.Abs(rate.ToDouble() - scene.ToDouble()) > 0.1)
-                .Append(scene)
-                .OrderBy(rate => rate.ToDouble()),
-        ];
-    }
+    private static Rational[] FrameRates(Rational scene) =>
+    [
+        .. new[] { new Rational(30, 1), new Rational(60, 1) }
+            .Where(rate => Math.Abs(rate.ToDouble() - scene.ToDouble()) > 0.1)
+            .Append(scene)
+            .OrderBy(rate => rate.ToDouble()),
+    ];
 
     // With the scene's aspect ratio, and the shorter side as named.
     private PixelSize ScaleTo(int shorter)

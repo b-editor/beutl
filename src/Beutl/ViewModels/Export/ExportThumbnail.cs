@@ -107,7 +107,7 @@ internal sealed class ExportThumbnail(EditViewModel editor) : IDisposable
             canvas.Clear(SKColors.Black);
             canvas.DrawImage(
                 image, SKRect.Create((whole.Width - size.Width) / 2, (whole.Height - size.Height) / 2, size.Width, size.Height),
-                new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+                new SKSamplingOptions(SKFilterMode.Linear));
         }
 
         return Bitmap.FromFixedLayout(whole);
@@ -122,12 +122,10 @@ internal sealed class ExportThumbnail(EditViewModel editor) : IDisposable
             {
                 _wanted = null;
                 Avalonia.Media.IImage? picture = await RenderAsync(wanted.Time, wanted.Output, wanted.Fit);
-                if (_isDisposed || picture is null) return;
+                if (picture is null) return;
 
-                Avalonia.Media.IImage? before = Image.Value;
-                Image.Value = picture;
-                if (!_isTaken) (before as IDisposable)?.Dispose();
-                _isTaken = false;
+                if (!_isDisposed) Replace(picture);
+                else (picture as IDisposable)?.Dispose();
             }
         }
         finally
@@ -136,9 +134,19 @@ internal sealed class ExportThumbnail(EditViewModel editor) : IDisposable
         }
     }
 
+    // One that was handed out belongs to who took it.
+    private void Replace(Avalonia.Media.IImage? picture)
+    {
+        Avalonia.Media.IImage? before = Image.Value;
+        Image.Value = picture;
+        if (!_isTaken) (before as IDisposable)?.Dispose();
+        _isTaken = false;
+    }
+
     public void Dispose()
     {
         _isDisposed = true;
         Close();
+        Replace(null);
     }
 }

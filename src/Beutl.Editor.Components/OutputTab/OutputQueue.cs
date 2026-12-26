@@ -181,8 +181,10 @@ internal sealed class QueuedOutputExecution(OutputProfileItem item, Func<OutputP
 
     public bool TryStart([NotNullWhen(true)] out Task? execution)
     {
-        execution = run(item);
-        return true;
+        Task queued = run(item);
+        // The queue refuses it at once while the workspace is busy.
+        execution = queued.IsCanceled ? null : queued;
+        return execution is not null;
     }
 
     public void Cancel() => stop(item);

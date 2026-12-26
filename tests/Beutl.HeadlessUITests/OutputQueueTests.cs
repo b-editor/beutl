@@ -294,6 +294,24 @@ public sealed class OutputQueueTests
     }
 
     [AvaloniaTest]
+    public async Task The_control_of_an_output_is_told_when_the_workspace_is_busy()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("queue-refused");
+        var context = new FakeOutputContext("a") { CompletesAtOnce = true };
+        OutputQueue queue = CreateQueue();
+        var execution = new QueuedOutputExecution(CreateItem(editor, context), queue.AddAndWaitAsync, queue.Remove);
+        using (TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation()!)
+        {
+            Assert.That((execution.TryStart(out Task? refused), refused), Is.EqualTo((false, (Task?)null)));
+        }
+
+        Assert.That(execution.TryStart(out Task? run), Is.True);
+        await run!.WaitAsync(s_timeout);
+        Assert.That(context.RunCount, Is.EqualTo(1));
+    }
+
+    [AvaloniaTest]
     public async Task An_output_that_cannot_start_is_passed_over_with_its_own_warning()
     {
         await TestReset.ResetShellAsync();

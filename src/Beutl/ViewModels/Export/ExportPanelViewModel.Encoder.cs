@@ -98,7 +98,7 @@ internal sealed partial class ExportPanelViewModel
         // The bit rate goes by the size and the rate that the video really gets.
         Rational rate = IsOwn(video.FrameRate) ? video.FrameRate.Value : Purpose.Value switch
         {
-            ExportPurpose.YouTube => FrameRates()[Option(RateChoice)],
+            ExportPurpose.YouTube => FrameRates(Scene.GetFrameRate())[Option(RateChoice)],
             ExportPurpose.Gif => new Rational(s_gifRates[Option(RateChoice)], 1),
             _ => Scene.GetFrameRate(),
         };
@@ -175,7 +175,8 @@ internal sealed partial class ExportPanelViewModel
 
     // AAC and MP3 take these two everywhere, and no more than 48 kHz. PCM takes any.
     private int UsualSampleRate
-        => Purpose.Value == ExportPurpose.Editing || FileExtension == ".wav" ? Scene.GetSampleRate()
+        => Purpose.Value == ExportPurpose.Editing || (Draft.Value?.Controller.Value is { } controller && DescribeAudioCodec(controller) == "PCM")
+            ? Scene.GetSampleRate()
             : Scene.GetSampleRate() is 22050 or 44100 or 88200 ? 44100
             : 48000;
 

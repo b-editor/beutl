@@ -52,7 +52,7 @@ public sealed class ExportPanelQueueTests
         {
             Assert.That(panel.Page.Value, Is.EqualTo(ExportPage.Result));
             Assert.That((job.IsCompleted.Value, job.HasFile.Value, job.HasPicture.Value), Is.EqualTo((true, true, false)));
-            Assert.That(job.Facts.Value, Is.EqualTo($"1 KB · 1 s · {Path.GetFileName(harness.Folder)}"));
+            Assert.That(job.Facts.Value, Is.EqualTo($"1 KB · {ExportFormat.Time(job.Item.Result!.Took)} · {Path.GetFileName(harness.Folder)}"));
             Assert.That(job.Item.Result?.File, Is.EqualTo(harness.PathOf("song.mp3")));
             Assert.That(File.Exists(harness.PathOf("song.mp3")), Is.True);
         }
@@ -571,11 +571,12 @@ public sealed class ExportPanelQueueTests
         harness.Panel.ShowExport();
         await harness.SelectAsync(ExportPurpose.Audio);
         TimeSpan whole = harness.Panel.Estimate(harness.Panel.Draft.Value)!.Value;
+        TimeSpan took = harness.Panel.PastJobs.Single().Item.Result!.Took;
         harness.Panel.RangeEnd.Value = 0.5;
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(whole.TotalSeconds, Is.InRange(1.1, 5));
+            Assert.That(whole, Is.EqualTo(took).Within(TimeSpan.FromMilliseconds(50)));
             Assert.That(harness.Panel.Estimate(harness.Panel.Draft.Value)!.Value, Is.EqualTo(whole / 2).Within(TimeSpan.FromMilliseconds(50)));
             Assert.That(harness.Panel.TimeText.Value, Does.StartWith("Estimated time  about "));
         }

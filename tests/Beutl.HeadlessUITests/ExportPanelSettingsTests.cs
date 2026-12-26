@@ -121,6 +121,20 @@ public sealed class ExportPanelSettingsTests
             Assert.That(harness.Video.Bitrate.Value, Is.EqualTo(60_000_000));
             Assert.That(harness.Video.KeyframeRate.Value, Is.EqualTo(30), "Half a second.");
         }
+
+        // The rate of the scene is one of the options, so that they change with it. The one that was chosen stays.
+        await harness.ChooseAsync(ExportStrings.FrameRate, "30 fps");
+        harness.Scene.FrameRate.Value = new Rational(60);
+        await WaitForSceneAsync(harness);
+        Assert.That((Selected(harness, ExportStrings.FrameRate), harness.Video.FrameRate.Value), Is.EqualTo(("30 fps", new Rational(30))));
+        await harness.ChooseAsync(ExportStrings.FrameRate, "60 fps");
+        harness.Scene.FrameRate.Value = new Rational(25);
+        await WaitForSceneAsync(harness);
+        Assert.That((Selected(harness, ExportStrings.FrameRate), harness.Video.FrameRate.Value), Is.EqualTo(("60 fps", new Rational(60))));
+        await harness.ChooseAsync(ExportStrings.FrameRate, "25 fps");
+        harness.Scene.FrameRate.Value = new Rational(50);
+        await WaitForSceneAsync(harness);
+        Assert.That((Selected(harness, ExportStrings.FrameRate), harness.Video.FrameRate.Value), Is.EqualTo(("50 fps", new Rational(50))));
     }
 
     // MP3 and the sites take two channels, and the encoders of the systems write no more than six as AAC.
@@ -783,6 +797,24 @@ public sealed class ExportPanelSettingsTests
         {
             foreach (OutputPresetItem item in presets.Items.Except(before).ToArray()) presets.Items.Remove(item);
             presets.SaveItems();
+        }
+    }
+
+    // PCM takes any rate, also once a preset has it.
+    [AvaloniaTest]
+    public async Task A_preset_for_editing_keeps_the_sample_rate_of_the_scene()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("panel-preset-pcm", sampleRate: 96000);
+        await harness.SelectAsync(ExportPurpose.Editing);
+        int before = harness.Audio.SampleRate.Value;
+        try
+        {
+            harness.Panel.SavePreset("Master");
+            Assert.That((before, harness.Panel.Purpose.Value, harness.Audio.SampleRate.Value), Is.EqualTo((96000, ExportPurpose.Preset, 96000)));
+        }
+        finally
+        {
+            harness.Panel.DeletePreset();
         }
     }
 
