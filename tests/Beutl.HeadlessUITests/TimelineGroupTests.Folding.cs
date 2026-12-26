@@ -374,6 +374,16 @@ public sealed partial class TimelineGroupTests
     }
 
     [AvaloniaTest]
+    public async Task A_selection_reaches_to_a_part_beside_the_bar()
+    {
+        using TimelineTestHost host = await CreateLongAsync();
+        ToggleFold(host);
+        host.Model.SelectSingleElement(Find(host, "other"));
+        host.Model.ExtendSelectionTo(Find(host, "second"), additive: false);
+        Assert.That(host.Model.SelectedElements.Select(element => element.Model.Name.Value).Order(), Is.EqualTo(new[] { "group", "other", "second" }));
+    }
+
+    [AvaloniaTest]
     public async Task On_high_rows_a_part_beside_the_bar_stays_in_the_group_along_it_too()
     {
         using TimelineTestHost host = await CreateLongAsync();
