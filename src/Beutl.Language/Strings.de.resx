@@ -1160,6 +1160,18 @@
   <data name="Group_TakeOutOf" xml:space="preserve">
     <value>Aus „{0}“ entfernen</value>
   </data>
+  <data name="Group_Content" xml:space="preserve">
+    <value>Elemente</value>
+  </data>
+  <data name="Group_AddElement" xml:space="preserve">
+    <value>Element hinzufügen</value>
+  </data>
+  <data name="Group_ShowMore" xml:space="preserve">
+    <value>{0} weitere anzeigen</value>
+  </data>
+  <data name="Group_Ungroup" xml:space="preserve">
+    <value>Gruppierung aufheben</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Zustimmen</value>
   </data>

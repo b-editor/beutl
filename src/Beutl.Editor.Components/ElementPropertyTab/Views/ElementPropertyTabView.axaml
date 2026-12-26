@@ -29,7 +29,7 @@
             <Setter Property="FontWeight" Value="Normal" />
         </Style>
         <!--  The first object has the line of the head above it.  -->
-        <Style Selector="ItemsControl#fieldsControl > ContentPresenter:nth-child(n+2) Border.objectHeading">
+        <Style Selector="ItemsControl#fieldsControl Border.objectHeading:not(.first)">
             <Setter Property="BorderThickness" Value="0,1,0,0" />
         </Style>
     </UserControl.Styles>
@@ -79,6 +79,10 @@
                               controls:ImplicitMotion.Duration="{x:Static pev:ExpandTransitionHelper.DefaultDuration}"
                               controls:ImplicitMotion.UnclipsMoves="True">
                     <StackPanel>
+                        <local:GroupContentSection x:Name="groupContent"
+                                                   DataContext="{Binding GroupContent.Value}"
+                                                   IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
+
                         <ItemsControl x:Name="fieldsControl"
                                       controls:ItemsMotion.RevealsAddedItems="True"
                                       ItemsSource="{Binding Items}">
@@ -100,6 +104,17 @@
                                 <icons:FluentIcon FontSize="16" Icon="LockOpen" />
                                 <TextBlock Text="{x:Static lang:Strings.PropertyPanel_Unlock}" />
                             </StackPanel>
+                        </Button>
+
+                        <!--  Leaves the elements of a group on their own.  -->
+                        <Button x:Name="ungroupButton"
+                                Height="{StaticResource PropertyFieldHeight}"
+                                Margin="8,4,8,8"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                Click="UngroupClick"
+                                IsVisible="{Binding GroupContent.Value.CanUngroup.Value, FallbackValue=False}">
+                            <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{x:Static lang:Strings.Group_Ungroup}" /><Run Text="{x:Static local:ElementHeadView.Gap}" /><Run x:Name="ungroupGesture" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></TextBlock>
                         </Button>
                     </StackPanel>
                 </ScrollViewer>

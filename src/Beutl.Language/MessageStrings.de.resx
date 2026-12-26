@@ -622,13 +622,13 @@ Lokale Kopien können Sie weiterhin öffnen.</value>
     <value>Erweiterungsupdates enthalten ({0})</value>
   </data>
   <data name="FlowInputMissingDrawable" xml:space="preserve">
-    <value>{0} benötigt ein visuelles Objekt. Platzieren Sie eines auf einer Ebene darunter, sodass sich die Clips überlappen. Fügen Sie vor diesem Operator ein Portal hinzu oder aktivieren Sie es, und stellen Sie dann die Anzahl des Portals so ein, dass diese Ebene eingeschlossen ist.</value>
+    <value>Im Bereich von {0} gibt es nichts zu zeichnen. Ziehen Sie auf der Zeitleiste einen Text, eine Form, ein Bild oder ein Video in den Rahmen.</value>
   </data>
   <data name="FlowInputMissingObject3D" xml:space="preserve">
-    <value>{0} benötigt ein 3D-Objekt. Platzieren Sie eines auf einer Ebene darunter, sodass sich die Clips überlappen. Fügen Sie vor diesem Operator ein Portal hinzu oder aktivieren Sie es, und stellen Sie dann die Anzahl des Portals so ein, dass diese Ebene eingeschlossen ist.</value>
+    <value>In {0} ist kein 3D-Objekt. Ziehen Sie auf der Zeitleiste eines in den Rahmen.</value>
   </data>
   <data name="FlowInputMissingSound" xml:space="preserve">
-    <value>{0} benötigt ein Audioobjekt. Platzieren Sie eines auf einer Ebene darunter, sodass sich die Clips überlappen. Fügen Sie vor diesem Operator ein Portal hinzu oder aktivieren Sie es, und stellen Sie dann die Anzahl des Portals so ein, dass diese Ebene eingeschlossen ist.</value>
+    <value>In {0} ist kein Ton. Ziehen Sie auf der Zeitleiste einen in den Rahmen.</value>
   </data>
   <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
     <value>Die Rückkehr zu „{0}“ war nicht möglich. Es ist noch geladen; wählen Sie ein Projekt, um fortzufahren.</value>

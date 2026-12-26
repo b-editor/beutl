@@ -129,7 +129,8 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
 
     public ReactiveProperty<bool> ShowAll { get; } = new();
 
-    public bool CanShowAll => true;
+    // Off for a picker whose items are all there are.
+    public bool CanShowAll { get; init; } = true;
 
     public ReactiveProperty<bool> IsBusy { get; } = new();
 

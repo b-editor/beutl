@@ -622,13 +622,13 @@ Sarà comunque possibile aprire le copie locali.</value>
     <value>Aggiornamenti delle estensioni inclusi ({0})</value>
   </data>
   <data name="FlowInputMissingDrawable" xml:space="preserve">
-    <value>{0} richiede un oggetto visivo. Posizionarne uno su un livello inferiore in modo che le clip si sovrappongano. Aggiungere o attivare un Portal prima di questo operatore, quindi impostare il Count del Portal in modo da includere quel livello.</value>
+    <value>Non c’è nulla da disegnare nell’intervallo di {0}. Trascinare un testo, una forma, un’immagine o un video nel suo riquadro sulla timeline.</value>
   </data>
   <data name="FlowInputMissingObject3D" xml:space="preserve">
-    <value>{0} richiede un oggetto 3D. Posizionarne uno su un livello inferiore in modo che le clip si sovrappongano. Aggiungere o attivare un Portal prima di questo operatore, quindi impostare il Count del Portal in modo da includere quel livello.</value>
+    <value>In {0} non c’è alcun oggetto 3D. Trascinarne uno nel suo riquadro sulla timeline.</value>
   </data>
   <data name="FlowInputMissingSound" xml:space="preserve">
-    <value>{0} richiede un oggetto audio. Posizionarne uno su un livello inferiore in modo che le clip si sovrappongano. Aggiungere o attivare un Portal prima di questo operatore, quindi impostare il Count del Portal in modo da includere quel livello.</value>
+    <value>In {0} non c’è alcun suono. Trascinarne uno nel suo riquadro sulla timeline.</value>
   </data>
   <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
     <value>Impossibile tornare a '{0}'. È ancora caricato; selezionare un progetto per continuare.</value>

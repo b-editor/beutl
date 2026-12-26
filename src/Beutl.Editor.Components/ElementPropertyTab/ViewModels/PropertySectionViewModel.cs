@@ -1,4 +1,5 @@
-﻿using Beutl.Editor.Components.PropertyEditors.ViewModels;
+﻿using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 
@@ -19,7 +20,10 @@ internal abstract class PropertySectionViewModel(string? title) : IDisposable
 internal sealed class FieldsSectionViewModel(string? title, IReadOnlyList<IPropertyEditorContext> fields)
     : PropertySectionViewModel(title)
 {
-    public IReadOnlyList<IPropertyEditorContext> Fields { get; } = fields;
+    // Those that show now.
+    public CoreList<IPropertyEditorContext> Fields { get; } = [.. fields];
+
+    public void Show(Func<IPropertyEditorContext, bool> shows) => Fields.Update([.. fields.Where(shows)]);
 
     public override IPropertyEditorContext? Find(CoreObject target, string? propertyName)
         => EngineObjectPropertyViewModel.FindEditor(Fields, target, propertyName);

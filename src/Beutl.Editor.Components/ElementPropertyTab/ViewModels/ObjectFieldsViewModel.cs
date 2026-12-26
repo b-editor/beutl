@@ -1,4 +1,7 @@
-﻿using Beutl.Editor.Components.PropertyEditors.ViewModels;
+﻿using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Engine;
+using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,6 +13,10 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
 {
     private readonly EngineObjectPropertyViewModel _owner;
     private readonly List<IPropertyEditorContext> _contexts = [];
+    private readonly List<PropertySectionViewModel> _sections;
+    private readonly IProperty[] _ownInputs;
+    private readonly Element? _element;
+    private bool _isDisposed;
 
     public ObjectFieldsViewModel(EngineObjectPropertyViewModel owner)
     {
@@ -23,12 +30,18 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
                 context.Accept(this);
             },
             PropertyEditorSurface.Field);
-        Sections = CreateSections();
+        _sections = CreateSections();
+        _ownInputs = [.. _contexts.SelectMany(EngineObjectPropertyViewModel.GetEngineProperties).Where(IsOwnInput)];
+        foreach (IProperty property in _ownInputs) property.Edited += OnOwnInputEdited;
+        // Without its portal the element is no longer a group.
+        if (_ownInputs.Length > 0) _element = this.GetService<Element>();
+        if (_element is not null) _element.Objects.CollectionChanged += OnOwnInputEdited;
+        UpdateSections();
     }
 
     public EngineObjectPropertyViewModel Owner => _owner;
 
-    public IReadOnlyList<PropertySectionViewModel> Sections { get; }
+    public CoreList<PropertySectionViewModel> Sections { get; } = [];
 
     // The editors of all sections, in the order of the object's properties.
     public IReadOnlyList<IPropertyEditorContext> Contexts => _contexts;
@@ -49,11 +62,37 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
 
     public void Dispose()
     {
-        foreach (PropertySectionViewModel section in Sections)
+        _isDisposed = true;
+        foreach (IProperty property in _ownInputs) property.Edited -= OnOwnInputEdited;
+        if (_element is not null) _element.Objects.CollectionChanged -= OnOwnInputEdited;
+        Sections.Clear();
+        foreach (PropertySectionViewModel section in _sections)
             section.Dispose();
         foreach (IPropertyEditorContext context in _contexts)
             context.Dispose();
         _contexts.Clear();
+    }
+
+    // The same change can have closed the panel of the object just before.
+    private void OnOwnInputEdited(object? sender, EventArgs e)
+    {
+        if (!_isDisposed) UpdateSections();
+    }
+
+    private bool IsOwnInput(IProperty property)
+        => _owner.Model is IFlowInputOperator input && FlowInputDiagnostics.IsOwnInput(input, property);
+
+    // The elements in a group are what its object works on. A property for the same in the object itself has a field only
+    // while it holds something, as older projects and agents leave it.
+    private void UpdateSections()
+    {
+        IProperty[] unused = _element is not null && GroupElement.Of(_element) is not null
+            ? [.. _ownInputs.Where(property => property is IListProperty { Count: 0 }
+                                               || (property is not IListProperty && property.Value is null && property is not IExpressionProperty { HasExpression: true }))]
+            : [];
+        foreach (FieldsSectionViewModel section in _sections.OfType<FieldsSectionViewModel>())
+            section.Show(context => !EngineObjectPropertyViewModel.GetEngineProperties(context).Any(unused.Contains));
+        Sections.Update([.. _sections.Where(section => section is not FieldsSectionViewModel { Fields.Count: 0 })]);
     }
 
     private List<PropertySectionViewModel> CreateSections()
@@ -85,6 +124,7 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
             sections.Add(new PlacementSectionViewModel(GraphicsStrings.Placement, transform, placement.Where(context => context != transform)));
         else if (placement.Count > 0)
             sections.Add(new FieldsSectionViewModel(GraphicsStrings.Placement, placement));
+
         // The fill first, then the stroke, and last what applies to both.
         if (appearance.Count > 0)
         {

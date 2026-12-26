@@ -22,17 +22,10 @@ internal sealed class ElementHeadViewModel : IDisposable
     {
         Element = element;
         _services = services;
-        IObservable<int> objectChanges = element.Objects.CollectionChangedAsObservable()
-            .Select(_ => 0)
-            .StartWith(0);
-        IObservable<EngineObject?> mainObject = objectChanges
-            .Select(_ => ElementKind.FindMainObject(element))
-            .DistinctUntilChanged();
+        IObservable<EngineObject?> mainObject = ElementKind.ObserveMainObject(element);
         IObservable<string> kind = mainObject.Select(ElementKind.GetName);
-
-        // An element without a name goes by what it is.
         Name = element.Name.GetObservable()
-            .CombineLatest(kind, (name, what) => string.IsNullOrWhiteSpace(name) ? what : name)
+            .CombineLatest(kind, ElementKind.GetLabel)
             .ToReadOnlyReactivePropertySlim("")
             .AddTo(_disposables);
         IsLocked = element.IsLocked.GetObservable()
@@ -55,14 +48,7 @@ internal sealed class ElementHeadViewModel : IDisposable
             .Select(color => color.ToAvaColor())
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
-        // Nothing shows either while the only object is off, as the list of all properties and earlier versions can leave it.
-        IObservable<bool> isObjectOn = objectChanges
-            .Select(_ => ElementKind.FindOnlyObject(element))
-            .DistinctUntilChanged()
-            .Select(only => only?.IsEnabled.GetObservable() ?? Observable.ReturnThenNever(true))
-            .Switch();
-        IsEnabled = element.IsEnabled.GetObservable()
-            .CombineLatest(isObjectOn, (isShown, isOn) => isShown && isOn)
+        IsEnabled = ElementVisibility.Observe(element)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
         CanEdit = canEdit
@@ -104,14 +90,7 @@ internal sealed class ElementHeadViewModel : IDisposable
 
     private IElementAttributeService? Attributes => _services.GetService<IElementAttributeService>();
 
-    public void ToggleEnabled()
-    {
-        bool enable = !IsEnabled.Value;
-        if (enable && ElementKind.FindOnlyObject(Element) is { IsEnabled.Value: false } only)
-            _services.GetService<IElementObjectService>()?.SetEnabled(only, true);
-        if (Element.IsEnabled.Value != enable)
-            Attributes?.SetEnabled(Element, enable);
-    }
+    public void ToggleEnabled() => ElementVisibility.Set(Element, !IsEnabled.Value, _services);
 
     public void ToggleLocked() => Attributes?.SetLocked(Element, !IsLocked.Value);
 

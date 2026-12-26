@@ -9,6 +9,14 @@ public static class EditorSelectionExtensions
     public static Element[] GetTargetElements(this IEditorSelection selection, Scene scene)
         => DuplicateHelper.FindTargets(scene, selection.SelectedElements.Select(element => element.Id.Value));
 
+    // The first of them on the timeline is the one that commands and the properties follow.
+    internal static void SelectOnly(this IEditorSelection selection, IReadOnlyCollection<Element> elements)
+    {
+        selection.SelectedElements.RemoveRange(0, selection.SelectedElements.Count);
+        selection.SelectedElements.AddRange(elements);
+        selection.Select(elements.OrderBy(element => element.Start.Value).ThenBy(element => element.ZIndex.Value).FirstOrDefault());
+    }
+
     public static void SelectAll(this IEditorSelection selection, Scene scene)
         => selection.SelectedElements.AddRange(scene.Children.Except(selection.SelectedElements).ToArray());
 }

@@ -621,13 +621,13 @@ Se capturaron {1} fotogramas (se descartaron {2}).</value>
     <value>Actualizaciones de extensiones incluidas ({0})</value>
   </data>
   <data name="FlowInputMissingDrawable" xml:space="preserve">
-    <value>{0} necesita un objeto visual. Colócalo en una capa inferior de modo que los clips se solapen. Añade o activa un Portal antes de este operador y ajusta la Cantidad del Portal para incluir esa capa.</value>
+    <value>No hay nada que dibujar en el intervalo de {0}. Arrastra un texto, una forma, una imagen o un vídeo a su marco en la línea de tiempo.</value>
   </data>
   <data name="FlowInputMissingObject3D" xml:space="preserve">
-    <value>{0} necesita un objeto 3D. Colócalo en una capa inferior de modo que los clips se solapen. Añade o activa un Portal antes de este operador y ajusta la Cantidad del Portal para incluir esa capa.</value>
+    <value>En {0} no hay ningún objeto 3D. Arrastra uno a su recuadro en la línea de tiempo.</value>
   </data>
   <data name="FlowInputMissingSound" xml:space="preserve">
-    <value>{0} necesita un objeto de audio. Colócalo en una capa inferior de modo que los clips se solapen. Añade o activa un Portal antes de este operador y ajusta la Cantidad del Portal para incluir esa capa.</value>
+    <value>En {0} no hay ningún sonido. Arrastra uno a su recuadro en la línea de tiempo.</value>
   </data>
   <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
     <value>No se pudo volver a '{0}'. Sigue cargado; selecciona un proyecto para continuar.</value>

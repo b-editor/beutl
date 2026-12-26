@@ -26,9 +26,9 @@ namespace Beutl.HeadlessUITests;
 public class TimelineFlowInputWarningTests
 {
     [AvaloniaTest]
-    [TestCase("en-US", false, "Portal’s Count", "Add or enable a Portal")]
-    [TestCase("ja-JP", true, "ポータルの［個数］", "ポータルを追加するか有効に")]
-    public async Task WarningFollowsEditsAcrossNormalAndCompactClips(string culture, bool light, string hint, string setupHint)
+    [TestCase("en-US", false, "There is no 3D object")]
+    [TestCase("ja-JP", true, "3Dオブジェクトがありません")]
+    public async Task WarningFollowsEditsAcrossNormalAndCompactClips(string culture, bool light, string hint)
     {
         CultureInfo original = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
@@ -55,7 +55,7 @@ public class TimelineFlowInputWarningTests
             AssertWarning(false);
 
             portal.IsEnabled.Value = false;
-            Assert.That(ToolTip.GetTip(AssertWarning(true)), Does.Contain(setupHint));
+            AssertWarning(true);
             portal.IsEnabled.Value = true;
             AssertWarning(false);
 

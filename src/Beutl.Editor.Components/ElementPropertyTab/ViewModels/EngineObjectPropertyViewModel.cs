@@ -69,6 +69,8 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
             .ToReadOnlyReactivePropertySlim()!;
 
         IsShown = PropertyEditorScope.ObserveShows(model).ToReadOnlyReactivePropertySlim(true);
+        IsInPanel = IsShown.CombineLatest(IsPartOfGroup, (shown, isPartOfGroup) => shown && !isPartOfGroup)
+            .ToReadOnlyReactivePropertySlim();
         TypeNames = PropertyEditorScope.DescribeTypes(model);
     }
 
@@ -115,6 +117,13 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
     public ReadOnlyReactivePropertySlim<bool> IsShown { get; }
 
     public ReactivePropertySlim<bool> IsLastShown { get; } = new();
+
+    // Whether the panel shows what the object does as the content of a group. The list of all properties still has it.
+    public ReactivePropertySlim<bool> IsPartOfGroup { get; } = new();
+
+    public ReadOnlyReactivePropertySlim<bool> IsInPanel { get; }
+
+    public ReactivePropertySlim<bool> IsFirstInPanel { get; } = new();
 
     // The names of the types of the objects this one stands for, when they are not all of its type.
     public string? TypeNames { get; }
@@ -220,8 +229,11 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
         _enabledSubscription.Dispose();
         IsEnabled.Dispose();
         CanReplace.Dispose();
+        IsInPanel.Dispose();
         IsShown.Dispose();
         IsLastShown.Dispose();
+        IsPartOfGroup.Dispose();
+        IsFirstInPanel.Dispose();
         if (!ReferenceEquals(CanToggleEnabled, CanEdit))
             (CanToggleEnabled as IDisposable)?.Dispose();
 
@@ -287,7 +299,7 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
         return null;
     }
 
-    private static IEnumerable<IProperty> GetEngineProperties(IPropertyEditorContext? context)
+    internal static IEnumerable<IProperty> GetEngineProperties(IPropertyEditorContext? context)
     {
         IEnumerable<IPropertyAdapter> adapters = context switch
         {

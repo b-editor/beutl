@@ -18,7 +18,25 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
     // With an expression the rows follow its value, so an edit leaves them alone.
     public bool CanResize => !Portal.Count.HasExpression;
 
-    // Null for an element that holds nothing of others, and for one with several portals, as each takes rows of its own.
+    // What the element brings itself: objects ahead of its portal, or in the object that works on the content.
+    public bool HasContentOfItsOwn
+    {
+        get
+        {
+            PortalObject portal = Portal;
+            return (!portal.Clear.Value && Element.Objects.TakeWhile(obj => obj != portal).Any(obj => obj is not (PortalObject or IFlowOperator)))
+                   || Element.Objects.Any(obj => obj is IFlowInputOperator { HasNestedInput: true });
+        }
+    }
+
+    // Whether an object of the group holds something itself that it takes in from other elements too.
+    public bool HoldsOwnInput => Element.Objects.Any(obj =>
+        obj is IFlowInputOperator input
+        && (input.HasNestedInput
+            || obj.Properties.Any(property => property is IListProperty { Count: > 0 } && FlowInputDiagnostics.IsOwnInput(input, property))));
+
+    // Null for an element that holds nothing of others, and for one with several portals that take rows, as each takes its
+    // own. An object added to a group, such as a change of its speed, comes with a portal that takes none.
     public static GroupElement? Of(Element element)
     {
         PortalObject? portal = null;
@@ -27,8 +45,10 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
         {
             if (obj is PortalObject other)
             {
-                if (portal is not null) return null;
+                if (portal is not null && !TakesRows(other)) continue;
+                if (portal is not null && TakesRows(portal)) return null;
                 portal = other;
+                worksOnContent = false;
             }
             else if (portal is not null && obj is IFlowOperator)
             {
@@ -38,6 +58,13 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
 
         return portal is not null && worksOnContent ? new GroupElement(element, portal) : null;
     }
+
+    private static bool TakesRows(PortalObject portal) => portal.Count.HasExpression || portal.Count.Value > 0;
+
+    // Whether the group speaks for the portal, which then needs no place of its own beside the group's content. One that
+    // is off or drops what came before it does something else.
+    public bool Covers(PortalObject portal)
+        => portal.IsEnabled.Value && (portal == Portal || (!TakesRows(portal) && !portal.Clear.Value));
 
     public GroupSpan Span => new(this, Layer, LastLayer, Element.Range);
 
@@ -49,11 +76,15 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
     public bool WorksOn(Element element)
     {
         FlowInputKind output = FlowInputDiagnostics.GetOutputKinds(element);
-        if (output == FlowInputKind.None) return true;
+        return output == FlowInputKind.None || Takes(output);
+    }
 
+    // Whether an object of the group takes in one of the kinds.
+    public bool Takes(FlowInputKind kinds)
+    {
         foreach (EngineObject obj in Element.Objects)
         {
-            if (obj is IFlowInputOperator input ? ((input.RequiredInput | input.ConsumedInputs) & output) != 0 : obj is IFlowOperator)
+            if (obj is IFlowInputOperator input ? ((input.RequiredInput | input.ConsumedInputs) & kinds) != 0 : obj is IFlowOperator)
                 return true;
         }
 

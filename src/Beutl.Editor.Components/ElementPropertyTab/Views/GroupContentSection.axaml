@@ -1,0 +1,100 @@
+<UserControl x:Class="Beutl.Editor.Components.ElementPropertyTab.Views.GroupContentSection"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Editor.Components.ElementPropertyTab.Views"
+             xmlns:viewModel="using:Beutl.Editor.Components.ElementPropertyTab.ViewModels"
+             x:CompileBindings="True"
+             x:DataType="viewModel:GroupContentViewModel">
+    <UserControl.Styles>
+        <StyleInclude Source="PropertySectionStyles.axaml" />
+        <!--  As wide as a field, with its color, name and eye on the lines of the fields below.  -->
+        <Style Selector="Button.member">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="11,0,6,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.off">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </UserControl.Styles>
+    <!--  The line below stands for the one that the next section, being the first of an object, does without.  -->
+    <Border Padding="8,5,8,8"
+            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+            BorderThickness="0,0,0,1">
+        <StackPanel>
+            <Grid>
+                <TextBlock Classes="sectionTitle" Text="{x:Static lang:Strings.Group_Content}" />
+                <Button x:Name="addButton"
+                        AutomationProperties.Name="{x:Static lang:Strings.Group_AddElement}"
+                        Classes="sectionButton"
+                        Click="AddClick"
+                        IsEnabled="{Binding CanAdd.Value}"
+                        Theme="{StaticResource TransparentButton}"
+                        ToolTip.Tip="{x:Static lang:Strings.Group_AddElement}">
+                    <icons:FluentIcon Icon="Add" />
+                </Button>
+            </Grid>
+
+            <ItemsControl x:Name="members"
+                          controls:ItemsMotion.RevealsAddedItems="True"
+                          ItemsSource="{Binding Items}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="viewModel:GroupMemberViewModel">
+                        <Button Classes="member"
+                                Click="MemberClick"
+                                Theme="{StaticResource TransparentButton}">
+                            <Grid Margin="{Binding Depth.Value, Converter={x:Static local:GroupContentSection.Indent}}" ColumnDefinitions="Auto,*,Auto">
+                                <Border x:Name="swatch"
+                                        Width="8"
+                                        Height="8"
+                                        VerticalAlignment="Center"
+                                        CornerRadius="3">
+                                    <Border.Background>
+                                        <SolidColorBrush Color="{Binding Color.Value}" />
+                                    </Border.Background>
+                                </Border>
+                                <TextBlock Grid.Column="1"
+                                           Margin="8,0"
+                                           VerticalAlignment="Center"
+                                           Classes.off="{Binding !IsEnabled.Value}"
+                                           TextTrimming="CharacterEllipsis"
+                                           TextWrapping="NoWrap"
+                                           Text="{Binding Name.Value}" />
+                                <!--  Below the button of the title.  -->
+                                <ToggleButton Grid.Column="2"
+                                              Padding="0"
+                                              Classes="size-24x24"
+                                              Click="VisibilityClick"
+                                              FontSize="16"
+                                              IsChecked="{Binding IsEnabled.Value, Mode=OneWay}"
+                                              IsEnabled="{Binding CanEdit.Value}"
+                                              Theme="{StaticResource VisibilityToggleButtonStyle}"
+                                              ToolTip.Tip="{x:Static lang:Strings.Visible}" />
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Button x:Name="moreButton"
+                    Classes="member"
+                    Click="MoreClick"
+                    IsVisible="{Binding !!HiddenCount.Value}"
+                    Theme="{StaticResource TransparentButton}">
+                <TextBlock Margin="16,0,0,0"
+                           Classes="note"
+                           Text="{Binding HiddenCount.Value, StringFormat={x:Static lang:Strings.Group_ShowMore}}" />
+            </Button>
+        </StackPanel>
+    </Border>
+</UserControl>

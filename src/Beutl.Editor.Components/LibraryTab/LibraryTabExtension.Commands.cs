@@ -1,11 +1,8 @@
 ﻿using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
-using Beutl.Logging;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Components.LibraryTab;
 
@@ -13,7 +10,6 @@ namespace Beutl.Editor.Components.LibraryTab;
 // library nor the timeline has to be open.
 public sealed partial class LibraryTabExtension
 {
-    private static readonly ILogger s_logger = Log.CreateLogger<LibraryTabExtension>();
     private static readonly MediaTime s_defaultElementLength = MediaTime.FromSeconds(5);
 
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
@@ -42,9 +38,9 @@ public sealed partial class LibraryTabExtension
         ContextCommandPickItem<LibraryElementItem>[] items = EnumerateEngineObjects(library.Items, null).ToArray();
         if (await interaction.ShowQuickPickAsync(items) is not { Value: { } item }) return;
 
-        await AddAtPlayheadAsync(editorContext, scene, interaction.CancellationToken,
-            (start, layer) => LibraryElementDescription.Create(
-                library, item.LibraryItemId, item.Type, start, s_defaultElementLength, layer));
+        (MediaTime start, int layer) = PlayheadPlacement.Find(editorContext, scene);
+        await ElementAdding.AddAsync(editorContext, LibraryElementDescription.Create(
+            library, item.LibraryItemId, item.Type, start, s_defaultElementLength, layer), interaction.CancellationToken);
     }
 
     private static async Task AddElementFromTemplateAsync(
@@ -59,8 +55,9 @@ public sealed partial class LibraryTabExtension
             .ToArray();
         if (await interaction.ShowQuickPickAsync(items) is not { Value: { } template }) return;
 
-        await AddAtPlayheadAsync(editorContext, scene, interaction.CancellationToken,
-            (start, layer) => ElementTemplateResolver.CreateDescription(template, start, layer));
+        (MediaTime start, int layer) = PlayheadPlacement.Find(editorContext, scene);
+        await ElementAdding.AddAsync(
+            editorContext, ElementTemplateResolver.CreateDescription(template, start, layer), interaction.CancellationToken);
     }
 
     private static ObjectTemplateItem[] FindElementTemplates(IEditorContext editorContext)
@@ -93,40 +90,5 @@ public sealed partial class LibraryTabExtension
                     break;
             }
         }
-    }
-
-    // The cancellation token stops the add when the user switches editors while it is being prepared.
-    private static async Task AddAtPlayheadAsync(
-        IEditorContext editorContext, Scene scene, CancellationToken cancellationToken,
-        Func<MediaTime, int, ElementDescription> createDescription)
-    {
-        (MediaTime start, int layer) = PlayheadPlacement.Find(editorContext, scene);
-        ElementDescription description = createDescription(start, layer);
-
-        // An open timeline also scrolls to the new clip and reports the failure itself.
-        if (editorContext.FindToolTab<TimelineTabViewModel>() is { } timeline)
-        {
-            await timeline.AddElementWithResultAsync(description, cancellationToken);
-            return;
-        }
-
-        ElementAddResult result = await editorContext.GetRequiredService<IElementAdder>()
-            .AddAsync([description], cancellationToken);
-        if (result.IsSuccess) return;
-
-        if (result.Failure is LockedElementLayerFailure)
-        {
-            editorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.Lock, Strings.LayerIsLocked);
-            return;
-        }
-
-        if (result.Failure is ElementEditorSuspendedFailure)
-        {
-            editorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.AddElement, Strings.Output_WorkspaceBusy);
-            return;
-        }
-
-        s_logger.LogError(result.Failure?.Exception, "Failed to add an element: {FailureId}", result.Failure?.Id);
-        editorContext.GetRequiredService<INotificationService>().ShowError(Strings.AddElement, MessageStrings.UnexpectedError);
     }
 }

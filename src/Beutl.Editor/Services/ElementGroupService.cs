@@ -57,7 +57,12 @@ internal sealed class ElementGroupService : IElementGroupService
             foreach (GroupElement group in groups)
             {
                 Element element = group.Element;
-                EngineObject[] own = [.. element.Objects.Where(obj => obj != group.Portal && obj is not IFlowOperator)];
+                // An effect on the group has a portal of its own, which goes with it.
+                EngineObject[] own =
+                [
+                    .. element.Objects.Where(obj => obj != group.Portal && obj is not IFlowOperator
+                                                    && !(obj is PortalObject portal && group.Covers(portal)))
+                ];
                 if (own.Length > 0)
                 {
                     foreach (EngineObject obj in element.Objects.Except(own).ToArray()) element.RemoveObject(obj);
@@ -85,7 +90,7 @@ internal sealed class ElementGroupService : IElementGroupService
         [
             .. groups.Where(group => !scene.IsElementLocked(group.Element)
                                      && !groups.Any(outer => outer.Holds(group.Element))
-                                     && !group.Element.Objects.Any(obj => obj is IFlowInputOperator { HasNestedInput: true }))
+                                     && !group.HoldsOwnInput)
         ];
     }
 

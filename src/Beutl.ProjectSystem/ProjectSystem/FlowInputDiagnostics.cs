@@ -148,14 +148,22 @@ internal static class FlowInputDiagnostics
         return kinds;
     }
 
-    private static FlowInputKind OutputKind(EngineObject obj) => obj switch
+    private static FlowInputKind OutputKind(EngineObject obj) => GetOutputKind(obj.GetType());
+
+    internal static FlowInputKind GetOutputKind(Type type)
+        => type.IsAssignableTo(typeof(Drawable)) ? FlowInputKind.Drawable
+            : type.IsAssignableTo(typeof(Object3D)) ? FlowInputKind.Object3D
+            : type.IsAssignableTo(typeof(Light3D)) ? FlowInputKind.Light3D
+            : type.IsAssignableTo(typeof(Sound)) ? FlowInputKind.Sound
+            : FlowInputKind.None;
+
+    // Whether the property can hold in the object itself what the object takes in from other elements too. For a 3D scene
+    // that is its lights as well as its objects.
+    internal static bool IsOwnInput(IFlowInputOperator input, IProperty property)
     {
-        Drawable => FlowInputKind.Drawable,
-        Object3D => FlowInputKind.Object3D,
-        Light3D => FlowInputKind.Light3D,
-        Sound => FlowInputKind.Sound,
-        _ => FlowInputKind.None
-    };
+        Type type = property is IListProperty list ? list.ElementType : property.ValueType;
+        return (GetOutputKind(type) & (input.RequiredInput | input.ConsumedInputs)) != 0;
+    }
 
     private readonly record struct InputScope(PooledList<Element> Elements, MediaTime Time, bool IsMatteSource,
         MediaTime? FrameTime = null, MediaTime? SideTime = null);
