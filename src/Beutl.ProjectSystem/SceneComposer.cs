@@ -23,6 +23,11 @@ public sealed class SceneComposer : Composer
     private AudioBuffer? _inputBuffer;
     private int _inputPosition;
     private int _leadingSamples;
+    private int _cachedLatencyVersion;
+    private long _cachedLatencyDecodersVersion;
+    private TimeRange _cachedLatencyRange;
+    private int _cachedLatency;
+    private bool _hasCachedLatency;
     private bool _disposing;
 
     public SceneComposer(
@@ -89,7 +94,7 @@ public sealed class SceneComposer : Composer
             _playbackGeneration = generation;
             _drainEligibility = null;
             _playbackLatency = range.Start < sceneEnd
-                ? GetPlaybackLatency(_compositor.EvaluateAudio(TimeRange.FromRange(range.Start, sceneEnd)), _isEmbedded)
+                ? ComputePlaybackLatency(TimeRange.FromRange(range.Start, sceneEnd), range)
                 : 0;
 
             // An output seek can land at the previous input cursor. Starting with fresh
@@ -113,12 +118,35 @@ public sealed class SceneComposer : Composer
         {
             MediaTime past = range.End + AudioProcessContext.GetDurationForSampleCount(latency, SampleRate);
             MediaTime end = past < sceneEnd ? past : sceneEnd;
-            int found = range.Start < end ? GetPlaybackLatency(_compositor.EvaluateAudio(TimeRange.FromRange(range.Start, end)), _isEmbedded) : 0;
+            int found = range.Start < end
+                ? ComputePlaybackLatency(TimeRange.FromRange(range.Start, end), range)
+                : 0;
             if (found <= latency)
                 return ComposePlayback(range, end);
 
             latency = found;
         }
+    }
+
+    private int ComputePlaybackLatency(TimeRange scanRange, TimeRange? immediateRange)
+    {
+        int version = _compositor.PlaybackVersion;
+        long decodersVersion = _compositor.Decoders?.Version ?? 0;
+        if (_hasCachedLatency
+            && _cachedLatencyVersion == version
+            && _cachedLatencyDecodersVersion == decodersVersion
+            && _cachedLatencyRange == scanRange)
+        {
+            return _cachedLatency;
+        }
+
+        int latency = _compositor.ComputePlaybackLatency(this, scanRange, immediateRange, _isEmbedded);
+        _cachedLatencyVersion = version;
+        _cachedLatencyDecodersVersion = decodersVersion;
+        _cachedLatencyRange = scanRange;
+        _cachedLatency = latency;
+        _hasCachedLatency = true;
+        return latency;
     }
 
     private AudioBuffer? ReadAligned(TimeRange range)
