@@ -430,7 +430,9 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                 {
                     // The groups around them grow with them.
                     GroupBoxKeeper? around = GroupBoxKeeper.Capture(scene, takingIn);
-                    foreach (Element element in takingIn) GroupBoxKeeper.TakeInNextRow(scene, element);
+                    // From the last row up, so that a group takes in one that has its content already.
+                    foreach (Element element in takingIn.OrderByDescending(element => element.ZIndex.Value))
+                        GroupBoxKeeper.TakeInNextRow(scene, element);
                     around?.Apply();
                 }
 
