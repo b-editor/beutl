@@ -48,8 +48,9 @@ public sealed partial class TimelineTabViewModel
 
         void OnEdited(object? sender, EventArgs e)
         {
-            // An element that moves, or comes or goes. Edits of what an element shows leave the groups as they are.
-            if (sender is Element or ProjectSystem.Scene) InvalidateGroups();
+            // An element that moves, or comes or goes, or a portal that lets something through or not. Edits of what an
+            // element shows leave the groups as they are.
+            if (sender is Element or ProjectSystem.Scene or PortalObject) InvalidateGroups();
         }
 
         Scene.GroupElementsChanged += OnGroupsChanged;
