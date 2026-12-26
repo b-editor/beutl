@@ -281,6 +281,27 @@ public class ElementAddEntryPointTests
     }
 
     [AvaloniaTest]
+    public async Task LibraryAddFlowOperator_GrowsTheGroupAroundItWithWhatItTakesIn()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("library-add-flow-operator-in-group");
+        MediaTime length = MediaTime.FromSeconds(2);
+        await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.Zero, length, 2);
+
+        async Task<PortalObject> Add(int layer)
+        {
+            ElementAddResult result = await editor.GetRequiredService<IElementAdder>().AddAsync(
+                [LibraryElementDescription.Create(typeof(DrawableGroup), MediaTime.Zero, length, layer) with { JoinsGroups = true }],
+                CancellationToken.None);
+            return result.Elements.Single().Objects.OfType<PortalObject>().Single();
+        }
+
+        PortalObject outer = await Add(0);
+        PortalObject inner = await Add(1);
+        Assert.That((outer.Count.Value, inner.Count.Value), Is.EqualTo((2, 1)));
+    }
+
+    [AvaloniaTest]
     [TestCase(typeof(Scene3D))]
     [TestCase(typeof(DrawableGroup))]
     public async Task ProgrammaticFlowOperator_AddDuplicateAndPasteKeepZeroPortalLayers(Type type)
