@@ -1,4 +1,5 @@
 ﻿using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Audio;
 using Beutl.Composition;
 using Beutl.Editor;
@@ -90,6 +91,110 @@ public class ElementSlipServiceTests
 
         Assert.That(slip.Wait(TimeSpan.FromSeconds(5)), Is.True, "The slip search did not finish.");
         Assert.That(slip.Result, Is.True);
+    }
+
+    [Test]
+    public void Slip_SoundWithCircularEaseOutSpeedToTheLeftPastItsLimit_Finishes()
+    {
+        var rate = new Rational(30);
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4));
+        var source = new SoundSource();
+        source.ReadFrom(new Uri(TestMediaHelper.CreateTestAudioFile(durationSeconds: 60)));
+        var sound = new SourceSound
+        {
+            Source = { Value = source },
+            OffsetPosition = { Value = MediaTime.FromSeconds(1) },
+        };
+        var animation = new KeyFrameAnimation<float>();
+        animation.KeyFrames.Add(new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(1) },
+            Value = { Value = 100 },
+            Easing = { Value = new CircularEaseOut() },
+        });
+        animation.KeyFrames.Add(new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(3) },
+            Value = { Value = 50 },
+        });
+        sound.Speed.SetKeyFrameAnimation(animation);
+        element.Objects.Add(sound);
+
+        Task<bool> slip = Task.Run(() => _service.Slip(_scene, [element], MediaTime.FromFrames(-60, rate)));
+
+        Assert.That(slip.Wait(TimeSpan.FromSeconds(5)), Is.True, "The slip search did not finish.");
+        Assert.That(slip.Result, Is.True);
+        // 30 frames at 100% from the first key frame uses the 1 s of source before the offset.
+        Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
+    }
+
+    [TestCase(nameof(ElasticEaseOut))]
+    [TestCase(nameof(ExponentialEaseOut))]
+    public void Slip_SoundWithEaseOutSpeedFarToTheLeft_Finishes(string easingName)
+    {
+        var rate = new Rational(30);
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4));
+        var source = new SoundSource();
+        source.ReadFrom(new Uri(TestMediaHelper.CreateTestAudioFile(durationSeconds: 60)));
+        var sound = new SourceSound
+        {
+            Source = { Value = source },
+            OffsetPosition = { Value = MediaTime.FromSeconds(1) },
+        };
+        var animation = new KeyFrameAnimation<float>();
+        animation.KeyFrames.Add(new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(1) },
+            Value = { Value = 100 },
+            Easing = { Value = easingName == nameof(ElasticEaseOut) ? new ElasticEaseOut() : new ExponentialEaseOut() },
+        });
+        animation.KeyFrames.Add(new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(3) },
+            Value = { Value = 50 },
+        });
+        sound.Speed.SetKeyFrameAnimation(animation);
+        element.Objects.Add(sound);
+
+        Task<bool> slip = Task.Run(() => _service.Slip(_scene, [element], MediaTime.FromFrames(-500, rate)));
+
+        Assert.That(slip.Wait(TimeSpan.FromSeconds(5)), Is.True, "The slip search did not finish.");
+        Assert.That(slip.Result, Is.True);
+        Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
+    }
+
+    [Test]
+    public void Slip_SlowSoundWithALoopingControllerToTheLeft_Finishes()
+    {
+        var rate = new Rational(30);
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(6));
+        var video = new SourceVideo
+        {
+            Source = { Value = CreateVideoSource(20) },
+            IsTimeAnchor = { Value = true },
+            TimeRange = { Value = TimeRange.FromSeconds(2) },
+        };
+        element.Objects.Add(new DrawableTimeController
+        {
+            Target = { Value = video },
+            Loop = { Value = true },
+        });
+        var soundSource = new SoundSource();
+        soundSource.ReadFrom(new Uri(TestMediaHelper.CreateTestAudioFile(durationSeconds: 20)));
+        var sound = new SourceSound
+        {
+            Source = { Value = soundSource },
+            Speed = { Value = 50f },
+            OffsetPosition = { Value = MediaTime.FromSeconds(1) },
+        };
+        element.Objects.Add(sound);
+
+        Task<bool> slip = Task.Run(() => _service.Slip(_scene, [element], MediaTime.FromFrames(-200, rate)));
+
+        Assert.That(slip.Wait(TimeSpan.FromSeconds(5)), Is.True, "The slip search did not finish.");
+        Assert.That(slip.Result, Is.True);
+        // 1 s of offset at 50% speed is 60 frames of left slip.
+        Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
     }
 
     // Adds the SourceVideo, SourceSound or SceneSound that mediaType names without a source, so its length is unknown.
