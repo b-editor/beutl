@@ -14,6 +14,15 @@ import verify
 class NativeBinaryVerificationTests(unittest.TestCase):
     native_root = verify.ROOT / "src" / "Beutl.Engine"
 
+    def test_windows_binaries_have_no_microsoft_linker_rich_header(self):
+        for rid in ("win-x64", "win-arm64"):
+            with self.subTest(rid=rid):
+                path = self.native_root / "runtimes" / rid / "native" / self.filename(rid)
+                with path.open("rb") as dll:
+                    dll.seek(0x3c)
+                    pe_offset = struct.unpack("<I", dll.read(4))[0]
+                    self.assertEqual(dll.read(pe_offset - 0x40).find(b"Rich"), -1)
+
     @staticmethod
     def filename(rid):
         return verify.library_name(rid)

@@ -2,7 +2,7 @@
 """Build Beutl's libSkiaSharp from the source pinned by SkiaSharp 4.152.1.
 
 Linux needs git, Python 3, clang, lld, ninja-build and libfontconfig1-dev.
-Windows needs Python 3, Git, Ninja and a VS C++ developer shell for the target
+Windows needs Python 3, Git, Ninja, LLVM and a VS C++ developer shell for the target
 architecture (including the Windows 11 SDK). macOS needs Python 3, Git, Ninja and
 Xcode, and builds one universal (arm64 + x86_64) library for the "osx" runtime.
 """
@@ -84,10 +84,27 @@ def build_slice(source, args, target_os, arch):
             f"-Wl,--version-script={(HERE / 'libSkiaSharp.map').as_posix()}",
         ]
     else:
+        llvm = Path(os.environ.get("LLVM_HOME") or "C:/Program Files/LLVM")
+        clang = llvm / "bin" / "clang-cl.exe"
+        if not clang.is_file():
+            sys.exit(f"Missing {clang}. Install LLVM or set LLVM_HOME to its installation directory.")
+        # New MSVC headers can require a newer Clang than the standalone LLVM on Windows runners.
+        if not os.environ.get("LLVM_HOME") and "VCINSTALLDIR" in os.environ:
+            probe = subprocess.run([clang, "/Zs", "/TP", "-"], input="#include <yvals_core.h>\n",
+                                   text=True, capture_output=True)
+            if "STL1000" in probe.stderr:
+                print(probe.stderr, flush=True)
+                llvm = Path(os.environ["VCINSTALLDIR"]) / "Tools/Llvm/x64"
+                clang = llvm / "bin" / "clang-cl.exe"
+                if not clang.is_file():
+                    sys.exit(f"Missing {clang}. Set LLVM_HOME to a version compatible with the MSVC headers.")
+        run(clang, "--version")
+        settings["clang_win"] = llvm.as_posix()
         if "VCINSTALLDIR" in os.environ:
             settings["win_vc"] = Path(os.environ["VCINSTALLDIR"]).as_posix().rstrip("/")
         if "VCToolsVersion" in os.environ:
             settings["win_toolchain_version"] = os.environ["VCToolsVersion"]
+            print("MSVC toolset:", settings["win_toolchain_version"], flush=True)
         # DirectWrite rasterizes grayscale glyphs with coarse coverage, so content text that scales
         # flickers. FreeType comes in only behind the empty custom font manager Beutl creates itself.
         settings.update(skia_enable_fontmgr_win_gdi=False, skia_use_direct3d=True,
