@@ -40,7 +40,8 @@ public sealed class PreviewGuideSettingsViewModel : IDisposable
         Color = SettingBinding.Bind(config.PreviewGuideColor, ParseColor, color => $"#{color.ToUInt32():X8}", _disposables);
         Opacity = SettingBinding.Bind(config.PreviewGuideOpacity, v => (double)v, v => (float)v, _disposables);
         // Rounded, as 0.8 is 80.00000119 percent of a float.
-        OpacityPercent = SettingBinding.Bind(config.PreviewGuideOpacity, v => Math.Round(v * 100d, 2), v => (float)(v / 100), _disposables);
+        OpacityPercent = SettingBinding.Bind(
+            config.PreviewGuideOpacity, v => Math.Round(v * 100d, 2), v => (float)(v / 100), _disposables, showHeld: true);
         GridColumns = SettingBinding.Bind(config.PreviewGuideGridColumns, _disposables);
         GridRows = SettingBinding.Bind(config.PreviewGuideGridRows, _disposables);
 

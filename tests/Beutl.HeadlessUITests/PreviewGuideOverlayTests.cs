@@ -302,6 +302,20 @@ public class PreviewGuideOverlayTests
                 Assert.That(Config.PreviewGuideColor.Value, Is.EqualTo("#FF00FFFF"));
             });
 
+            // The setting does not change where it is at its end already, and the field keeps to what it holds.
+            await TypeNumberAsync(window, opacity, "100");
+            await TypeNumberAsync(window, opacity, "150");
+            Assert.That((opacity.Value, opacity.Text), Is.EqualTo((100d, "100")), "typed");
+            Point press = HeadlessTestHelpers.Center(opacity.GetVisualDescendants().OfType<ValueSliderField>().Single(), window);
+            window.MouseMove(press);
+            window.MouseDown(press, MouseButton.Left);
+            window.MouseMove(press + new Point(4, 0), RawInputModifiers.LeftMouseButton);
+            window.MouseMove(press + new Point(34, 0), RawInputModifiers.LeftMouseButton);
+            Assert.That((opacity.Value, opacity.Text), Is.EqualTo((100d, "100")), "dragged");
+            window.MouseMove(press + new Point(24, 0), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(press + new Point(24, 0), MouseButton.Left);
+            Assert.That(opacity.Value, Is.LessThan(100), "dragged back");
+
             ToggleSwitch toggle = view.FindControl<ToggleSwitch>("GuidesToggle")!;
             toggle.IsChecked = false;
             Assert.That(Config.IsPreviewGuideEnabled.Value, Is.False);

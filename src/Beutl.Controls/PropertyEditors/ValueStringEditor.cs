@@ -51,7 +51,8 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
                 // The text is the editor's own unless an edit already holds the source.
                 using var edit = new PropertyEditorEditScope(ref _editSource, _editSource ?? this);
                 using var selection = new WholeTextSelection(InnerTextBox);
-                Text = FormatDisplayValue(value);
+                // A binding can have put back what its source holds by now.
+                Text = FormatDisplayValue(_value);
             }
         }
     }

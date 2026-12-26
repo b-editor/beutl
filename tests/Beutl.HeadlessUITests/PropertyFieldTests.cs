@@ -373,6 +373,25 @@ public sealed class PropertyFieldTests
         });
     }
 
+    [AvaloniaTest]
+    public void A_long_text_below_its_name_wraps_and_is_no_name_that_is_cut()
+    {
+        var text = new StringEditor
+        {
+            Header = "Text name",
+            Text = string.Join(' ', Enumerable.Repeat("words", 12)),
+            Classes = { "multiline", PropertyEditor.NamedClass },
+        };
+        using var host = new FieldHost(text, 200);
+        TextPresenter lines = text.GetVisualDescendants().OfType<TextPresenter>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(lines.TextLayout.TextLines.Count, Is.GreaterThan(1));
+            Assert.That(Boxes(text).Single().Bounds.Height, Is.GreaterThanOrEqualTo(lines.TextLayout.Height));
+            Assert.That(text.IsNameCut, Is.False);
+        });
+    }
+
     private static TextBox[] Boxes(Control field) => [.. field.GetVisualDescendants().OfType<TextBox>()];
 
     private static TextBox NamedTextBox(string name, string text)
