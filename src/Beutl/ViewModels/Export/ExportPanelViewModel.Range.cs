@@ -42,9 +42,13 @@ internal sealed partial class ExportPanelViewModel
         }
         else
         {
+            // There is always a frame between them, and it is one of the scene.
+            var frame = MediaTime.FromFrames(1, rate);
+            MediaTime last = scene.End - frame > scene.Start ? scene.End - frame : scene.Start;
             MediaTime start = scene.Start + Part(RangeStart.Value);
+            if (start > last) start = last;
             MediaTime end = scene.Start + Part(RangeEnd.Value);
-            _range = TimeRange.FromRange(start, end > start ? end : start + MediaTime.FromFrames(1, rate));
+            _range = TimeRange.FromRange(start, end > start ? end : start + frame);
         }
 
         DescribeRange();

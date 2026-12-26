@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.Editor.Components.OutputTab;
+using Beutl.Models;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels.Tools;
 
@@ -46,6 +47,13 @@ internal sealed partial class ExportPanelViewModel
         CustomHeight = Read(nameof(CustomHeight), CustomHeight);
         CustomLimit = Read(nameof(CustomLimit), CustomLimit);
         _preset = Read("Preset", "") is { Length: > 0 } preset ? OwnPresets().FirstOrDefault(item => item.Name.Value == preset) : null;
+        // Without its preset, it goes on with the purpose that fits the picture the same way.
+        if (purpose == ExportPurpose.Preset && _preset is null && output.FrameFit.Value != FrameFitMode.Letterbox)
+        {
+            purpose = ExportPurpose.Vertical;
+            _options[(purpose, FitChoice)] = output.FrameFit.Value == FrameFitMode.Crop ? 0 : 1;
+        }
+
         if (Path.GetDirectoryName(file) is { Length: > 0 } folder)
         {
             _hasOwnName = true;

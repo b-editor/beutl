@@ -57,7 +57,7 @@
   <data name="Quality_Standard_Tip" xml:space="preserve"><value>投稿や保存に適した画質です。</value></data>
   <data name="Quality_High_Tip" xml:space="preserve"><value>動きの激しい場面でも画質を保ちます。</value></data>
   <data name="Quality_Highest_Tip" xml:space="preserve"><value>劣化はほとんどありません。ファイルサイズは大きくなります。</value></data>
-  <data name="Crop_Tip" xml:space="preserve"><value>左右を切り取ります。</value></data>
+  <data name="Crop_Tip" xml:space="preserve"><value>収まらない部分を切り取ります。</value></data>
   <data name="ShowAll_Tip" xml:space="preserve"><value>余白を、ぼかした映像で埋めます。</value></data>
   <data name="SizeLimit_Tip" xml:space="preserve"><value>上限に収まるビットレートを自動で計算します。</value></data>
   <data name="FrameRate_Same_Tip" xml:space="preserve"><value>シーンと同じです。</value></data>

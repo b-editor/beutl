@@ -57,7 +57,7 @@
   <data name="Quality_Standard_Tip" xml:space="preserve"><value>For posting and keeping.</value></data>
   <data name="Quality_High_Tip" xml:space="preserve"><value>Keeps its quality in scenes that move a lot.</value></data>
   <data name="Quality_Highest_Tip" xml:space="preserve"><value>Loses almost nothing. The file is large.</value></data>
-  <data name="Crop_Tip" xml:space="preserve"><value>Cuts off the two sides.</value></data>
+  <data name="Crop_Tip" xml:space="preserve"><value>Cuts off what does not fit.</value></data>
   <data name="ShowAll_Tip" xml:space="preserve"><value>Fills the rest with a blurred picture.</value></data>
   <data name="SizeLimit_Tip" xml:space="preserve"><value>The bit rate is worked out so that the file stays within the limit.</value></data>
   <data name="FrameRate_Same_Tip" xml:space="preserve"><value>The same as the scene.</value></data>

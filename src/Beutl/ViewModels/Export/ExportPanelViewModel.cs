@@ -57,6 +57,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
 
         InitializeQueue();
         InitializeSettings();
+        InitializePresets();
         Page.Skip(1).Subscribe(_ => OnPageChanged()).DisposeWith(_disposables);
 
         ReadOnlyReactivePropertySlim<bool> IsOn(Func<ExportPage, bool> predicate)

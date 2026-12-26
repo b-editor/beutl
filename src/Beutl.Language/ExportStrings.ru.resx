@@ -57,7 +57,7 @@
   <data name="Quality_Standard_Tip" xml:space="preserve"><value>Для публикации и хранения.</value></data>
   <data name="Quality_High_Tip" xml:space="preserve"><value>Сохраняет качество в сценах с активным движением.</value></data>
   <data name="Quality_Highest_Tip" xml:space="preserve"><value>Почти без потерь. Файл получается большим.</value></data>
-  <data name="Crop_Tip" xml:space="preserve"><value>Обрезает края с двух сторон.</value></data>
+  <data name="Crop_Tip" xml:space="preserve"><value>Обрезает то, что не помещается.</value></data>
   <data name="ShowAll_Tip" xml:space="preserve"><value>Заполняет остальную часть размытым изображением.</value></data>
   <data name="SizeLimit_Tip" xml:space="preserve"><value>Битрейт рассчитывается так, чтобы файл уложился в лимит.</value></data>
   <data name="FrameRate_Same_Tip" xml:space="preserve"><value>Как в сцене.</value></data>

@@ -1,8 +1,10 @@
 ﻿using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Beutl.Editor.Components.OutputTab;
+using Beutl.Graphics.Rendering;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -210,6 +212,25 @@ public sealed class ExportPanelQueueTests
         Assert.That(Titles(panel.ActiveJobs), Is.EqualTo(new[] { "renamed.mp4", "second.mp3", "third.mp3" }));
     }
 
+    [AvaloniaTest]
+    public async Task An_entry_whose_preset_is_gone_fits_its_picture_as_before()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-preset-gone");
+        await harness.SelectAsync(ExportPurpose.Vertical);
+        await harness.ChooseAsync(ExportStrings.AspectRatio, "4:5");
+        await harness.ChooseAsync(ExportStrings.SizeAdjustment, ExportStrings.ShowAll);
+        harness.Panel.SavePreset("Tall");
+        await harness.SettleAsync();
+        harness.Panel.AddToQueue();
+        harness.Panel.DeletePreset();
+
+        harness.Panel.ActiveJobs.Single().Edit();
+        await harness.SettleAsync();
+
+        Assert.That((harness.Panel.Purpose.Value, harness.Panel.Draft.Value.FrameFit.Value, harness.Video.DestinationSize.Value),
+            Is.EqualTo((ExportPurpose.Vertical, FrameFitMode.BlurredBackground, new PixelSize(1080, 1350))));
+    }
+
     // An option can be gone in another version, or the file edited by hand.
     [AvaloniaTest]
     public async Task An_entry_with_options_that_there_are_not_opens_with_the_usual_ones()
@@ -373,18 +394,15 @@ public sealed class ExportPanelQueueTests
     [AvaloniaTest]
     public async Task The_queue_is_there_again_when_the_scene_is_opened_again()
     {
-        string project;
         using (ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-reopen"))
         {
-            project = Directory.GetFiles(Path.GetDirectoryName(TestShell.ProjectRoot(harness.Editor))!, "*.bep", SearchOption.AllDirectories)
-                .Concat(Directory.GetFiles(TestShell.ProjectRoot(harness.Editor), "*.bep")).First();
             await harness.AddSoundAsync("done.mp3");
             harness.Panel.ExportAll();
             await harness.WaitUntilIdleAsync();
             await harness.AddSoundAsync("added.wav");
             await harness.Editor.SaveAsync();
 
-            EditViewModel editor = await TestShell.ReopenAsync(project);
+            EditViewModel editor = await TestShell.ReopenAsync(FindProject(harness));
             ExportPanelViewModel panel = editor.ExportPanel;
             panel.Toggle();
             await panel.Checking;
@@ -398,6 +416,34 @@ public sealed class ExportPanelQueueTests
         }
     }
 
+    // The pictures of the entries that were read from the file are drawn one after another.
+    [AvaloniaTest]
+    public async Task No_picture_of_the_queue_is_drawn_once_its_scene_has_closed()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-drawing");
+        foreach (string file in new[] { "a.mp4", "b.mp4" })
+        {
+            harness.Panel.ShowExport();
+            harness.Panel.FileName.Value = file;
+            await harness.SettleAsync();
+            harness.Panel.AddToQueue();
+        }
+
+        await harness.Editor.SaveAsync();
+        EditViewModel editor = await TestShell.ReopenAsync(FindProject(harness));
+        ExportPanelViewModel panel = editor.ExportPanel;
+        panel.Toggle();
+        panel.ShowQueue();
+        ExportJobViewModel[] jobs = [.. panel.ActiveJobs];
+        Assert.That(jobs.Select(job => job.IsDrawn), Is.EqualTo(new[] { true, false }));
+
+        panel.Dispose();
+        await RenderThread.Dispatcher.InvokeAsync(() => { });
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(jobs.Select(job => job.IsDrawn), Is.EqualTo(new[] { true, false }));
+    }
+
     // An export goes on when its scene closes.
     [AvaloniaTest]
     public async Task What_came_of_an_export_is_saved_after_its_scene_has_closed()
@@ -409,8 +455,10 @@ public sealed class ExportPanelQueueTests
         await harness.AddSoundAsync("b.mp3");
         harness.Panel.ExportAll();
         await harness.WaitUntilHalfWayAsync();
+        Assert.That(TestShell.MainViewModel.Status.HasRunningOutputs.Value, Is.False, "The panel shows it.");
 
         await TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: true);
+        Assert.That(TestShell.MainViewModel.Status.HasRunningOutputs.Value, Is.True, "It can still be stopped.");
         release.SetResult();
         await HeadlessTestHelpers.WaitUntilAsync(() => ReadEnds(queue)[0] is not null, TimeSpan.FromSeconds(10));
 
@@ -532,6 +580,10 @@ public sealed class ExportPanelQueueTests
             Assert.That(harness.Panel.TimeText.Value, Does.StartWith("Estimated time  about "));
         }
     }
+
+    private static string FindProject(ExportPanelHarness harness)
+        => Directory.GetFiles(Path.GetDirectoryName(TestShell.ProjectRoot(harness.Editor))!, "*.bep", SearchOption.AllDirectories)
+            .Concat(Directory.GetFiles(TestShell.ProjectRoot(harness.Editor), "*.bep")).First();
 
     private static string[] Titles(IEnumerable<ExportJobViewModel> jobs) => [.. jobs.Select(job => job.Title.Value)];
 

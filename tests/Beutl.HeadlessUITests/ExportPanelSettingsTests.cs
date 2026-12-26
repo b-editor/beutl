@@ -1,4 +1,5 @@
-﻿using Avalonia.Headless.NUnit;
+﻿using System.Text.Json.Nodes;
+using Avalonia.Headless.NUnit;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.FFmpegIpc;
@@ -249,13 +250,16 @@ public sealed class ExportPanelSettingsTests
         }
 
         // Samples that go into the file as they are stay as the scene has them.
+        ExportChoiceViewModel quality = harness.Panel.Choices.Single(choice => choice.Name == ExportStrings.AudioQuality);
+        Assert.That(quality.IsUsed.Value, Is.True);
         await harness.ChooseAsync(ExportStrings.Format, "WAV");
-        Assert.That((Path.GetExtension(harness.Panel.FileName.Value), harness.Audio.SampleRate.Value), Is.EqualTo((".wav", 96000)));
+        Assert.That((Path.GetExtension(harness.Panel.FileName.Value), harness.Audio.SampleRate.Value, quality.IsUsed.Value), Is.EqualTo((".wav", 96000, false)));
 
         // Typing the ending chooses it too.
         harness.Panel.FileName.Value = "song.m4a";
         await harness.SettleAsync();
-        Assert.That((Selected(harness, ExportStrings.Format), harness.Panel.FileName.Value, harness.Audio.SampleRate.Value), Is.EqualTo(("AAC", "song.m4a", 48000)));
+        Assert.That((Selected(harness, ExportStrings.Format), harness.Panel.FileName.Value, harness.Audio.SampleRate.Value, quality.IsUsed.Value),
+            Is.EqualTo(("AAC", "song.m4a", 48000, true)));
     }
 
     [AvaloniaTest]
@@ -414,7 +418,7 @@ public sealed class ExportPanelSettingsTests
         }
     }
 
-    // The ends go to whole frames, and there is always one between them.
+    // There is always one between them, and it is one of the scene.
     [AvaloniaTest]
     public async Task The_ends_of_the_part_go_to_whole_frames()
     {
@@ -422,8 +426,13 @@ public sealed class ExportPanelSettingsTests
 
         harness.Panel.RangeStart.Value = 0.41;
         harness.Panel.RangeEnd.Value = 0.415;
+        Assert.That(harness.Panel.Draft.Value.Range.Value, Is.EqualTo(Frames(10, 11)));
 
-        Assert.That(harness.Panel.Draft.Value.Range.Value, Is.EqualTo(TimeRange.FromRange(MediaTime.FromFrames(10, new Rational(25)), MediaTime.FromFrames(11, new Rational(25)))));
+        harness.Panel.RangeEnd.Value = 1;
+        harness.Panel.RangeStart.Value = 0.998;
+        Assert.That(harness.Panel.Draft.Value.Range.Value, Is.EqualTo(Frames(24, 25)));
+
+        static TimeRange Frames(int start, int end) => TimeRange.FromRange(MediaTime.FromFrames(start, new Rational(25)), MediaTime.FromFrames(end, new Rational(25)));
     }
 
     [AvaloniaTest]
@@ -533,10 +542,10 @@ public sealed class ExportPanelSettingsTests
         {
             Assert.That(video.Options.Value.Select(option => option.Value.Value), Is.EqualTo(new[] { "slow", "high", "17" }));
             Assert.That(harness.Panel.Summary.Value, Does.Contain("CRF"));
+            Assert.That(harness.Panel.Choices.Where(choice => !choice.IsUsed.Value).Select(choice => choice.Name), Is.EqualTo(new[] { ExportStrings.Quality }));
         }
     }
 
-    // Those that no one chose start over with the scene.
     [AvaloniaTest]
     public async Task The_picture_has_the_shape_that_the_scene_has_now()
     {
@@ -545,19 +554,24 @@ public sealed class ExportPanelSettingsTests
         await WaitForPictureAsync(new PixelSize(160, 90));
 
         harness.Scene.FrameSize.Value = new PixelSize(90, 160);
-
         await WaitForPictureAsync(new PixelSize(90, 160));
+
+        // The encoder adds bars for another shape, which the picture shows too.
+        CustomField(harness, ExportStrings.FrameSize).Text.Value = "100 × 100";
+        await WaitForPictureAsync(new PixelSize(100, 100));
 
         Task WaitForPictureAsync(PixelSize size) => HeadlessTestHelpers.WaitUntilAsync(
             () => harness.Panel.Thumbnail.Image.Value is { } image && (image.Size.Width, image.Size.Height) == (size.Width, size.Height),
             TimeSpan.FromSeconds(20), $"There is no picture of {size}.");
     }
 
+    // What was set in the details is not theirs to change.
     [AvaloniaTest]
     public async Task The_settings_follow_a_scene_that_gets_another_size_and_rate()
     {
         using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("panel-scene");
         await harness.ChooseAsync(ExportStrings.Quality, ExportStrings.High);
+        harness.Audio.SampleRate.Value = 44100;
 
         harness.Scene.FrameSize.Value = new PixelSize(1080, 1920);
         harness.Scene.FrameRate.Value = new Rational(60);
@@ -574,7 +588,7 @@ public sealed class ExportPanelSettingsTests
         await harness.OpenPanelAsync();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(harness.Video.DestinationSize.Value, Is.EqualTo(new PixelSize(900, 900)));
+            Assert.That((harness.Video.DestinationSize.Value, harness.Audio.SampleRate.Value), Is.EqualTo((new PixelSize(900, 900), 44100)));
             Assert.That(Selected(harness, ExportStrings.FrameSize), Is.EqualTo(ExportStrings.Custom));
         }
     }
@@ -732,11 +746,44 @@ public sealed class ExportPanelSettingsTests
             Choose(harness, ExportStrings.NoPreset);
             Choose(harness, "HLG");
 
-            Assert.That((harness.Video.DestinationSize.Value, harness.Audio.SampleRate.Value), Is.EqualTo((new PixelSize(1280, 720), 48000)));
+            Assert.That((harness.Video.DestinationSize.Value, harness.Audio.SampleRate.Value, harness.Audio.Channels.Value), Is.EqualTo((new PixelSize(1280, 720), 48000, 2)));
+
+            harness.Audio.Channels.Value = 1;
+            harness.Audio.Bitrate.Value = 64_000;
+            harness.Panel.SavePreset("Voice");
+            Choose(harness, ExportStrings.NoPreset);
+            Choose(harness, "Voice");
+            Assert.That((harness.Audio.Channels.Value, harness.Audio.Bitrate.Value), Is.EqualTo((1, 64_000)));
         }
         finally
         {
             foreach (OutputPresetItem item in presets.Items.Except(before).ToArray()) presets.Items.Remove(item);
+            presets.SaveItems();
+        }
+    }
+
+    // Another window and the sync of the settings change them while the panel is open.
+    [AvaloniaTest]
+    public async Task The_presets_follow_what_becomes_of_them_elsewhere()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("panel-presets-elsewhere");
+        var presets = (IOutputPresetStore)harness.Editor.GetService(typeof(IOutputPresetStore))!;
+        harness.Panel.SavePreset("Mine");
+        OutputPresetItem mine = presets.Items.Single(item => item.Name.Value == "Mine");
+        var synced = new OutputPresetItem(Services.PrimitiveImpls.SceneOutputExtension.Instance, (JsonObject)mine.Json.DeepClone(), "Synced");
+        try
+        {
+            presets.Items.Add(synced);
+            Assert.That(harness.Panel.Presets.Options.Select(option => option.Text), Is.SupersetOf(new[] { "Mine", "Synced" }));
+
+            presets.Items.Remove(mine);
+            Assert.That((harness.Panel.Purpose.Value, harness.Panel.Presets.Selected.Value?.Text), Is.EqualTo((ExportPurpose.Mp4, ExportStrings.NoPreset)));
+            Assert.That(harness.Panel.Presets.Options.Select(option => option.Text), Does.Contain("Synced").And.Not.Contain("Mine"));
+        }
+        finally
+        {
+            presets.Items.Remove(mine);
+            presets.Items.Remove(synced);
             presets.SaveItems();
         }
     }

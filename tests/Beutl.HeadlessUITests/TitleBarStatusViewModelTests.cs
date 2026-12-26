@@ -133,7 +133,9 @@ public sealed class TitleBarStatusViewModelTests
                 Assert.That(status.Activities.Value, Is.EqualTo(TitleBarActivities.Output));
                 Assert.That(status.StartupText.Value, Is.EqualTo(StatusStrings.Done));
                 Assert.That(status.OutputsText.Value, Is.EqualTo(string.Format(StatusStrings.RunningCount, 1)));
+                Assert.That(status.RunningOutputs.Select(row => row.Title), Is.EqualTo(new[] { "intro.scene - Default" }));
                 // An output of an extension need not tell how far it is.
+                Assert.That(status.RunningOutputs.Single().IsIndeterminate.Value, Is.True);
                 Assert.That(status.OutputProgress.Value, Is.Null);
             });
         }
@@ -142,9 +144,35 @@ public sealed class TitleBarStatusViewModelTests
         Assert.Multiple(() =>
         {
             Assert.That(status.Activities.Value, Is.EqualTo(TitleBarActivities.None));
-            Assert.That(status.RunningOutputCount.Value, Is.Zero);
+            Assert.That(status.HasRunningOutputs.Value, Is.False);
+            Assert.That(status.RunningOutputs, Is.Empty);
         });
 
+    }
+
+    [AvaloniaTest]
+    public async Task The_exports_have_their_rows_while_no_export_panel_lists_them()
+    {
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
+        await using var endpoint = new AgentHostEndpoint(
+            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, AgentHostEndpoint.DefaultPort, "test-token");
+        using var hasExportPanel = new ReactivePropertySlim<bool>(true);
+        using var status = new TitleBarStatusViewModel(
+            Observable.Return(false),
+            editorService,
+            endpoint,
+            Observable.Return<AuthenticatedUser?>(null),
+            hasExportPanel: hasExportPanel);
+        var output = new TestRunningOutput("first.mp4");
+        using IDisposable run = editorService.ActiveWorkspace.Value.TrackRunningOutput(output);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(status.HasRunningOutputs.Value, Is.False);
+
+        // Its scene has closed, and there is no other.
+        hasExportPanel.Value = false;
+        Assert.That(status.HasRunningOutputs.Value, Is.True);
+        status.RunningOutputs.Single().Stop();
+        Assert.That(output.StopCount, Is.EqualTo(1));
     }
 
     [AvaloniaTest]

@@ -176,6 +176,9 @@
         <Style Selector="ItemsControl.fields > ContentPresenter" x:DataType="vm:ExportFieldViewModel">
             <Setter Property="IsVisible" Value="{Binding IsUsed.Value}" />
         </Style>
+        <Style Selector="ItemsControl.choices > ContentPresenter" x:DataType="vm:ExportChoiceViewModel">
+            <Setter Property="IsVisible" Value="{Binding IsUsed.Value}" />
+        </Style>
 
         <!--  The two pages, as in a popup with tabs.  -->
         <Style Selector="Button.tab">
@@ -461,7 +464,7 @@
                                     </Button>
                                 </Border>
 
-                                <ItemsControl ItemsSource="{Binding Choices}">
+                                <ItemsControl Classes="choices" ItemsSource="{Binding Choices}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
                                             <StackPanel Spacing="8" />

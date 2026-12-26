@@ -137,7 +137,6 @@ public sealed class SettingsSyncPresetListsTests
         var presets = new OutputPresetService(path);
         var store = new OutputPresetSyncStore(path);
         store.Attach(presets);
-        store.Attach(presets);
         return (store, presets);
     }
 }

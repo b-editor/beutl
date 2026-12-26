@@ -108,6 +108,34 @@ public sealed class ExportPanelExtensionTests
     }
 
     [AvaloniaTest]
+    public async Task An_output_that_its_own_control_takes_back_can_be_exported_again()
+    {
+        var extension = new FakeOutput();
+        TestShell.Extensions.AddExtensions(PackageId, [extension]);
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("extension-take-back");
+        ExportPanelViewModel panel = harness.Panel;
+        using PanelWindow window = new(panel);
+        TaskCompletionSource release = harness.Hold();
+        await harness.AddSoundAsync("first.mp3");
+        panel.ExportAll();
+        await harness.WaitUntilHalfWayAsync();
+        await SelectAsync(harness, extension);
+        FakeOutput.Context context = extension.Contexts.Single();
+        IOutputExecutionController execution = extension.Execution!;
+
+        execution.TryStart(out Task? run);
+        execution.Cancel();
+        Assert.That((run!.IsCanceled, context.IsDisposed, panel.ActiveJobs.Count), Is.EqualTo((true, false, 1)), "The page still shows it.");
+
+        context.Finish();
+        panel.AddToQueue();
+        panel.ExportAll();
+        release.SetResult();
+        await harness.WaitUntilIdleAsync();
+        Assert.That((context.Runs, panel.PastJobs[0].IsCompleted.Value), Is.EqualTo((1, true)));
+    }
+
+    [AvaloniaTest]
     public async Task An_extension_whose_control_throws_shows_none_and_its_package_is_turned_off()
     {
         var extension = new FakeOutput { ControlFailure = new InvalidOperationException("control") };

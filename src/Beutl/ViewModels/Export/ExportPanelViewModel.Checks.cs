@@ -317,8 +317,11 @@ internal sealed partial class ExportPanelViewModel
         AddEmptyEndNotice(notices);
         if (bytes is { } needed && needed > free)
             notices.Add(new ExportNoticeViewModel(string.Format(ExportStrings.NotEnoughSpace, ExportFormat.Size(needed), ExportFormat.Size(free.Value))));
-        if (FindQueuedFiles().Contains(file)) notices.Add(new ExportNoticeViewModel(ExportStrings.SameNameInQueue, ExportStrings.AddNumber, AddNumber));
-        else if (exists) notices.Add(new ExportNoticeViewModel(ExportStrings.SameName, ExportStrings.AddNumber, AddNumber));
+        // The export that runs now keeps its place, and its file is replaced like any other.
+        bool isWritten = _queue.Current.Value is { } current && WritesTo(current, file);
+        if (!isWritten && FindQueuedFiles().Contains(file))
+            notices.Add(new ExportNoticeViewModel(ExportStrings.SameNameInQueue, ExportStrings.AddNumber, AddNumber));
+        else if (isWritten || exists) notices.Add(new ExportNoticeViewModel(ExportStrings.SameName, ExportStrings.AddNumber, AddNumber));
         return canExport;
 
         void Refuse(string text)

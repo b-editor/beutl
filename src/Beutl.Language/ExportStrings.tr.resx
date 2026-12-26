@@ -57,7 +57,7 @@
   <data name="Quality_Standard_Tip" xml:space="preserve"><value>Yayımlama ve saklama için.</value></data>
   <data name="Quality_High_Tip" xml:space="preserve"><value>Çok hareketli sahnelerde kaliteyi korur.</value></data>
   <data name="Quality_Highest_Tip" xml:space="preserve"><value>Neredeyse kayıpsız. Dosya büyük olur.</value></data>
-  <data name="Crop_Tip" xml:space="preserve"><value>İki yanı kırpar.</value></data>
+  <data name="Crop_Tip" xml:space="preserve"><value>Sığmayan kısmı kırpar.</value></data>
   <data name="ShowAll_Tip" xml:space="preserve"><value>Kalan alanı bulanık görüntüyle doldurur.</value></data>
   <data name="SizeLimit_Tip" xml:space="preserve"><value>Bit hızı, dosya sınırı aşmayacak şekilde hesaplanır.</value></data>
   <data name="FrameRate_Same_Tip" xml:space="preserve"><value>Sahneyle aynı.</value></data>

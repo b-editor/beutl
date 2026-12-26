@@ -131,6 +131,25 @@ public sealed class ExportPanelNoticesTests
         Assert.That((harness.Panel.FileName.Value, harness.Panel.Notices.Count), Is.EqualTo(("song.mp3", 0)));
     }
 
+    // It keeps its place, unlike one that waits, and its file is replaced later.
+    [AvaloniaTest]
+    public async Task A_name_that_the_running_export_has_is_like_that_of_a_file()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-running");
+        TaskCompletionSource release = harness.Hold();
+        await harness.AddSoundAsync("song.mp3");
+        harness.Panel.ExportAll();
+        await harness.WaitUntilHalfWayAsync();
+
+        await harness.NameSoundAsync("song.mp3");
+        Assert.That(harness.Notices, Is.EqualTo(new[] { ExportStrings.SameName }));
+
+        harness.Panel.AddToQueue();
+        Assert.That(harness.Panel.ActiveJobs.Select(job => job.State), Is.EqualTo(new[] { ExportJobState.Running, ExportJobState.Added }));
+        release.SetResult();
+        await harness.WaitUntilIdleAsync();
+    }
+
     [AvaloniaTest]
     [TestCase("X", 200, nameof(ExportStrings.TooLongForX), "2:20", 140)]
     [TestCase("Gif", 60, nameof(ExportStrings.LongGif), "0:15", 15)]

@@ -33,6 +33,9 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     // The key of a preset that sets the sample rate, and leaves the frames to the scene.
     internal const string AppliesSampleRateKey = "AppliesSampleRate";
 
+    // The key of a preset that sets the channels, which go by the scene otherwise.
+    internal const string AppliesChannelsKey = "AppliesChannels";
+
     private const string VideoSettingsKey = "VideoSettings";
     private const string AudioSettingsKey = "AudioSettings";
 
@@ -621,8 +624,14 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         {
             if (applyingPreset)
             {
-                TryPopulate(() => EncoderSettingsJson.PopulateAudioPreset(
-                    audioSettings, audioObj, appliesSampleRate));
+                TryPopulate(() =>
+                {
+                    // The settings of the preset are scaled to the channels that are set.
+                    if (json.TryGetPropertyValueAsJsonValue(AppliesChannelsKey, out bool appliesChannels) && appliesChannels
+                        && audioObj.TryGetPropertyValueAsJsonValue(nameof(AudioEncoderSettings.Channels), out int channels))
+                        audioSettings.Channels.Value = channels;
+                    EncoderSettingsJson.PopulateAudioPreset(audioSettings, audioObj, appliesSampleRate);
+                });
             }
             else
             {

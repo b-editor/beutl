@@ -57,7 +57,7 @@
   <data name="Quality_Standard_Tip" xml:space="preserve"><value>게시와 보관에 적합합니다.</value></data>
   <data name="Quality_High_Tip" xml:space="preserve"><value>움직임이 많은 장면에서도 화질을 유지합니다.</value></data>
   <data name="Quality_Highest_Tip" xml:space="preserve"><value>손실이 거의 없습니다. 파일이 큽니다.</value></data>
-  <data name="Crop_Tip" xml:space="preserve"><value>양옆을 잘라냅니다.</value></data>
+  <data name="Crop_Tip" xml:space="preserve"><value>들어가지 않는 부분을 잘라냅니다.</value></data>
   <data name="ShowAll_Tip" xml:space="preserve"><value>남는 부분을 흐리게 처리한 영상으로 채웁니다.</value></data>
   <data name="SizeLimit_Tip" xml:space="preserve"><value>파일이 제한을 넘지 않도록 비트레이트를 계산합니다.</value></data>
   <data name="FrameRate_Same_Tip" xml:space="preserve"><value>장면과 같습니다.</value></data>

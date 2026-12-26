@@ -93,6 +93,9 @@ internal sealed class ExportChoiceViewModel
 
     public ReactivePropertySlim<bool> IsCustom { get; } = new();
 
+    // Whether the encoder takes notice of it as the settings stand.
+    public ReactivePropertySlim<bool> IsUsed { get; } = new(true);
+
     // No option shows as chosen while the user has set something else on the page of details.
     public void MarkAsOwn(bool isOwn) => Mark(isOwn ? -1 : _selected);
 

@@ -96,7 +96,7 @@ internal sealed class OutputQueue(IOutputOperationLeaseProvider leases, INotific
                 _current.Value = item;
                 bool ran = await RunAsync(item);
                 _current.Value = null;
-                if (ran) Ended?.Invoke(item);
+                if (ran) TellEnded(item);
             }
         }
         catch (Exception ex)
@@ -108,6 +108,19 @@ internal sealed class OutputQueue(IOutputOperationLeaseProvider leases, INotific
             lease?.Dispose();
             _isRunning = false;
             _current.Value = null;
+        }
+    }
+
+    // What follows an export, such as saving the list, is no reason to leave those behind it.
+    private void TellEnded(OutputProfileItem item)
+    {
+        try
+        {
+            Ended?.Invoke(item);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "What follows an export of the queue failed.");
         }
     }
 

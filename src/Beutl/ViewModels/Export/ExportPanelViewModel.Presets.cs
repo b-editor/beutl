@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Collections.Specialized;
+using System.Text.Json.Nodes;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Media.Encoding;
 using Beutl.ProjectSystem;
@@ -6,6 +7,7 @@ using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels.Tools;
 using Reactive.Bindings;
+using Reactive.Bindings.Extensions;
 
 namespace Beutl.ViewModels.Export;
 
@@ -36,9 +38,24 @@ internal sealed partial class ExportPanelViewModel
     private IEnumerable<OutputPresetItem> OwnPresets()
         => _presetStore.Items.Where(item => item.Extension is SceneOutputExtension && !OutputPresetService.IsBuiltIn(item));
 
+    // Another window and the sync of the settings change them too.
+    private void InitializePresets()
+    {
+        _presetStore.Items.CollectionChanged += OnPresetsChanged;
+        Disposable.Create(() => _presetStore.Items.CollectionChanged -= OnPresetsChanged).DisposeWith(_disposables);
+
+        void OnPresetsChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdatePresets();
+    }
+
     private void UpdatePresets()
     {
-        if (_preset is not null && !_presetStore.Items.Contains(_preset)) _preset = null;
+        // One that is gone takes its purpose along.
+        if (_preset is not null && !_presetStore.Items.Contains(_preset))
+        {
+            SelectPurpose(ExportPurpose.Mp4);
+            return;
+        }
+
         HasPresets.Value = OwnPresets().Any();
         UsesPreset.Value = _preset is not null;
         Presets.Refresh();
@@ -73,8 +90,11 @@ internal sealed partial class ExportPanelViewModel
             json[OutputViewModel.AppliesFrameSizeAndRatesKey] = true;
         // It goes by the scene otherwise.
         if (controller.AudioSettings.SampleRate.Value != UsualSampleRate) json[OutputViewModel.AppliesSampleRateKey] = true;
+        if (controller.AudioSettings.Channels.Value != Scene.GetChannelLayout().ChannelCount) json[OutputViewModel.AppliesChannelsKey] = true;
 
-        if (OwnPresets().FirstOrDefault(other => other.Name.Value == name) is { } same) _presetStore.Items[_presetStore.Items.IndexOf(same)] = item;
+        OutputPresetItem? same = OwnPresets().FirstOrDefault(other => other.Name.Value == name);
+        _preset = item;
+        if (same is not null) _presetStore.Items[_presetStore.Items.IndexOf(same)] = item;
         else _presetStore.Items.Add(item);
         _presetStore.SaveItems();
         SelectPreset(item);
@@ -86,6 +106,5 @@ internal sealed partial class ExportPanelViewModel
 
         _presetStore.Items.Remove(item);
         _presetStore.SaveItems();
-        SelectPurpose(ExportPurpose.Mp4);
     }
 }

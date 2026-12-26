@@ -144,6 +144,11 @@ public sealed partial class MainViewModel : BasePageViewModel
             _versionControl.IsGitAvailable,
             _versionControl,
             _beutlClients);
+        ExportPanel = _editorService.SelectedTabItem
+            .Select(tab => tab?.Context ?? Observable.Return<IEditorContext?>(null))
+            .Switch()
+            .Select(context => (context as EditViewModel)?.ExportPanel)
+            .ToReadOnlyReactivePropertySlim();
         Status = new TitleBarStatusViewModel(
             IsRunningStartupTasks,
             _editorService,
@@ -153,14 +158,10 @@ public sealed partial class MainViewModel : BasePageViewModel
             AppServices.GetRequiredService<AppUpdateController>().ShowDialog,
             agentWorkspaceHost.ThreadSessions.RunningCount,
             AppServices.GetRequiredService<RuntimeComponentManager>(),
-            CreateSettingsDialog);
+            CreateSettingsDialog,
+            ExportPanel.Select(panel => panel is not null));
 
         EditorHost = new EditorHostViewModel(_projectService, _editorService);
-        ExportPanel = _editorService.SelectedTabItem
-            .Select(tab => tab?.Context ?? Observable.Return<IEditorContext?>(null))
-            .Switch()
-            .Select(context => (context as EditViewModel)?.ExportPanel)
-            .ToReadOnlyReactivePropertySlim();
         _idleUnloader = new ProjectIdleUnloader(
             _projectService,
             _editorService,

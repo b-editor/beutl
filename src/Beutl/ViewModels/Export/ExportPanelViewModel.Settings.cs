@@ -130,7 +130,6 @@ internal sealed partial class ExportPanelViewModel
         ShowExtension(null);
         Purpose.Value = purpose;
         MarkPurpose();
-        _format = SceneFormat;
         Quietly(() =>
         {
             StartDraft();
@@ -139,8 +138,15 @@ internal sealed partial class ExportPanelViewModel
             _preset?.Apply(Draft.Value);
         });
         ShowsPicture.Value = purpose != ExportPurpose.Audio && Draft.Value.Controller.Value?.IsVideoEnabled != false;
-        Choices.Replace(CreateChoices());
         UpdatePresets();
+        ShowChoices();
+    }
+
+    // The rows with what they come to for the scene as it is now.
+    private void ShowChoices()
+    {
+        _format = SceneFormat;
+        Choices.Replace(CreateChoices());
         ApplyChoices();
         if (Details.Value is not null) ShowDetailsOfDraft();
     }
@@ -160,13 +166,15 @@ internal sealed partial class ExportPanelViewModel
         }
     }
 
-    // Starts the settings over when the scene has another size or other rates than they were worked out for.
+    // Works the settings out again when the scene has another size or other rates than they were worked out for. What was changed
+    // on the page of details stays, but for a preset, which is applied to the new scene.
     private void FollowSceneFormat()
     {
         if (Draft.Value is null || _format == SceneFormat) return;
 
         if (new PixelSize(CustomWidth, CustomHeight) == _format.Size) UseSizeOfScene();
-        if (Purpose.Value != ExportPurpose.Extension) SelectPurpose(Purpose.Value);
+        if (Purpose.Value == ExportPurpose.Preset) SelectPurpose(ExportPurpose.Preset);
+        else if (Purpose.Value != ExportPurpose.Extension) ShowChoices();
     }
 
     private void UseSizeOfScene()

@@ -57,7 +57,7 @@
   <data name="Quality_Standard_Tip" xml:space="preserve"><value>适合发布和存档。</value></data>
   <data name="Quality_High_Tip" xml:space="preserve"><value>在运动剧烈的画面中也能保持画质。</value></data>
   <data name="Quality_Highest_Tip" xml:space="preserve"><value>几乎无损。文件较大。</value></data>
-  <data name="Crop_Tip" xml:space="preserve"><value>裁掉左右两侧。</value></data>
+  <data name="Crop_Tip" xml:space="preserve"><value>裁掉超出画面的部分。</value></data>
   <data name="ShowAll_Tip" xml:space="preserve"><value>用模糊画面填充其余部分。</value></data>
   <data name="SizeLimit_Tip" xml:space="preserve"><value>自动计算比特率，使文件不超过上限。</value></data>
   <data name="FrameRate_Same_Tip" xml:space="preserve"><value>与场景相同。</value></data>

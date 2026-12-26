@@ -8,6 +8,7 @@ using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
+using SkiaSharp;
 
 namespace Beutl.ViewModels.Export;
 
@@ -75,7 +76,7 @@ internal sealed class ExportThumbnail(EditViewModel editor) : IDisposable
                 using Bitmap frame = _renderer.Snapshot();
                 using Bitmap shown = frame.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
                 return fit == FrameFitMode.Letterbox
-                    ? shown.Clone()
+                    ? AddBars(shown, output)
                     : FittedFrameProvider.Fit(shown, new PixelSize(output.Width / 2, output.Height / 2), fit);
             });
             return picture.ToAvaWriteableBitmap();
@@ -85,6 +86,31 @@ internal sealed class ExportThumbnail(EditViewModel editor) : IDisposable
             _logger.LogWarning(ex, "A picture of the export panel could not be drawn.");
             return null;
         }
+    }
+
+    // The whole frame in the shape of the output. The export leaves the bars to the encoder.
+    private static Bitmap AddBars(Bitmap frame, PixelSize output)
+    {
+        double shape = (double)output.Width / output.Height / ((double)frame.Width / frame.Height);
+        // A pixel more or less comes from the rounding.
+        if (!(Math.Abs(shape - 1) > 0.01)) return frame.Clone();
+
+        float scale = Math.Min(1, Width / Math.Max(output.Width, output.Height));
+        SKBitmap picture = frame.SKBitmap;
+        var whole = new SKBitmap(picture.Info.WithSize(
+            Math.Max(1, (int)Math.Round(output.Width * scale)), Math.Max(1, (int)Math.Round(output.Height * scale))));
+        using (var canvas = new SKCanvas(whole))
+        using (SKImage image = SKImage.FromBitmap(picture))
+        {
+            float fit = Math.Min((float)whole.Width / picture.Width, (float)whole.Height / picture.Height);
+            var size = new SKSize(picture.Width * fit, picture.Height * fit);
+            canvas.Clear(SKColors.Black);
+            canvas.DrawImage(
+                image, SKRect.Create((whole.Width - size.Width) / 2, (whole.Height - size.Height) / 2, size.Width, size.Height),
+                new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        }
+
+        return Bitmap.FromFixedLayout(whole);
     }
 
     private async Task DrawAsync()

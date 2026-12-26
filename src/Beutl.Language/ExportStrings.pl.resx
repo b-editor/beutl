@@ -57,7 +57,7 @@
   <data name="Quality_Standard_Tip" xml:space="preserve"><value>Do publikacji i przechowywania.</value></data>
   <data name="Quality_High_Tip" xml:space="preserve"><value>Zachowuje jakość w ujęciach z dużą ilością ruchu.</value></data>
   <data name="Quality_Highest_Tip" xml:space="preserve"><value>Prawie bez strat. Plik jest duży.</value></data>
-  <data name="Crop_Tip" xml:space="preserve"><value>Obcina oba boki.</value></data>
+  <data name="Crop_Tip" xml:space="preserve"><value>Obcina to, co się nie mieści.</value></data>
   <data name="ShowAll_Tip" xml:space="preserve"><value>Wypełnia resztę rozmytym obrazem.</value></data>
   <data name="SizeLimit_Tip" xml:space="preserve"><value>Przepływność jest obliczana tak, aby plik zmieścił się w limicie.</value></data>
   <data name="FrameRate_Same_Tip" xml:space="preserve"><value>Taka sama jak w scenie.</value></data>

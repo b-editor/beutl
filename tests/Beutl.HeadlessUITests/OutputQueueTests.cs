@@ -90,6 +90,25 @@ public sealed class OutputQueueTests
         AssertWorkspaceMutationAvailable();
     }
 
+    // As when an extension cannot write the settings of its output, and the list is not saved.
+    [AvaloniaTest]
+    public async Task What_follows_an_output_does_not_stop_the_queue()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("queue-follow-up");
+        FakeOutputContext[] contexts = [new("a") { CompletesAtOnce = true }, new("b") { CompletesAtOnce = true }];
+        OutputProfileItem[] items = [.. contexts.Select(context => CreateItem(editor, context))];
+        OutputQueue queue = CreateQueue();
+        queue.Ended += _ => throw new InvalidOperationException("The list was not saved.");
+
+        queue.Add([items[0]]);
+        await queue.AddAndWaitAsync(items[1]).WaitAsync(s_timeout);
+        await WaitForIdleAsync(queue);
+
+        Assert.That(contexts.Select(context => context.RunCount), Is.EqualTo(new[] { 1, 1 }));
+        AssertWorkspaceMutationAvailable();
+    }
+
     [AvaloniaTest]
     public async Task A_failure_the_context_did_not_report_is_shown_once()
     {

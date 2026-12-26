@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Beutl.AgentHost;
 using Beutl.Api.Objects;
 using Beutl.Configuration;
+using Beutl.Editor.Components.OutputTab.ViewModels;
 using Beutl.Graphics.Backend;
 using Beutl.Graphics.Rendering;
 using Beutl.Logging;
@@ -24,6 +25,7 @@ public sealed class TitleBarStatusViewModel : IDisposable
     private static readonly TimeSpan s_refreshInterval = TimeSpan.FromSeconds(1);
     private readonly ILogger _logger = Log.CreateLogger<TitleBarStatusViewModel>();
     private readonly CompositeDisposable _disposables = [];
+    private readonly RunningOutputRows _runningOutputs = new();
     private readonly ObservableCollection<RuntimeInstallationViewModel> _installations = [];
     private readonly EditorService _editorService;
     private readonly AgentHostEndpoint _agentHostEndpoint;
@@ -42,7 +44,8 @@ public sealed class TitleBarStatusViewModel : IDisposable
         Action? openAppUpdate = null,
         IObservable<int>? runningAgentCount = null,
         RuntimeComponentManager? components = null,
-        Func<SettingsDialogViewModel>? createSettings = null)
+        Func<SettingsDialogViewModel>? createSettings = null,
+        IObservable<bool>? hasExportPanel = null)
     {
         _openAppUpdate = openAppUpdate;
         _createSettings = createSettings;
@@ -61,14 +64,20 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
+        _runningOutputs.DisposeWith(_disposables);
+        editorService.RunningOutputs
+            .ObserveOnUIDispatcher()
+            .Subscribe(outputs => _runningOutputs.Show(outputs))
+            .DisposeWith(_disposables);
+
         RunningOutputCount = editorService.RunningOutputs
             .Select(outputs => outputs.Length)
             .ObserveOnUIDispatcher()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        // The mean of those that tell how far they are. The export panel subscribes to the same progress, which takes one
-        // subscription at a time, so this one is made on the UI thread too.
+        // The mean of those that tell how far they are. The rows and the export panel subscribe to the same progress, which
+        // takes one subscription at a time, so this one is made on the UI thread too.
         OutputProgress = editorService.RunningOutputs
             .ObserveOnUIDispatcher()
             .Select(outputs => outputs.IsEmpty
@@ -136,6 +145,12 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim("")
             .DisposeWith(_disposables);
 
+        // The export panel lists them too, and there is none while no scene is open.
+        HasRunningOutputs = RunningOutputCount
+            .CombineLatest(hasExportPanel ?? Observable.Return(false), (count, hasPanel) => count > 0 && !hasPanel)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+
         // A profile refresh renames the user in place and then publishes a new response.
         AccountText = authenticatedUser
             .Select(user => user is null
@@ -171,6 +186,10 @@ public sealed class TitleBarStatusViewModel : IDisposable
     public ReadOnlyReactivePropertySlim<int> RunningAgentCount { get; }
 
     public ReadOnlyReactivePropertySlim<int> RunningOutputCount { get; }
+
+    internal ReadOnlyObservableCollection<RunningOutputViewModel> RunningOutputs => _runningOutputs.Items;
+
+    public ReadOnlyReactivePropertySlim<bool> HasRunningOutputs { get; }
 
     public ReadOnlyReactivePropertySlim<double?> OutputProgress { get; }
 

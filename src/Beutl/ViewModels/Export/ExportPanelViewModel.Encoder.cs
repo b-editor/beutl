@@ -32,11 +32,20 @@ internal sealed partial class ExportPanelViewModel
             if (draft.Controller.Value is { } controller) Apply(controller);
         });
         // A row says nothing of a setting that is no longer what it gave.
-        foreach (ExportChoiceViewModel choice in Choices) choice.MarkAsOwn(choice.Id != LimitChoice && DecidedBy(choice.Id).Any(IsOwn));
+        foreach (ExportChoiceViewModel choice in Choices)
+        {
+            choice.MarkAsOwn(choice.Id != LimitChoice && DecidedBy(choice.Id).Any(IsOwn));
+            choice.IsUsed.Value = choice.Id != QualityChoice || draft.Controller.Value is not { } encoder || HasQuality(encoder);
+        }
+
         UpdateThumbnail();
         Describe();
         Check();
     }
+
+    // Whether a bit rate decides it. There is none in a WAV, and none is used with the crf of x264.
+    private bool HasQuality(EncodingController controller)
+        => Purpose.Value == ExportPurpose.Audio ? HasBitRate(controller) : controller.VideoSettings.IsUsed(controller.VideoSettings.Bitrate);
 
     // In MB.
     private double SizeLimit => HasCustomLimit ? CustomLimit : s_limits[Math.Min(Option(LimitChoice), s_limits.Length - 1)];

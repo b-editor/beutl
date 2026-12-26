@@ -157,7 +157,8 @@ internal sealed partial class ExportPanelViewModel
         if (!_service.Items.Remove(item)) return;
 
         SaveEntries(_service.SaveItems);
-        Discard(item);
+        // One that its own control had put in the queue still shows on the page.
+        if (item != Extension.Value?.Item) Discard(item);
         UpdateButton();
     }
 
@@ -399,7 +400,7 @@ internal sealed partial class ExportPanelViewModel
     {
         foreach (ExportJobViewModel job in ActiveJobs.Concat(PastJobs).ToArray())
         {
-            if (!IsOpen.Value || Page.Value is not (ExportPage.Queue or ExportPage.Result)) return;
+            if (_isDisposed || !IsOpen.Value || Page.Value is not (ExportPage.Queue or ExportPage.Result)) return;
             if (job.Image.Value is not null || job.IsDrawn || !job.HasPicture.Value || job.Item.Context is not OutputViewModel output) continue;
 
             job.IsDrawn = true;
