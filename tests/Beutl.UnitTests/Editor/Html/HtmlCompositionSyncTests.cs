@@ -6341,7 +6341,7 @@ public sealed class HtmlCompositionSyncTests
 
     // Before the composition is first read, its sound has never followed the file: it is where the file has the clip, while the picture has been moved.
     [Test]
-    public void A_sound_that_has_not_followed_the_file_yet_is_the_pictures_where_the_file_has_the_clip()
+    public void A_sound_that_has_not_followed_the_file_yet_is_the_pictures_where_the_file_has_the_clip([Values] bool readBeforeFlush)
     {
         WriteMediaFiles();
         _media = Path.Combine(_folder, "media.html");
@@ -6351,10 +6351,24 @@ public sealed class HtmlCompositionSyncTests
         _scene.Groups.Clear();
 
         At("demo").Start.Value = MediaTime.FromSeconds(3);
-        At("demo (audio)").Objects.OfType<SourceSound>().Single().Gain.Value = 20;
+        Element sound = At("demo (audio)");
+        sound.Objects.OfType<SourceSound>().Single().Gain.Value = 20;
+        if (readBeforeFlush)
+        {
+            _sync!.ReadAdded();
+        }
+
         _sync!.Flush();
 
-        Assert.That(File.ReadAllText(_media), Does.Contain("data-volume=\"0.2\""));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.ReadAllText(_media), Does.Contain("data-volume=\"0.2\""));
+            Assert.That(TimeOf(sound), Is.EqualTo((3d, 4d)));
+
+            File.WriteAllText(_media, Edit(File.ReadAllText(_media), "data-start=\"3\"", "data-start=\"5\""));
+            _sync.Reconcile(_media);
+            Assert.That((TimeOf(At("demo")), TimeOf(sound)), Is.EqualTo(((5d, 4d), (5d, 4d))));
+        }
     }
 
     // The place that the clip was last seen at is the locked picture's, which is older than what the sound has been given since.

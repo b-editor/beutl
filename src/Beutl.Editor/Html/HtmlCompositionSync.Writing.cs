@@ -237,7 +237,8 @@ internal sealed partial class HtmlCompositionSync
         {
             // The clips that follow a clip that was trimmed or moved follow it in the file, so they move in the scene as well. Where the elements
             // have not been brought to the file yet, more than that can be new to them, and this is a step.
-            ReconcileText(placement, written.Text, historyName: placement.LastText is null || placement.ReadAnyway ? ReloadName : null);
+            ReconcileText(placement, written.Text,
+                historyName: placement.LastText is null || placement.ReadAnyway ? ReloadName : null, beforeWrite: written.Plan);
         }
         else
         {

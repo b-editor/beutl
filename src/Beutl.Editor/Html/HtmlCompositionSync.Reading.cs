@@ -160,10 +160,10 @@ internal sealed partial class HtmlCompositionSync
         return ReconcileText(placement, text, isStep ? historyName : null);
     }
 
-    private HtmlCompositionChanges ReconcileText(Placement placement, string text, string? historyName)
+    private HtmlCompositionChanges ReconcileText(Placement placement, string text, string? historyName, HtmlCompositionPlan? beforeWrite = null)
     {
         HtmlCompositionChanges changes = HtmlCompositionChanges.None(placement.Path);
-        void Apply() => changes = ApplyText(placement, text);
+        void Apply() => changes = ApplyText(placement, text, beforeWrite: beforeWrite);
         if (historyName is null)
         {
             // What follows from what the person did to the file is not a step of its own: undoing what they did brings it back. Nor is
@@ -328,7 +328,7 @@ internal sealed partial class HtmlCompositionSync
 
     // makesRoom says whether the other elements of the scene make room for the clips. For a page that an agent adds they do not: the agent has
     // said which layer it goes on, and its clips may share theirs with what is there, as any element that an agent adds may.
-    private HtmlCompositionChanges ApplyText(Placement placement, string text, bool makesRoom = true)
+    private HtmlCompositionChanges ApplyText(Placement placement, string text, bool makesRoom = true, HtmlCompositionPlan? beforeWrite = null)
     {
         string path = placement.Path;
         HtmlCompositionPlan? prepared = null;
@@ -343,7 +343,7 @@ internal sealed partial class HtmlCompositionSync
         }
 
         HtmlCompositionPlan plan = prepared ?? HtmlCompositionPlanner.Plan(path, text, GetMediaLength);
-        List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, plan, HtmlCompositionElements.Find(_scene, path));
+        List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, plan, HtmlCompositionElements.Find(_scene, path), beforeWrite);
         var added = new List<string>();
         var removed = new List<string>();
         var updated = new List<string>();
@@ -761,7 +761,7 @@ internal sealed partial class HtmlCompositionSync
     // memory is gone when the scene is opened again, and then it is the one whose time is the file's (a copy that was moved or trimmed
     // is not), and then the one that is named for the clip, and then the first one on the timeline, and then the same one each time.
     private List<HtmlCompositionElements.TiedElement> InOrderOfFollowing(
-        Placement placement, HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied)
+        Placement placement, HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied, HtmlCompositionPlan? beforeWrite = null)
     {
         if (tied.Count < 2)
         {
@@ -779,12 +779,21 @@ internal sealed partial class HtmlCompositionSync
         string pageName = Path.GetFileNameWithoutExtension(placement.Path);
         ILookup<string, HtmlPlannedElement> planned = plan.Elements.ToLookup(item => item.ClipId, StringComparer.Ordinal);
         Follower? FollowerOf(HtmlCompositionElements.TiedElement t) => _followers.GetValueOrDefault((t.ClipId, t.Element.Id.Value));
+
+        // A picture can move before its sound has first followed the file. On reading the move back, the sound is still where the file had it.
+        var soundsBefore = beforeWrite?.Elements.Where(item => item.Role == HtmlElementRole.Audio)
+            .ToDictionary(item => item.ClipId, StringComparer.Ordinal);
+        bool AtFileTime(HtmlCompositionElements.TiedElement t)
+            => t.Content == HtmlElementContent.Sound && soundsBefore?.GetValueOrDefault(t.ClipId) is { } audio && FollowerOf(t) is null
+                ? IsAt(t.Element, audio)
+                : AgreesWithFile(t, planned);
+
         HtmlCompositionElements.TiedElement[] ordered =
         [
             .. tied
                 .OrderBy(t => FollowerOf(t)?.Order ?? int.MaxValue)
                 .ThenBy(t => followed.Contains(t.Element.Id.Value) ? 0 : 1)
-                .ThenBy(t => AgreesWithFile(t, planned) ? 0 : 1)
+                .ThenBy(t => AtFileTime(t) ? 0 : 1)
                 .ThenBy(t => IsNamedForClip(t, pageName) ? 0 : 1)
                 .ThenBy(t => t.Element.Start.Value.Flicks)
                 .ThenBy(t => t.Element.Id.Value),
@@ -825,7 +834,8 @@ internal sealed partial class HtmlCompositionSync
 
         HtmlCompositionElements.TiedElement MarkAnotherPiece(HtmlCompositionElements.TiedElement t)
             => IsOfVideo(t) && pictures.TryGetValue(t.ClipId, out Element? picture)
-                && IsOfAnotherPiece(t, picture, tied, planned, deferred, placement, places?.GetValueOrDefault(t.ClipId)?.Element == t.Element.Id.Value)
+                && IsOfAnotherPiece(t, picture, tied, planned, deferred, placement, AtFileTime(t),
+                    places?.GetValueOrDefault(t.ClipId)?.Element == t.Element.Id.Value)
                 ? t with { IsOfAnotherPiece = true }
                 : t;
 
@@ -851,6 +861,7 @@ internal sealed partial class HtmlCompositionSync
         ILookup<string, HtmlPlannedElement> planned,
         Dictionary<Guid, DeferredEdit> deferred,
         Placement placement,
+        bool atFileTime,
         bool stoodForClip)
     {
         bool StartsWith(Element other) => SameTime(sound.Element.Start.Value, other.Start.Value);
@@ -870,7 +881,7 @@ internal sealed partial class HtmlCompositionSync
                && placement.Raw.TryGetValue(sound.ClipId, out ClipRaw read) && PlaysAs(sound.Element, read);
         bool isWithIt = StartsWith(picture) && (SameTime(sound.Element.Length.Value, picture.Length.Value) || !StartsWithAnotherPicture());
         return !isWithIt
-               && !(follower is null && AgreesWithFile(sound, planned))
+               && !(follower is null && atFileTime)
                && !(deferred.ContainsKey(sound.Element.Id.Value) && !stoodForClip)
                && !(IsHeldBehind() && !StartsWithAnotherPicture());
     }
