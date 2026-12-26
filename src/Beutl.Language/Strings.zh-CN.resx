@@ -719,23 +719,8 @@
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>打开过的项目会显示在这里。</value>
   </data>
-  <data name="AddOutputProfile" xml:space="preserve">
-    <value>添加配置文件</value>
-  </data>
-  <data name="Encode" xml:space="preserve">
-    <value>导出</value>
-  </data>
-  <data name="DestinationToSaveTo_Tip" xml:space="preserve">
-    <value>设置目标位置</value>
-  </data>
   <data name="DestinationToSaveTo" xml:space="preserve">
     <value>保存目标位置</value>
-  </data>
-  <data name="Encoder_Tip" xml:space="preserve">
-    <value>选择编码器</value>
-  </data>
-  <data name="Encoder" xml:space="preserve">
-    <value>编码器</value>
   </data>
   <data name="FrameSize" xml:space="preserve">
     <value>帧大小</value>
@@ -1613,15 +1598,6 @@
   <data name="Item" xml:space="preserve">
     <value>项目</value>
   </data>
-  <data name="Profiles" xml:space="preserve">
-    <value>配置文件</value>
-  </data>
-  <data name="Presets" xml:space="preserve">
-    <value>预设</value>
-  </data>
-  <data name="Convert_to_preset" xml:space="preserve">
-    <value>转换为预设</value>
-  </data>
   <data name="Expression_Input" xml:space="preserve">
     <value>输入</value>
   </data>
@@ -2012,38 +1988,8 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="TemplateInvalidProperty" xml:space="preserve">
     <value>要在“{0}”应用模板，请指定要替换的对象属性，或指定对象列表及其插入索引。</value>
   </data>
-  <data name="Preset_YouTube_1080p60" xml:space="preserve">
-    <value>YouTube 1080p 60fps</value>
-  </data>
-  <data name="Preset_YouTube_4K60" xml:space="preserve">
-    <value>YouTube 4K 60fps</value>
-  </data>
-  <data name="Preset_Twitter_1080p" xml:space="preserve">
-    <value>Twitter (X) 1080p（最长 2:20）</value>
-  </data>
-  <data name="Preset_Instagram_Reels" xml:space="preserve">
-    <value>Instagram Reels 9:16（最长 90 秒）</value>
-  </data>
-  <data name="Preset_Instagram_Feed" xml:space="preserve">
-    <value>Instagram Feed 1:1</value>
-  </data>
-  <data name="Preset_TikTok" xml:space="preserve">
-    <value>TikTok 9:16</value>
-  </data>
-  <data name="Preset_Discord_8MB" xml:space="preserve">
-    <value>Discord 8MB（约 1 分钟）</value>
-  </data>
   <data name="Encoding" xml:space="preserve">
     <value>正在导出...</value>
-  </data>
-  <data name="RemainingTime" xml:space="preserve">
-    <value>剩余</value>
-  </data>
-  <data name="Frames" xml:space="preserve">
-    <value>帧</value>
-  </data>
-  <data name="FileSize" xml:space="preserve">
-    <value>大小</value>
   </data>
   <data name="EstimatedSize" xml:space="preserve">
     <value>估计</value>
@@ -2534,20 +2480,8 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Output_WorkspaceBusy" xml:space="preserve">
     <value>另一项工作区操作正在进行。请等待完成后重试。</value>
   </data>
-  <data name="Output_ProfileRunning" xml:space="preserve">
-    <value>此配置仍在导出中。请等待完成或取消后再删除配置。</value>
-  </data>
   <data name="Output_DestinationBusy" xml:space="preserve">
     <value>另一个导出正在写入 &quot;{0}&quot;。请等待其完成，或从标题栏停止后再开始此导出。</value>
-  </data>
-  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
-    <value>已导出 {1} 个已勾选配置中的 {0} 个。</value>
-  </data>
-  <data name="Output_ExportCheckedFailed" xml:space="preserve">
-    <value>已导出 {1} 个已勾选配置中的 {0} 个。{2} 个失败。</value>
-  </data>
-  <data name="Output_ExportCheckedStopped" xml:space="preserve">
-    <value>导出 {1} 个已勾选配置中的 {0} 个后已停止。</value>
   </data>
   <data name="Output_DestinationMissing" xml:space="preserve">
     <value>请为“{0}”选择保存目标文件。</value>
@@ -2555,17 +2489,8 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Output_EncoderMissing" xml:space="preserve">
     <value>请为“{0}”选择编码器。</value>
   </data>
-  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
-    <value>导出已勾选的配置（{0}）</value>
-  </data>
   <data name="Output_StopExporting" xml:space="preserve">
     <value>停止导出</value>
-  </data>
-  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
-    <value>当前配置完成后停止</value>
-  </data>
-  <data name="Output_ExportingProfile" xml:space="preserve">
-    <value>正在导出第 {0} 个，共 {1} 个：{2}</value>
   </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>正在导出</value>
@@ -4542,15 +4467,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="RenameSceneMenu" xml:space="preserve">
     <value>重命名场景…</value>
-  </data>
-  <data name="Output_ProfilesUnreadable" xml:space="preserve">
-    <value>无法读取“{0}”中的导出配置文件。在修复该文件并重新打开场景，或重置之前，对配置文件的更改不会被保存。重置会保留该文件的副本。</value>
-  </data>
-  <data name="Output_ProfilesReset" xml:space="preserve">
-    <value>已重置导出配置文件。无法读取的文件已保留为“{0}”。</value>
-  </data>
-  <data name="Output_ProfilesResetFailed" xml:space="preserve">
-    <value>无法重置“{0}”：{1}</value>
   </data>
   <data name="VersionControl_PruneLocalLfs" xml:space="preserve">
     <value>清理本地 Git LFS 缓存…</value>

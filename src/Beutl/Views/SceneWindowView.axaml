@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:Beutl.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:export="using:Beutl.Views.Export"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
@@ -17,11 +18,11 @@
              mc:Ignorable="d">
 
     <!-- The window of one scene: its menu bar and its editor, without the sidebar, the start screen or the status buttons of
-         the main window. Notifications, the command palette and the tab switcher are its own. -->
+         the main window. The export panel, notifications, the command palette and the tab switcher are its own. -->
     <Grid RowDefinitions="Auto,1,*">
         <Grid x:Name="Titlebar"
               Background="Transparent"
-              ColumnDefinitions="Auto,Auto,*,Auto">
+              ColumnDefinitions="Auto,Auto,*,Auto,Auto">
             <Image Name="WindowIcon"
                    MaxWidth="24"
                    MaxHeight="24"
@@ -55,8 +56,15 @@
                            TextTrimming="CharacterEllipsis" />
             </StackPanel>
 
+            <export:ExportButton x:Name="ExportButton"
+                                 Grid.Column="3"
+                                 Margin="0,0,8,0"
+                                 DataContext="{Binding ExportPanel.Value}"
+                                 IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"
+                                 WindowDecorationProperties.ElementRole="User" />
+
             <Button x:Name="OpenNotificationsButton"
-                    Grid.Column="3"
+                    Grid.Column="4"
                     Margin="0,0,4,0"
                     HorizontalContentAlignment="Stretch"
                     VerticalContentAlignment="Stretch"
@@ -119,6 +127,18 @@
                            TextWrapping="Wrap" />
             </StackPanel>
         </Border>
+
+        <!-- As in the main window. -->
+        <export:ExportPanelView x:Name="ExportPanel"
+                                Grid.Row="2"
+                                Margin="0,1,16,16"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                ZIndex="1"
+                                controls:RevealMotion.IsShown="{Binding IsOpen.Value, FallbackValue=False}"
+                                controls:RevealMotion.Mode="Slide"
+                                DataContext="{Binding ExportPanel.Value}"
+                                IsEnabled="{Binding !#ProjectLifecycleOverlay.IsVisible}" />
 
         <StackPanel x:Name="NotificationPanel"
                     Grid.RowSpan="3"

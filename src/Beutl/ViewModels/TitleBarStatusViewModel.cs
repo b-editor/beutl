@@ -44,7 +44,8 @@ public sealed class TitleBarStatusViewModel : IDisposable
         Action? openAppUpdate = null,
         IObservable<int>? runningAgentCount = null,
         RuntimeComponentManager? components = null,
-        Func<SettingsDialogViewModel>? createSettings = null)
+        Func<SettingsDialogViewModel>? createSettings = null,
+        IObservable<bool>? hasExportPanel = null)
     {
         _openAppUpdate = openAppUpdate;
         _createSettings = createSettings;
@@ -75,8 +76,8 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        // The mean of those that tell how far they are. The rows subscribe to the same progress, which takes one
-        // subscription at a time, so this one is made on the UI thread too.
+        // The mean of those that tell how far they are. The rows and the export panel subscribe to the same progress, which
+        // takes one subscription at a time, so this one is made on the UI thread too.
         OutputProgress = editorService.RunningOutputs
             .ObserveOnUIDispatcher()
             .Select(outputs => outputs.IsEmpty
@@ -144,8 +145,9 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim("")
             .DisposeWith(_disposables);
 
+        // The export panel lists them too, and there is none while no scene is open.
         HasRunningOutputs = RunningOutputCount
-            .Select(count => count > 0)
+            .CombineLatest(hasExportPanel ?? Observable.Return(false), (count, hasPanel) => count > 0 && !hasPanel)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 

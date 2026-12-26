@@ -139,9 +139,6 @@ ponieważ nowa nazwa koliduje z istniejącym folderem.</value>
   <data name="Scene3DAntiAliasingReduced" xml:space="preserve">
     <value>Antyaliasing 3D zmniejszono do {0}x, ponieważ zabrakło pamięci GPU.</value>
   </data>
-  <data name="OutputException" xml:space="preserve">
-    <value>Podczas eksportu wystąpił wyjątek.</value>
-  </data>
   <data name="PreviousSessionErrorTitle" xml:space="preserve">
     <value>Wygląda na to, że ostatnio zakończyło się błędem.</value>
   </data>

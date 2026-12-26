@@ -719,23 +719,8 @@
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>연 프로젝트가 여기에 표시됩니다.</value>
   </data>
-  <data name="AddOutputProfile" xml:space="preserve">
-    <value>프로필 추가</value>
-  </data>
-  <data name="Encode" xml:space="preserve">
-    <value>내보내기</value>
-  </data>
-  <data name="DestinationToSaveTo_Tip" xml:space="preserve">
-    <value>대상 설정</value>
-  </data>
   <data name="DestinationToSaveTo" xml:space="preserve">
     <value>저장 대상</value>
-  </data>
-  <data name="Encoder_Tip" xml:space="preserve">
-    <value>인코더 선택</value>
-  </data>
-  <data name="Encoder" xml:space="preserve">
-    <value>인코더</value>
   </data>
   <data name="FrameSize" xml:space="preserve">
     <value>프레임 크기</value>
@@ -1613,15 +1598,6 @@
   <data name="Item" xml:space="preserve">
     <value>항목</value>
   </data>
-  <data name="Profiles" xml:space="preserve">
-    <value>프로필</value>
-  </data>
-  <data name="Presets" xml:space="preserve">
-    <value>프리셋</value>
-  </data>
-  <data name="Convert_to_preset" xml:space="preserve">
-    <value>프리셋으로 변환</value>
-  </data>
   <data name="Expression_Input" xml:space="preserve">
     <value>입력</value>
   </data>
@@ -2012,38 +1988,8 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="TemplateInvalidProperty" xml:space="preserve">
     <value>'{0}'에 템플릿을 적용하려면 교체할 개체 속성 또는 개체 목록과 삽입 인덱스를 지정하세요.</value>
   </data>
-  <data name="Preset_YouTube_1080p60" xml:space="preserve">
-    <value>YouTube 1080p 60fps</value>
-  </data>
-  <data name="Preset_YouTube_4K60" xml:space="preserve">
-    <value>YouTube 4K 60fps</value>
-  </data>
-  <data name="Preset_Twitter_1080p" xml:space="preserve">
-    <value>Twitter (X) 1080p (최대 2:20)</value>
-  </data>
-  <data name="Preset_Instagram_Reels" xml:space="preserve">
-    <value>Instagram Reels 9:16 (최대 90초)</value>
-  </data>
-  <data name="Preset_Instagram_Feed" xml:space="preserve">
-    <value>Instagram Feed 1:1</value>
-  </data>
-  <data name="Preset_TikTok" xml:space="preserve">
-    <value>TikTok 9:16</value>
-  </data>
-  <data name="Preset_Discord_8MB" xml:space="preserve">
-    <value>Discord 8MB (약 1분)</value>
-  </data>
   <data name="Encoding" xml:space="preserve">
     <value>내보내는 중...</value>
-  </data>
-  <data name="RemainingTime" xml:space="preserve">
-    <value>남은 시간</value>
-  </data>
-  <data name="Frames" xml:space="preserve">
-    <value>프레임</value>
-  </data>
-  <data name="FileSize" xml:space="preserve">
-    <value>파일 크기</value>
   </data>
   <data name="EstimatedSize" xml:space="preserve">
     <value>예상 크기</value>
@@ -2534,20 +2480,8 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Output_WorkspaceBusy" xml:space="preserve">
     <value>다른 작업 공간 작업이 진행 중입니다. 완료된 후 다시 시도하세요.</value>
   </data>
-  <data name="Output_ProfileRunning" xml:space="preserve">
-    <value>이 프로필을 아직 내보내는 중입니다. 완료될 때까지 기다리거나 취소한 후 삭제하세요.</value>
-  </data>
   <data name="Output_DestinationBusy" xml:space="preserve">
     <value>다른 내보내기가 &quot;{0}&quot;에 이미 쓰고 있습니다. 완료될 때까지 기다리거나 제목 표시줄에서 중지한 후 시작하세요.</value>
-  </data>
-  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
-    <value>체크한 프로필 {1}개 중 {0}개를 내보냈습니다.</value>
-  </data>
-  <data name="Output_ExportCheckedFailed" xml:space="preserve">
-    <value>체크한 프로필 {1}개 중 {0}개를 내보냈습니다. {2}개는 실패했습니다.</value>
-  </data>
-  <data name="Output_ExportCheckedStopped" xml:space="preserve">
-    <value>체크한 프로필 {1}개 중 {0}개를 내보낸 후 중지했습니다.</value>
   </data>
   <data name="Output_DestinationMissing" xml:space="preserve">
     <value>"{0}"의 저장 대상 파일을 선택하세요.</value>
@@ -2555,17 +2489,8 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Output_EncoderMissing" xml:space="preserve">
     <value>"{0}"의 인코더를 선택하세요.</value>
   </data>
-  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
-    <value>체크한 프로필 내보내기 ({0})</value>
-  </data>
   <data name="Output_StopExporting" xml:space="preserve">
     <value>내보내기 중지</value>
-  </data>
-  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
-    <value>현재 프로필 후 중지</value>
-  </data>
-  <data name="Output_ExportingProfile" xml:space="preserve">
-    <value>{1}개 중 {0}번째 내보내는 중: {2}</value>
   </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>내보내기가 실행 중입니다</value>
@@ -4542,15 +4467,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="RenameSceneMenu" xml:space="preserve">
     <value>장면 이름 변경…</value>
-  </data>
-  <data name="Output_ProfilesUnreadable" xml:space="preserve">
-    <value>&quot;{0}&quot;의 내보내기 프로필을 읽을 수 없습니다. 파일을 고친 뒤 장면을 다시 열거나 초기화할 때까지 프로필 변경 내용은 저장되지 않습니다. 초기화해도 원래 파일은 사본으로 남습니다.</value>
-  </data>
-  <data name="Output_ProfilesReset" xml:space="preserve">
-    <value>내보내기 프로필을 초기화했습니다. 읽을 수 없던 파일은 &quot;{0}&quot;(으)로 남겨 두었습니다.</value>
-  </data>
-  <data name="Output_ProfilesResetFailed" xml:space="preserve">
-    <value>&quot;{0}&quot;을(를) 초기화할 수 없습니다: {1}</value>
   </data>
   <data name="VersionControl_PruneLocalLfs" xml:space="preserve">
     <value>로컬 Git LFS 캐시 정리…</value>

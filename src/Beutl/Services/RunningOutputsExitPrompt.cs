@@ -96,7 +96,7 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
     {
         foreach (IRunningOutput output in GetRunningOutputs(editors))
         {
-            output.StopWithItsRun();
+            output.StopWithItsQueue();
         }
 
         try

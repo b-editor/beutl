@@ -2,8 +2,6 @@
 using System.Text.Json.Nodes;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Controls.PropertyEditors;
-using Beutl.Editor.Components.OutputTab;
-using Beutl.Editor.Components.OutputTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Extensions.FFmpeg.PropertyEditors;
 
@@ -18,7 +16,7 @@ public sealed class SettingsSyncPickerPinsTests
     private const string Fonts = "FontManager.PinnedItems";
     private const string Library = "LibraryService.PinnedItems";
     private const string VideoCodecs = "FFmpegEncoder.VideoCodec.PinnedItems";
-    private const string Presets = "OutputPicker.PinnedPresets";
+    private const string AudioCodecs = "FFmpegEncoder.AudioCodec.PinnedItems";
     private const string Blur = "[Beutl.Engine]Beutl.Graphics.Effects:Blur";
 
     private SettingsSyncPinsBrowserTestWorld _world = null!;
@@ -44,7 +42,7 @@ public sealed class SettingsSyncPickerPinsTests
         first.SetPins(Fonts, "Inter");
         first.SetPins(Library, Blur);
         second.SetPins(Fonts, "Noto Sans JP", "Inter", "Roboto");
-        second.SetPins(Presets, "YouTube 1080p");
+        second.SetPins(AudioCodecs, "aac");
         await first.SyncAsync();
         Assert.That(_world.CloudPins(Fonts), Is.EqualTo(new[] { "Inter" }));
         await second.SyncAsync();
@@ -57,7 +55,7 @@ public sealed class SettingsSyncPickerPinsTests
             Assert.That(first.Pins(Fonts), Is.EqualTo(later));
             Assert.That(second.Pins(Fonts), Is.EqualTo(later));
             Assert.That(second.Pins(Library), Is.EqualTo(new[] { Blur }));
-            Assert.That(first.Pins(Presets), Is.EqualTo(new[] { "YouTube 1080p" }));
+            Assert.That(first.Pins(AudioCodecs), Is.EqualTo(new[] { "aac" }));
             Assert.That(first.Outbox, Is.Empty);
             Assert.That(second.Outbox, Is.Empty);
         });
@@ -75,7 +73,7 @@ public sealed class SettingsSyncPickerPinsTests
 
         SettingsSyncPinsBrowserTestProcess second = await _world.LaunchAsync("PC-2");
         second.SetPins(Fonts, "Roboto", "Inter", "Lato");
-        second.SetPins(Presets, "YouTube 1080p");
+        second.SetPins(AudioCodecs, "aac");
         await second.Service.EnableAsync(choice);
         await first.SyncAsync();
 
@@ -87,7 +85,7 @@ public sealed class SettingsSyncPickerPinsTests
             Assert.That(first.Pins(Fonts), Is.EqualTo(union));
             Assert.That(second.Pins(Fonts), Is.EqualTo(union));
             Assert.That(second.Pins(VideoCodecs), Is.EqualTo(new[] { "libx264" }));
-            Assert.That(first.Pins(Presets), Is.EqualTo(new[] { "YouTube 1080p" }));
+            Assert.That(first.Pins(AudioCodecs), Is.EqualTo(new[] { "aac" }));
             Assert.That(second.Outbox, Is.Empty);
         });
     }
@@ -170,15 +168,14 @@ public sealed class SettingsSyncPickerPinsTests
         first.SetPins(Fonts, "Inter");
         first.Preferences.Set("FileBrowser.Favorites", "[\"/Users/someone/Videos\"]");
         first.Preferences.Set("ColorPalette.RecentColors", "[\"#FF112233\"]");
-        first.Preferences.Set("OutputPicker.ShowPresets", false);
+        first.Preferences.Set("LibraryItemPicker.ShowTiles", true);
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
         SettingsSyncPinsBrowserTestProcess second = await _world.LaunchAsync("PC-2");
-        second.Preferences.Set("OutputPicker.ShowPresets", true);
+        second.Preferences.Set("LibraryItemPicker.ShowTiles", true);
         await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
 
         first.Preferences.Set("FileBrowser.Favorites", "[\"/Users/someone/Music\"]");
         first.Preferences.Set("LibraryItemPicker.ShowTiles", false);
-        first.Preferences.Set("OutputPicker.ShowPresets", true);
         Assert.That(first.Outbox, Is.Empty);
         first.SetPins(Fonts, "Inter", "Roboto");
         Assert.That(first.OutboxKeys, Is.EqualTo(new[] { Fonts }));
@@ -195,7 +192,7 @@ public sealed class SettingsSyncPickerPinsTests
             Assert.That(cloud.ToJsonString(), Does.Not.Contain("someone").And.Not.Contain("112233"));
             Assert.That(second.Pins(Fonts), Is.EqualTo(new[] { "Inter", "Roboto" }));
             Assert.That(second.Preferences.Get("FileBrowser.Favorites", "none"), Is.EqualTo("none"));
-            Assert.That(second.Preferences.Get("OutputPicker.ShowPresets", false), Is.True);
+            Assert.That(second.Preferences.Get("LibraryItemPicker.ShowTiles", false), Is.True);
         });
     }
 
@@ -229,13 +226,13 @@ public sealed class SettingsSyncPickerPinsTests
             Assert.That(JsonNode.DeepEquals(_world.Server.Read(Account, PickerPins), written), Is.True);
         });
 
-        process.SetPins(Presets, "YouTube 1080p");
+        process.SetPins(AudioCodecs, "aac");
         await process.SyncAsync();
 
         JsonObject cloud = _world.Server.Read(Account, PickerPins)![SettingsSyncPickerPinsDocument.PinsProperty]!.AsObject();
         Assert.Multiple(() =>
         {
-            Assert.That(_world.CloudPins(Presets), Is.EqualTo(new[] { "YouTube 1080p" }));
+            Assert.That(_world.CloudPins(AudioCodecs), Is.EqualTo(new[] { "aac" }));
             Assert.That(JsonNode.DeepEquals(cloud[Fonts], written[SettingsSyncPickerPinsDocument.PinsProperty]![Fonts]), Is.True);
             Assert.That(cloud[Library]!.AsArray(), Has.Count.EqualTo(3));
             Assert.That(cloud["Future.PinnedItems"]!.AsArray(), Has.Count.EqualTo(1));
@@ -294,8 +291,6 @@ public sealed class SettingsSyncPickerPinsTests
             PrivateConstant(typeof(SelectLibraryItemDialogViewModel), "PinnedItemsKey"),
             CodecPickerViewModel.VideoCodecPinnedItemsKey,
             CodecPickerViewModel.AudioCodecPinnedItemsKey,
-            OutputPickerOrder.PinnedProfilesKey,
-            PrivateConstant(typeof(OutputPickerViewModel), "PinnedPresetsKey"),
         ];
 
         Assert.That(SettingsSyncPickerPinsDocument.Keys, Is.EqualTo(pickers));

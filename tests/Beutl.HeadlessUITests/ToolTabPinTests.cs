@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using Beutl.Editor.Components.ElementPropertyTab;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.HistoryTab;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.ObjectPropertyTab;
 using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
@@ -223,6 +224,7 @@ public class ToolTabPinTests
 
         Element rect = await AddElement(editor, 1, () => new RectShape());
         var dock = (IDock)pinned.Owner!;
+        editor.DockHost.OpenToolTabFromExtension(HistoryTabExtension.Instance, (IToolDock)dock);
         var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
         try
         {
@@ -389,6 +391,7 @@ public class ToolTabPinTests
             "after resetting the layout");
 
         IToolDock right = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right)!;
+        editor.DockHost.OpenToolTabFromExtension(HistoryTabExtension.Instance, right);
         editor.DockHost.Factory.SetActiveDockable(right.VisibleDockables!
             .First(d => d is not BeutlToolDockable { ToolContext: ElementPropertyTabViewModel }));
         Assert.That(editor.DockHost.ApplyLayout(editor.DockHost.CaptureLayout()), Is.True);

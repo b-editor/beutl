@@ -11,6 +11,7 @@
   <ItemGroup>
     <EmbeddedResource Update="AgentStrings.resx" PublicClass="false" />
     <EmbeddedResource Update="ComponentStrings.resx" PublicClass="false" />
+    <EmbeddedResource Update="ExportStrings.resx" PublicClass="false" />
     <EmbeddedResource Update="ProjectAssetsStrings.resx" PublicClass="false" />
     <InternalsVisibleTo Include="Beutl" />
     <InternalsVisibleTo Include="Beutl.Agents" />

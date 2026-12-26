@@ -10,6 +10,7 @@ using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
+using Beutl.Editor.Components.HistoryTab;
 using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
 using Beutl.Editor.Components.ObjectPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors;
@@ -383,6 +384,8 @@ public sealed class SceneInputPickingTests
             selection.Select(element);
             HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render(3);
+            // It comes to the front once the property tab is closed.
+            editor.DockHost.OpenToolTabFromExtension(HistoryTabExtension.Instance, editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right));
             editor.DockHost.OpenToolTab(new SceneSettingsTabViewModel(editor));
             HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render(5);

@@ -182,20 +182,8 @@
   <data name="Output_WorkspaceBusy" xml:space="preserve">
     <value>Một thao tác khác trên không gian làm việc đang diễn ra. Hãy đợi thao tác đó hoàn tất rồi thử lại.</value>
   </data>
-  <data name="Output_ProfileRunning" xml:space="preserve">
-    <value>Hồ sơ này vẫn đang xuất. Hãy đợi xuất xong hoặc hủy trước khi gỡ hồ sơ.</value>
-  </data>
   <data name="Output_DestinationBusy" xml:space="preserve">
     <value>Một lượt xuất khác đang ghi vào "{0}". Hãy đợi lượt đó hoàn tất, hoặc dừng nó từ thanh tiêu đề trước khi bắt đầu lượt này.</value>
-  </data>
-  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
-    <value>Đã xuất {0} trong số {1} hồ sơ được chọn.</value>
-  </data>
-  <data name="Output_ExportCheckedFailed" xml:space="preserve">
-    <value>Đã xuất {0} trong số {1} hồ sơ được chọn. {2} hồ sơ không thành công.</value>
-  </data>
-  <data name="Output_ExportCheckedStopped" xml:space="preserve">
-    <value>Đã dừng sau khi xuất {0} trong số {1} hồ sơ được chọn.</value>
   </data>
   <data name="Output_DestinationMissing" xml:space="preserve">
     <value>Hãy chọn tệp đích cho "{0}".</value>
@@ -203,17 +191,8 @@
   <data name="Output_EncoderMissing" xml:space="preserve">
     <value>Hãy chọn bộ mã hóa cho "{0}".</value>
   </data>
-  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
-    <value>Xuất các hồ sơ đã chọn ({0})</value>
-  </data>
   <data name="Output_StopExporting" xml:space="preserve">
     <value>Dừng xuất</value>
-  </data>
-  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
-    <value>Dừng sau hồ sơ hiện tại</value>
-  </data>
-  <data name="Output_ExportingProfile" xml:space="preserve">
-    <value>Đang xuất {0}/{1}: {2}</value>
   </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>Đang xuất</value>
@@ -773,23 +752,8 @@
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Chưa có dự án nào.</value>
   </data>
-  <data name="AddOutputProfile" xml:space="preserve">
-    <value>Thêm hồ sơ</value>
-  </data>
-  <data name="Encode" xml:space="preserve">
-    <value>Xuất</value>
-  </data>
-  <data name="DestinationToSaveTo_Tip" xml:space="preserve">
-    <value>Đặt nơi lưu</value>
-  </data>
   <data name="DestinationToSaveTo" xml:space="preserve">
     <value>Nơi lưu</value>
-  </data>
-  <data name="Encoder_Tip" xml:space="preserve">
-    <value>Chọn bộ mã hóa</value>
-  </data>
-  <data name="Encoder" xml:space="preserve">
-    <value>Bộ mã hóa</value>
   </data>
   <data name="FrameSize" xml:space="preserve">
     <value>Kích thước khung hình</value>
@@ -1697,15 +1661,6 @@
   <data name="Item" xml:space="preserve">
     <value>Mục</value>
   </data>
-  <data name="Profiles" xml:space="preserve">
-    <value>Hồ sơ</value>
-  </data>
-  <data name="Presets" xml:space="preserve">
-    <value>Cài đặt sẵn</value>
-  </data>
-  <data name="Convert_to_preset" xml:space="preserve">
-    <value>Chuyển thành cài đặt sẵn</value>
-  </data>
   <data name="Expression_Input" xml:space="preserve">
     <value>Đầu vào</value>
   </data>
@@ -2140,38 +2095,8 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="TemplateInvalidProperty" xml:space="preserve">
     <value>Để áp dụng mẫu tại '{0}', hãy chỉ định một thuộc tính đối tượng để thay thế, hoặc một danh sách đối tượng kèm chỉ số chèn.</value>
   </data>
-  <data name="Preset_YouTube_1080p60" xml:space="preserve">
-    <value>YouTube 1080p 60fps</value>
-  </data>
-  <data name="Preset_YouTube_4K60" xml:space="preserve">
-    <value>YouTube 4K 60fps</value>
-  </data>
-  <data name="Preset_Twitter_1080p" xml:space="preserve">
-    <value>Twitter (X) 1080p (tối đa 2:20)</value>
-  </data>
-  <data name="Preset_Instagram_Reels" xml:space="preserve">
-    <value>Instagram Reels 9:16 (tối đa 90 giây)</value>
-  </data>
-  <data name="Preset_Instagram_Feed" xml:space="preserve">
-    <value>Instagram Feed 1:1</value>
-  </data>
-  <data name="Preset_TikTok" xml:space="preserve">
-    <value>TikTok 9:16</value>
-  </data>
-  <data name="Preset_Discord_8MB" xml:space="preserve">
-    <value>Discord 8MB (~1 phút)</value>
-  </data>
   <data name="Encoding" xml:space="preserve">
     <value>Đang xuất...</value>
-  </data>
-  <data name="RemainingTime" xml:space="preserve">
-    <value>Còn lại</value>
-  </data>
-  <data name="Frames" xml:space="preserve">
-    <value>Khung hình</value>
-  </data>
-  <data name="FileSize" xml:space="preserve">
-    <value>Kích thước</value>
   </data>
   <data name="EstimatedSize" xml:space="preserve">
     <value>Ước tính</value>
@@ -4541,15 +4466,6 @@ khi bật ghi lịch sử.</value>
   </data>
   <data name="RenameSceneMenu" xml:space="preserve">
     <value>Đổi tên cảnh…</value>
-  </data>
-  <data name="Output_ProfilesUnreadable" xml:space="preserve">
-    <value>Không thể đọc các hồ sơ xuất trong "{0}". Các thay đổi đối với hồ sơ sẽ không được lưu cho đến khi tệp được sửa và cảnh được mở lại, hoặc cho đến khi bạn đặt lại. Đặt lại sẽ giữ một bản sao của tệp.</value>
-  </data>
-  <data name="Output_ProfilesReset" xml:space="preserve">
-    <value>Đã đặt lại các hồ sơ xuất. Tệp không đọc được được giữ với tên "{0}".</value>
-  </data>
-  <data name="Output_ProfilesResetFailed" xml:space="preserve">
-    <value>Không thể đặt lại "{0}": {1}</value>
   </data>
   <data name="VersionControl_PruneLocalLfs" xml:space="preserve">
     <value>Dọn dẹp bộ nhớ đệm Git LFS cục bộ…</value>

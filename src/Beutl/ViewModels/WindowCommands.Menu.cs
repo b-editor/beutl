@@ -19,6 +19,7 @@ internal sealed partial class WindowCommands
 {
     // The followed lists subscribe to app-wide sources such as the dock layout presets, so disposal ends them.
     private readonly CompositeDisposable _menuSubscriptions = [];
+    private Dictionary<string, ContextCommandDefinition>? _sceneCommands;
     private IObservable<Unit>? _editorAvailabilityChanges;
 
     public IReadOnlyList<MainMenuItem> MenuItems { get; }
@@ -79,6 +80,7 @@ internal sealed partial class WindowCommands
                 MainMenuItem.Separator,
                 new(Strings.RenameProjectMenu) { Command = MenuBar.RenameProject, Icon = Icon.Rename },
                 new(ProjectAssetsStrings.MenuLabel) { Command = MenuBar.OrganizeProjectAssets },
+                CreateSceneEditorItem(SceneEditorExtension.ExportCommandId, Icon.ArrowExport),
                 new(Strings.ExportProject) { Command = MenuBar.ExportProject, Icon = Icon.ArrowExport },
                 new(Strings.SaveAsTemplate) { Command = MenuBar.SaveAsProjectTemplate, Icon = Icon.DocumentAdd },
                 new(Strings.ImportProject) { Command = MenuBar.ImportProject, Icon = Icon.ArrowImport },
@@ -311,64 +313,66 @@ internal sealed partial class WindowCommands
 
     private MainMenuItem[] CreateSceneMarkerAndPlaybackMenus()
     {
-        var definitions = SceneEditorExtension.Instance.ContextCommands.ToDictionary(command => command.Id);
-        IObservable<EditViewModel?> selectedEditor = ObserveSelectedEditor().Select(editor => editor as EditViewModel);
         return
         [
             new(Strings.Markers)
             {
-                Items = [CreateItem("editor.toggleMarker"), CreateItem("editor.previousMarker"), CreateItem("editor.nextMarker")]
+                Items = [CreateSceneEditorItem("editor.toggleMarker"), CreateSceneEditorItem("editor.previousMarker"), CreateSceneEditorItem("editor.nextMarker")]
             },
             new(Strings.Playback)
             {
                 Items =
                 [
-                    CreateItem("editor.playPause"),
-                    CreateItem("editor.toggleLoop"),
+                    CreateSceneEditorItem("editor.playPause"),
+                    CreateSceneEditorItem("editor.toggleLoop"),
                     MainMenuItem.Separator,
-                    CreateItem("editor.seekStart"),
-                    CreateItem("editor.previous"),
-                    CreateItem("editor.next"),
-                    CreateItem("editor.seekEnd"),
+                    CreateSceneEditorItem("editor.seekStart"),
+                    CreateSceneEditorItem("editor.previous"),
+                    CreateSceneEditorItem("editor.next"),
+                    CreateSceneEditorItem("editor.seekEnd"),
                     MainMenuItem.Separator,
-                    CreateItem("editor.shuttleBackward"),
-                    CreateItem("editor.shuttleBackwardFine"),
-                    CreateItem("editor.shuttleStop"),
-                    CreateItem("editor.shuttleForward"),
-                    CreateItem("editor.shuttleForwardFine"),
+                    CreateSceneEditorItem("editor.shuttleBackward"),
+                    CreateSceneEditorItem("editor.shuttleBackwardFine"),
+                    CreateSceneEditorItem("editor.shuttleStop"),
+                    CreateSceneEditorItem("editor.shuttleForward"),
+                    CreateSceneEditorItem("editor.shuttleForwardFine"),
                 ]
             },
         ];
+    }
 
-        MainMenuItem CreateItem(string id)
+    // Runs a command of the scene editor on the scene that the window shows.
+    private MainMenuItem CreateSceneEditorItem(string id, Icon? icon = null)
+    {
+        _sceneCommands ??= SceneEditorExtension.Instance.ContextCommands.ToDictionary(command => command.Id);
+        IObservable<EditViewModel?> selectedEditor = ObserveSelectedEditor().Select(editor => editor as EditViewModel);
+        ContextCommandDefinition definition = _sceneCommands[id];
+        IObservable<bool> canExecute = selectedEditor
+            .Select(editor => editor is null
+                ? Observable.Return(false)
+                : editor.IsEnabled.CombineLatest(editor.CanExecuteChanged.StartWith(Unit.Default),
+                    (enabled, _) => enabled && definition.CanRun(editor, new ContextCommandExecution(id) { EditorContext = editor })))
+            .Switch()
+            .DistinctUntilChanged()
+            .ObserveOnUIDispatcher();
+        var command = new AsyncReactiveCommand(canExecute).WithSubscribe(Execute);
+        _menuSubscriptions.Add(command);
+        return new MainMenuItem(definition.DisplayName ?? id)
         {
-            ContextCommandDefinition definition = definitions[id];
-            IObservable<bool> canExecute = selectedEditor
-                .Select(editor => editor is null
-                    ? Observable.Return(false)
-                    : editor.IsEnabled.CombineLatest(editor.CanExecuteChanged.StartWith(Unit.Default),
-                        (enabled, _) => enabled && definition.CanRun(editor, new ContextCommandExecution(id) { EditorContext = editor })))
-                .Switch()
-                .DistinctUntilChanged()
-                .ObserveOnUIDispatcher();
-            var command = new AsyncReactiveCommand(canExecute).WithSubscribe(Execute);
-            _menuSubscriptions.Add(command);
-            return new MainMenuItem(definition.DisplayName ?? id)
-            {
-                Command = command,
-                GestureCommand = id,
-                InWindowGestureExtensionType = typeof(SceneEditorExtension),
-                BlockNativeCommandWhileDialogOpen = true
-            };
+            Command = command,
+            GestureCommand = id,
+            Icon = icon,
+            InWindowGestureExtensionType = typeof(SceneEditorExtension),
+            BlockNativeCommandWhileDialogOpen = true
+        };
 
-            Task Execute()
-            {
-                if (EnabledSceneEditor is not { } editor)
-                    return Task.CompletedTask;
+        Task Execute()
+        {
+            if (EnabledSceneEditor is not { } editor)
+                return Task.CompletedTask;
 
-                var execution = new ContextCommandExecution(id) { EditorContext = editor };
-                return definition.CanRun(editor, execution) ? definition.RunAsync(editor, execution) : Task.CompletedTask;
-            }
+            var execution = new ContextCommandExecution(id) { EditorContext = editor };
+            return definition.CanRun(editor, execution) ? definition.RunAsync(editor, execution) : Task.CompletedTask;
         }
     }
 

@@ -139,9 +139,6 @@ vì tên mới trùng với một thư mục có sẵn.</value>
   <data name="Scene3DAntiAliasingReduced" xml:space="preserve">
     <value>Khử răng cưa 3D đã được giảm xuống {0}x vì không đủ bộ nhớ GPU.</value>
   </data>
-  <data name="OutputException" xml:space="preserve">
-    <value>Đã xảy ra ngoại lệ khi xuất.</value>
-  </data>
   <data name="PreviousSessionErrorTitle" xml:space="preserve">
     <value>Có vẻ lần trước đã kết thúc với lỗi.</value>
   </data>

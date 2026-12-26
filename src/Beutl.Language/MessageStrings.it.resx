@@ -139,9 +139,6 @@ perché il nuovo nome è in conflitto con una cartella esistente.</value>
   <data name="Scene3DAntiAliasingReduced" xml:space="preserve">
     <value>L'anti-aliasing 3D è stato ridotto a {0}x per mancanza di memoria GPU.</value>
   </data>
-  <data name="OutputException" xml:space="preserve">
-    <value>Si è verificata un'eccezione durante l'esportazione.</value>
-  </data>
   <data name="PreviousSessionErrorTitle" xml:space="preserve">
     <value>Sembra che l'ultima volta si sia chiuso con un errore.</value>
   </data>

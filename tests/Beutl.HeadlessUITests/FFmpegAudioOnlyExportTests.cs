@@ -1,4 +1,5 @@
 ﻿using Avalonia.Headless.NUnit;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensibility;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.Graphics;
@@ -39,7 +40,7 @@ public sealed class FFmpegAudioOnlyExportTests
         Assert.Multiple(() =>
         {
             Assert.That(encoder.FrameCount, Is.Zero);
-            Assert.That(output.ProgressMax.Value, Is.EqualTo(editor.Scene.Duration.Value.ToSeconds()));
+            Assert.That(((IOutputRunReport)output).Written, Is.Not.Null);
         });
     }
 

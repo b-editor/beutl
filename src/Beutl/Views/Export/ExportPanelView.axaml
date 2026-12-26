@@ -1,0 +1,886 @@
+<UserControl x:Class="Beutl.Views.Export.ExportPanelView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
+             xmlns:converters="using:Beutl.Converters"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Views.Export"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:output="using:Beutl.Editor.Components.OutputTab.ViewModels"
+             xmlns:propertyEditors="using:Beutl.Controls.PropertyEditors"
+             xmlns:vm="using:Beutl.ViewModels.Export"
+             d:DesignHeight="720"
+             d:DesignWidth="420"
+             x:CompileBindings="True"
+             x:Name="root"
+             x:DataType="vm:ExportPanelViewModel"
+             mc:Ignorable="d">
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="ExportPurposeSelectedBackground" Opacity="0.21" Color="{DynamicResource SystemAccentColor}" />
+        <!--  A row of the queue, whose menu both its button and a right click open.  -->
+        <DataTemplate x:Key="JobTemplate" x:DataType="vm:ExportJobViewModel">
+            <Border MinHeight="52"
+                    Background="{DynamicResource PropertyFieldBackground}"
+                    CornerRadius="{DynamicResource ControlCornerRadius}">
+                <Border.ContextFlyout>
+                    <MenuFlyout>
+                        <MenuItem Command="{Binding Export}"
+                                  Header="{x:Static lang:ExportStrings.Export}"
+                                  IsVisible="{Binding IsAdded.Value}" />
+                        <MenuItem Command="{Binding Export}"
+                                  Header="{x:Static lang:ExportStrings.ExportAgain}"
+                                  IsVisible="{Binding IsPast.Value}" />
+                        <MenuItem Command="{Binding Edit}" Header="{x:Static lang:ExportStrings.EditSettings}" />
+                        <Separator />
+                        <MenuItem Click="OpenJobFolderClick"
+                                  Header="{x:Static lang:ExportStrings.OpenFolder}"
+                                  IsVisible="{Binding HasFile.Value}" />
+                        <MenuItem Command="{Binding Remove}" Header="{x:Static lang:ExportStrings.RemoveFromQueue}" />
+                    </MenuFlyout>
+                </Border.ContextFlyout>
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Width="64"
+                            Height="36"
+                            Margin="8,0,10,0"
+                            VerticalAlignment="Center"
+                            Background="#050506"
+                            ClipToBounds="True"
+                            CornerRadius="5">
+                        <Panel>
+                            <Image Source="{Binding Image.Value}" Stretch="Uniform" />
+                            <icons:FluentIcon HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              Foreground="#9FA0A4"
+                                              Icon="{Binding Icon}"
+                                              IsVisible="{Binding !HasPicture.Value}" />
+                        </Panel>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                            <TextBlock Text="{Binding Title.Value}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title.Value}" />
+                            <Panel Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                <icons:FluentIcon Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+                                                  Icon="CheckmarkCircle"
+                                                  IconVariant="Filled"
+                                                  IsVisible="{Binding IsCompleted.Value}" />
+                                <icons:FluentIcon Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                                  Icon="ErrorCircle"
+                                                  IconVariant="Filled"
+                                                  IsVisible="{Binding IsFailed.Value}" />
+                            </Panel>
+                        </Grid>
+                        <TextBlock Classes="small"
+                                   Classes.failed="{Binding IsFailed.Value}"
+                                   Text="{Binding Status.Value}"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding Status.Value}" />
+                        <ProgressBar Height="3"
+                                     MinHeight="3"
+                                     Margin="0,6,0,2"
+                                     IsVisible="{Binding IsRunning.Value}"
+                                     Maximum="1"
+                                     Value="{Binding Ratio.Value}" />
+                    </StackPanel>
+                    <Panel Grid.Column="2" Margin="6,0,6,0" VerticalAlignment="Center">
+                        <Button Command="{Binding Stop}"
+                                AutomationProperties.Name="{x:Static lang:ExportStrings.Stop}"
+                                IsVisible="{Binding !IsPast.Value}"
+                                Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                                ToolTip.Tip="{x:Static lang:ExportStrings.Stop}">
+                            <icons:FluentIcon Icon="Dismiss" />
+                        </Button>
+                        <Button Click="OpenJobFolderClick"
+                                AutomationProperties.Name="{x:Static lang:ExportStrings.OpenFolder}"
+                                IsVisible="{Binding HasFile.Value}"
+                                Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                                ToolTip.Tip="{x:Static lang:ExportStrings.OpenFolder}">
+                            <icons:FluentIcon Icon="FolderOpen" />
+                        </Button>
+                        <Button Command="{Binding Export}"
+                                AutomationProperties.Name="{x:Static lang:ExportStrings.Retry}"
+                                IsVisible="{Binding CanRetry.Value}"
+                                Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                                ToolTip.Tip="{x:Static lang:ExportStrings.Retry}">
+                            <icons:FluentIcon Icon="ArrowClockwise" />
+                        </Button>
+                    </Panel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="vm:ExportListFieldViewModel">
+            <Border Theme="{StaticResource PropertyFieldBorder}" ToolTip.Tip="{Binding Tip}">
+                <ComboBox ItemsSource="{Binding Options}"
+                          SelectedItem="{Binding Selected.Value}"
+                          Tag="{Binding Name}"
+                          Theme="{StaticResource PropertyFieldComboBox}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ExportFieldOption">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{Binding Text}" />
+                                <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                           Text="{Binding Detail}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:ExportTextFieldViewModel">
+            <Border Theme="{StaticResource PropertyFieldBorder}" ToolTip.Tip="{Binding Tip}">
+                <DockPanel Margin="0,0,11,0">
+                    <TextBlock Margin="4,0,0,0"
+                               VerticalAlignment="Center"
+                               DockPanel.Dock="Right"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               IsVisible="{Binding ShowsUnit.Value}"
+                               Text="{Binding Unit}" />
+                    <propertyEditors:PropertyFieldPanel StretchesValue="True">
+                        <TextBlock Text="{Binding Name}" Theme="{StaticResource PropertyFieldName}" />
+                        <TextBox PlaceholderText="{x:Static lang:ExportStrings.Automatic}"
+                                 Text="{Binding Text.Value, UpdateSourceTrigger=LostFocus}"
+                                 Theme="{StaticResource PropertyFieldTextBox}" />
+                    </propertyEditors:PropertyFieldPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:ExportEditorFieldViewModel">
+            <local:ExportEditorHost Editor="{Binding Editor}" />
+        </DataTemplate>
+    </UserControl.DataTemplates>
+    <UserControl.Styles>
+        <Style Selector="TextBlock.small">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="TextBlock.failed">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+        </Style>
+        <Style Selector="TextBlock.title">
+            <Setter Property="Height" Value="20" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+
+        <Style Selector="ItemsControl.fields">
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="8" />
+                </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ItemsControl.fields > ContentPresenter" x:DataType="vm:ExportFieldViewModel">
+            <Setter Property="IsVisible" Value="{Binding IsUsed.Value}" />
+        </Style>
+        <Style Selector="ItemsControl.choices > ContentPresenter" x:DataType="vm:ExportChoiceViewModel">
+            <Setter Property="IsVisible" Value="{Binding IsUsed.Value}" />
+        </Style>
+
+        <!--  The two pages, as in a popup with tabs.  -->
+        <Style Selector="Button.tab">
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Theme" Value="{StaticResource PropertyFieldButton}" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Button.tab.selected">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <!--  What an export can be for.  -->
+        <Style Selector="Button.purpose">
+            <Setter Property="Height" Value="54" />
+            <Setter Property="Theme" Value="{StaticResource PropertyFieldButton}" />
+            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+        </Style>
+        <Style Selector="Button.purpose:pointerover">
+            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundPointerOver}" />
+        </Style>
+        <Style Selector="Border.purpose">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.167" />
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.167" />
+                </Transitions>
+            </Setter>
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        </Style>
+        <Style Selector="Border.purpose.selected">
+            <Setter Property="Background" Value="{DynamicResource ExportPurposeSelectedBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        </Style>
+
+        <!--  One of the options in a row.  -->
+        <Style Selector="Button.option">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.167" />
+                </Transitions>
+            </Setter>
+            <Setter Property="Height" Value="26" />
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="Theme" Value="{StaticResource PropertyFieldButton}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style Selector="Button.option:pointerover">
+            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundPointerOver}" />
+        </Style>
+        <Style Selector="Button.option.selected">
+            <Setter Property="Background" Value="{DynamicResource PropertyFieldNumberPointerOver}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="Button.option > TextBlock">
+            <Setter Property="Margin" Value="10,0" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.badge">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Background" Value="#C709090A" />
+            <Setter Property="CornerRadius" Value="7" />
+        </Style>
+        <Style Selector="Border.badge TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Border.badge icons|FluentIcon">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.wide">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <!--  A language can have a longer word than there is room for.  -->
+        <Style Selector="Button.wide /template/ ContentPresenter">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector="Button.act">
+            <Setter Property="Theme" Value="{StaticResource PropertyFieldButton}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.act:pointerover">
+            <Setter Property="Opacity" Value="0.8" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border Width="420"
+            Background="{DynamicResource MainWindowBackground}"
+            BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}"
+            BorderThickness="1"
+            BoxShadow="0 24 64 0 #99000000"
+            CornerRadius="12">
+        <Grid RowDefinitions="Auto,*,Auto">
+            <!--  The pages  -->
+            <Border BorderBrush="{DynamicResource TitleBarBottomBorderBrush}" BorderThickness="0,0,0,1">
+                <Grid Margin="8,0,13,0" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="20">
+                    <Button x:Name="exportTab"
+                            Classes="tab"
+                            Classes.selected="{Binding IsExportTab.Value}"
+                            Command="{Binding ShowExport}">
+                        <TextBlock VerticalAlignment="Center" Text="{x:Static lang:ExportStrings.Title}" />
+                    </Button>
+                    <Button x:Name="queueTab"
+                            Grid.Column="1"
+                            Classes="tab"
+                            Classes.selected="{Binding IsQueueTab.Value}"
+                            Command="{Binding ShowQueue}">
+                        <TextBlock VerticalAlignment="Center" Text="{x:Static lang:ExportStrings.Queue}" />
+                    </Button>
+                    <Border x:Name="underline"
+                            Grid.ColumnSpan="4"
+                            Height="2"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Bottom"
+                            Background="{DynamicResource AccentFillColorDefaultBrush}"
+                            CornerRadius="1"
+                            IsHitTestVisible="False" />
+                    <Button Grid.Column="3"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="{x:Static lang:ExportStrings.Close}"
+                            Command="{Binding Close}"
+                            Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                            ToolTip.Tip="{x:Static lang:ExportStrings.Close}">
+                        <icons:FluentIcon Icon="Dismiss" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <ScrollViewer x:Name="scroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                <controls:SmoothHeight>
+                    <Panel Margin="7,9">
+                        <!--  What to export  -->
+                        <StackPanel x:Name="exportPage"
+                                    controls:RevealMotion.Mode="Fade"
+                                    IsVisible="{Binding IsExportPage.Value}"
+                                    Spacing="8">
+                            <ItemsControl ItemsSource="{Binding Purposes}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="4" ColumnSpacing="8" RowSpacing="8" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ExportPurposeViewModel">
+                                        <Button Classes="purpose"
+                                                Command="{Binding Select}"
+                                                ToolTip.Tip="{Binding Tip}">
+                                            <Border Classes="purpose" Classes.selected="{Binding IsSelected.Value}">
+                                                <StackPanel VerticalAlignment="Center" Spacing="3">
+                                                    <icons:FluentIcon HorizontalAlignment="Center" FontSize="18" Icon="{Binding Icon}" />
+                                                    <TextBlock Margin="4,0"
+                                                               HorizontalAlignment="Center"
+                                                               FontSize="13"
+                                                               Text="{Binding Name}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </Border>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <ContentControl HorizontalContentAlignment="Stretch"
+                                            Content="{Binding Presets}"
+                                            IsVisible="{Binding HasPresets.Value}" />
+
+                            <ItemsControl controls:ItemsMotion.RevealsAddedItems="True"
+                                          IsVisible="{Binding !!Notices.Count}"
+                                          ItemsSource="{Binding Notices}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="8" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ExportNoticeViewModel">
+                                        <Grid Margin="7,0,11,0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                            <Panel Margin="0,2,0,0" VerticalAlignment="Top">
+                                                <icons:FluentIcon Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                                  Icon="Warning"
+                                                                  IconVariant="Filled"
+                                                                  IsVisible="{Binding IsWarning}" />
+                                                <icons:FluentIcon Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                  Icon="Info"
+                                                                  IconVariant="Filled"
+                                                                  IsVisible="{Binding !IsWarning}" />
+                                            </Panel>
+                                            <TextBlock Grid.Column="1" FontSize="13" Text="{Binding Text}" TextWrapping="Wrap" />
+                                            <Button Grid.Column="2"
+                                                    Classes="act"
+                                                    Command="{Binding Act}"
+                                                    Content="{Binding Action}"
+                                                    IsVisible="{Binding Action, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <local:ExportExtensionHost IsVisible="{Binding HasExtension.Value}" Output="{Binding Extension.Value}" />
+
+                            <StackPanel IsVisible="{Binding !HasExtension.Value}" Spacing="8">
+                                <Border Height="196"
+                                        Background="#050506"
+                                        ClipToBounds="True"
+                                        CornerRadius="{DynamicResource ControlCornerRadius}"
+                                        IsVisible="{Binding ShowsPicture.Value}">
+                                    <Panel>
+                                        <Image Source="{Binding Thumbnail.Image.Value}" Stretch="Uniform" />
+                                        <StackPanel Margin="8"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Bottom"
+                                                    Orientation="Horizontal"
+                                                    Spacing="6">
+                                            <Border Classes="badge">
+                                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                                    <icons:FluentIcon Icon="Clock" />
+                                                    <TextBlock Text="{Binding LengthText.Value}" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Classes="badge" IsVisible="{Binding SizeText.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                                    <icons:FluentIcon Icon="Document" />
+                                                    <TextBlock Text="{Binding SizeText.Value}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Panel>
+                                </Border>
+
+                                <local:ExportRangeBar x:Name="range"
+                                                      Height="30"
+                                                      End="{Binding RangeEnd.Value}"
+                                                      IsEndDragged="{Binding IsEndDragged.Value}"
+                                                      Scene="{Binding Scene}"
+                                                      SceneVersion="{Binding SceneVersion.Value}"
+                                                      Start="{Binding RangeStart.Value}" />
+                                <Grid Margin="0,-4,0,0"
+                                      ColumnDefinitions="*,Auto"
+                                      IsVisible="{Binding HasRange.Value}">
+                                    <TextBlock VerticalAlignment="Center" Classes="small" Text="{Binding RangeText.Value}" />
+                                    <Button Grid.Column="1"
+                                            Classes="act"
+                                            Command="{Binding ResetRange}"
+                                            Content="{x:Static lang:ExportStrings.Reset}" />
+                                </Grid>
+
+                                <Border Theme="{StaticResource PropertyFieldBorder}">
+                                    <propertyEditors:PropertyFieldPanel Margin="0,0,11,0" StretchesValue="True">
+                                        <TextBlock Text="{x:Static lang:ExportStrings.FileName}" Theme="{StaticResource PropertyFieldName}" />
+                                        <TextBox x:Name="fileName"
+                                                 Text="{Binding FileName.Value}"
+                                                 Theme="{StaticResource PropertyFieldTextBox}" />
+                                    </propertyEditors:PropertyFieldPanel>
+                                </Border>
+                                <Border Theme="{StaticResource PropertyFieldBorder}">
+                                    <Button Click="ChooseFolderClick"
+                                            Theme="{StaticResource PropertyFieldButton}"
+                                            ToolTip.Tip="{Binding Folder.Value}">
+                                        <DockPanel>
+                                            <icons:FluentIcon Margin="0,0,9,0"
+                                                              DockPanel.Dock="Right"
+                                                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                              Icon="Folder" />
+                                            <propertyEditors:PropertyFieldPanel Margin="0,0,10,0">
+                                                <TextBlock Text="{x:Static lang:ExportStrings.Folder}" Theme="{StaticResource PropertyFieldName}" />
+                                                <TextBlock VerticalAlignment="Center" Text="{Binding FolderName.Value}" TextTrimming="CharacterEllipsis" />
+                                            </propertyEditors:PropertyFieldPanel>
+                                        </DockPanel>
+                                    </Button>
+                                </Border>
+
+                                <ItemsControl Classes="choices" ItemsSource="{Binding Choices}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="8" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ExportChoiceViewModel">
+                                            <StackPanel Spacing="8">
+                                                <Border Theme="{StaticResource PropertyFieldBorder}">
+                                                    <DockPanel>
+                                                        <ItemsControl Margin="0,0,2,0"
+                                                                      VerticalAlignment="Center"
+                                                                      DockPanel.Dock="Right"
+                                                                      ItemsSource="{Binding Options}">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate>
+                                                                    <StackPanel Orientation="Horizontal" Spacing="2" />
+                                                                </ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="vm:ExportOptionViewModel">
+                                                                    <Button Classes="option"
+                                                                            Classes.selected="{Binding IsSelected.Value}"
+                                                                            Command="{Binding Select}"
+                                                                            ToolTip.Tip="{Binding Tip}">
+                                                                        <TextBlock Text="{Binding Text}" />
+                                                                    </Button>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                        <TextBlock Text="{Binding Name}" Theme="{StaticResource PropertyFieldName}" />
+                                                    </DockPanel>
+                                                </Border>
+                                                <ContentControl HorizontalContentAlignment="Stretch"
+                                                                Content="{Binding Custom}"
+                                                                IsVisible="{Binding IsCustom.Value}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <Button Height="24"
+                                        Command="{Binding ShowDetails}"
+                                        Theme="{StaticResource PropertyFieldButton}">
+                                    <DockPanel>
+                                        <icons:FluentIcon Margin="0,0,11,0"
+                                                          DockPanel.Dock="Right"
+                                                          FontSize="12"
+                                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                          Icon="ChevronRight" />
+                                        <TextBlock Margin="8,0,10,0"
+                                                   VerticalAlignment="Center"
+                                                   DockPanel.Dock="Right"
+                                                   FontSize="13"
+                                                   Text="{x:Static lang:ExportStrings.Details}" />
+                                        <TextBlock VerticalAlignment="Center"
+                                                   Classes="small"
+                                                   Text="{Binding Summary.Value}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip.Tip="{Binding Summary.Value}" />
+                                    </DockPanel>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!--  Everything that can be set  -->
+                        <StackPanel x:Name="detailsPage"
+                                    controls:RevealMotion.Mode="Fade"
+                                    IsVisible="{Binding IsDetailsPage.Value}"
+                                    Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Button Height="24"
+                                        HorizontalAlignment="Left"
+                                        Command="{Binding ShowExport}"
+                                        Theme="{StaticResource PropertyFieldButton}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <icons:FluentIcon Margin="9,0"
+                                                          VerticalAlignment="Center"
+                                                          FontSize="12"
+                                                          Icon="ChevronLeft" />
+                                        <TextBlock VerticalAlignment="Center" Text="{x:Static lang:ExportStrings.Details}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="more"
+                                        Grid.Column="1"
+                                        Margin="0,0,6,0"
+                                        AutomationProperties.Name="{x:Static lang:ExportStrings.More}"
+                                        Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                                        ToolTip.Tip="{x:Static lang:ExportStrings.More}">
+                                    <FlyoutBase.AttachedFlyout>
+                                        <Flyout FlyoutPresenterTheme="{StaticResource PropertyFieldFlyoutPresenter}"
+                                                Placement="BottomEdgeAlignedRight">
+                                            <Grid Width="280"
+                                                  ColumnDefinitions="*,Auto"
+                                                  ColumnSpacing="8">
+                                                <TextBox x:Name="presetName"
+                                                         controls:TextBoxAttachment.EnterDownBehavior="None"
+                                                         PlaceholderText="{x:Static lang:ExportStrings.PresetName}" />
+                                                <Button x:Name="savePreset"
+                                                        Grid.Column="1"
+                                                        Classes="accent"
+                                                        Content="{x:Static lang:ExportStrings.SavePreset}" />
+                                            </Grid>
+                                        </Flyout>
+                                    </FlyoutBase.AttachedFlyout>
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                            <MenuItem Click="SaveAsPresetClick" Header="{x:Static lang:ExportStrings.SaveAsPreset}" />
+                                            <MenuItem Command="{Binding DeletePreset}"
+                                                      Header="{x:Static lang:ExportStrings.DeletePreset}"
+                                                      IsVisible="{Binding UsesPreset.Value}" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                    <icons:FluentIcon Icon="MoreVertical" />
+                                </Button>
+                            </Grid>
+                            <StackPanel DataContext="{Binding Details.Value}" Spacing="8">
+                                <StackPanel IsVisible="{Binding HasVideo.Value, FallbackValue=False}" Spacing="8">
+                                    <TextBlock Classes="title" Text="{x:Static lang:ExportStrings.Video}" />
+                                    <ItemsControl Classes="fields" ItemsSource="{Binding Video}" />
+                                </StackPanel>
+                                <StackPanel IsVisible="{Binding HasAudio.Value, FallbackValue=False}" Spacing="8">
+                                    <TextBlock Classes="title" Text="{x:Static lang:ExportStrings.Audio}" />
+                                    <ItemsControl Classes="fields" ItemsSource="{Binding Audio}" />
+                                </StackPanel>
+                                <TextBlock Classes="title" Text="{x:Static lang:ExportStrings.Other}" />
+                                <Border Theme="{StaticResource PropertyFieldBorder}">
+                                    <ComboBox ItemsSource="{Binding Output.Encoders}"
+                                              SelectedItem="{Binding Output.SelectedEncoder.Value}"
+                                              Tag="{x:Static lang:ExportStrings.Encoder}"
+                                              Theme="{StaticResource PropertyFieldComboBox}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding DisplayName}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </Border>
+                                <Border IsVisible="{Binding UsesVideo.Value, FallbackValue=False}" Theme="{StaticResource PropertyFieldBorder}">
+                                    <ComboBox ItemsSource="{Binding Output.SupersampleFactors}"
+                                              SelectedItem="{Binding Output.SupersampleFactor.Value}"
+                                              Tag="{x:Static lang:ExportStrings.Supersampling}"
+                                              Theme="{StaticResource PropertyFieldComboBox}"
+                                              ToolTip.Tip="{x:Static lang:Strings.Supersampling_Tip}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="x:Int32">
+                                                <TextBlock Text="{Binding Converter={x:Static converters:SupersampleFactorNameConverter.Instance}}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </Border>
+                                <TextBlock FontSize="13"
+                                           Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                           IsVisible="{Binding Output.SupersampleWarning.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                           Text="{Binding Output.SupersampleWarning.Value}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!--  What came of the last export  -->
+                        <StackPanel x:Name="resultPage"
+                                    controls:RevealMotion.Mode="Fade"
+                                    DataContext="{Binding LastJob.Value}"
+                                    IsVisible="{Binding #root.((vm:ExportPanelViewModel)DataContext).IsResultPage.Value}"
+                                    Spacing="8">
+                            <StackPanel IsVisible="{Binding IsCompleted.Value, FallbackValue=False}" Spacing="8">
+                                <Border Height="227"
+                                        IsVisible="{Binding HasPicture.Value, FallbackValue=False}"
+                                        Background="#050506"
+                                        ClipToBounds="True"
+                                        CornerRadius="{DynamicResource ControlCornerRadius}">
+                                    <Panel>
+                                        <Image Source="{Binding Image.Value}" Stretch="Uniform" />
+                                        <Button Width="48"
+                                                Height="48"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                AutomationProperties.Name="{x:Static lang:ExportStrings.Play}"
+                                                Click="PlayClick"
+                                                Background="#B309090A"
+                                                CornerRadius="24"
+                                                Theme="{StaticResource PropertyFieldButton}"
+                                                ToolTip.Tip="{x:Static lang:ExportStrings.Play}">
+                                            <icons:FluentIcon HorizontalAlignment="Center"
+                                                              VerticalAlignment="Center"
+                                                              FontSize="22"
+                                                              Foreground="White"
+                                                              Icon="Play"
+                                                              IconVariant="Filled" />
+                                        </Button>
+                                    </Panel>
+                                </Border>
+                                <Grid Margin="7,0,11,0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                    <icons:FluentIcon VerticalAlignment="Center"
+                                                      Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+                                                      Icon="CheckmarkCircle"
+                                                      IconVariant="Filled" />
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Title.Value}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" Classes="small" Text="{Binding Facts.Value}" />
+                                </Grid>
+                                <UniformGrid ColumnSpacing="8" Columns="2" RowSpacing="8">
+                                    <Button Classes="accent wide"
+                                            Click="OpenJobFolderClick"
+                                            Content="{x:Static lang:ExportStrings.OpenFolder}"
+                                            IsVisible="{Binding HasFile.Value, FallbackValue=False}" />
+                                    <Button Classes="wide"
+                                            Click="CopyFileClick"
+                                            Content="{x:Static lang:ExportStrings.CopyFile}"
+                                            IsVisible="{Binding HasFile.Value, FallbackValue=False}" />
+                                    <Button Classes="wide" Command="{Binding Panel.ExportOtherFormat}" Content="{x:Static lang:ExportStrings.OtherFormat}" />
+                                    <Button Classes="wide" Command="{Binding Panel.ShowQueue}" Content="{x:Static lang:ExportStrings.ShowQueue}" />
+                                </UniformGrid>
+                            </StackPanel>
+                            <StackPanel IsVisible="{Binding IsFailed.Value, FallbackValue=False}" Spacing="8">
+                                <StackPanel Margin="7,0,0,0" Orientation="Horizontal" Spacing="8">
+                                    <icons:FluentIcon VerticalAlignment="Center"
+                                                      Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                                      Icon="ErrorCircle"
+                                                      IconVariant="Filled" />
+                                    <TextBlock Text="{x:Static lang:ExportStrings.FailedTitle}" />
+                                </StackPanel>
+                                <TextBlock Margin="31,0,11,0"
+                                           FontSize="13"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Text="{Binding Status.Value}"
+                                           TextWrapping="Wrap" />
+                                <UniformGrid ColumnSpacing="8" Columns="2">
+                                    <Panel>
+                                        <Button Classes="accent wide"
+                                                Click="ChangeFolderClick"
+                                                Content="{x:Static lang:ExportStrings.ChangeFolder}"
+                                                IsVisible="{Binding IsFolderAtFault.Value, FallbackValue=False}" />
+                                        <Button Classes="accent wide"
+                                                Command="{Binding Edit}"
+                                                Content="{x:Static lang:ExportStrings.EditSettings}"
+                                                IsVisible="{Binding !IsFolderAtFault.Value, FallbackValue=False}" />
+                                    </Panel>
+                                    <Button Classes="wide" Command="{Binding Export}" Content="{x:Static lang:ExportStrings.Retry}" />
+                                </UniformGrid>
+                                <StackPanel Margin="11,0" IsVisible="{Binding Detail.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" Spacing="6">
+                                    <Button Classes="act"
+                                            HorizontalAlignment="Left"
+                                            Click="ToggleDetailClick"
+                                            Content="{x:Static lang:ExportStrings.ShowDetails}" />
+                                    <SelectableTextBlock x:Name="failureDetail"
+                                                         Classes="small"
+                                                         IsVisible="False"
+                                                         Text="{Binding Detail.Value}"
+                                                         TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!--  The queue  -->
+                        <StackPanel x:Name="queuePage"
+                                    controls:RevealMotion.Mode="Fade"
+                                    IsVisible="{Binding IsQueueTab.Value}"
+                                    Spacing="8">
+                            <ItemsControl controls:ItemsMotion.RevealsAddedItems="True"
+                                          IsVisible="{Binding HasActiveJobs.Value}"
+                                          ItemTemplate="{StaticResource JobTemplate}"
+                                          ItemsSource="{Binding ActiveJobs}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="8" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <TextBlock Classes="title"
+                                       IsVisible="{Binding HasOthers.Value}"
+                                       Text="{x:Static lang:ExportStrings.Others}" />
+                            <ItemsControl IsVisible="{Binding HasOthers.Value}" ItemsSource="{Binding Others}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="8" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="output:RunningOutputViewModel">
+                                        <Border MinHeight="52"
+                                                Background="{DynamicResource PropertyFieldBackground}"
+                                                CornerRadius="{DynamicResource ControlCornerRadius}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <Border Width="64"
+                                                        Height="36"
+                                                        Margin="8,0,10,0"
+                                                        VerticalAlignment="Center"
+                                                        Background="#050506"
+                                                        CornerRadius="5">
+                                                    <icons:FluentIcon HorizontalAlignment="Center"
+                                                                      VerticalAlignment="Center"
+                                                                      Foreground="#9FA0A4"
+                                                                      Icon="VideoClip" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                                    <TextBlock Classes="small" Text="{Binding Status.Value}" TextTrimming="CharacterEllipsis" />
+                                                    <ProgressBar Height="3"
+                                                                 MinHeight="3"
+                                                                 Margin="0,6,0,2"
+                                                                 AutomationProperties.Name="{Binding Title}"
+                                                                 IsIndeterminate="{Binding IsIndeterminate.Value}"
+                                                                 Maximum="1"
+                                                                 Value="{Binding Ratio.Value}" />
+                                                </StackPanel>
+                                                <Button Grid.Column="2"
+                                                        Margin="6,0"
+                                                        VerticalAlignment="Center"
+                                                        AutomationProperties.Name="{x:Static lang:ExportStrings.Stop}"
+                                                        Command="{Binding Stop}"
+                                                        IsEnabled="{Binding CanStop.Value}"
+                                                        Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                                                        ToolTip.Tip="{x:Static lang:ExportStrings.Stop}">
+                                                    <icons:FluentIcon Icon="Dismiss" />
+                                                </Button>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="title"
+                                       IsVisible="{Binding HasPastJobs.Value}"
+                                       Text="{x:Static lang:ExportStrings.History}" />
+                            <ItemsControl controls:ItemsMotion.RevealsAddedItems="True"
+                                          IsVisible="{Binding HasPastJobs.Value}"
+                                          ItemTemplate="{StaticResource JobTemplate}"
+                                          ItemsSource="{Binding PastJobs}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="8" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <StackPanel Margin="20,56"
+                                        IsVisible="{Binding IsQueueEmpty.Value}"
+                                        Spacing="8">
+                                <icons:FluentIcon HorizontalAlignment="Center"
+                                                  FontSize="24"
+                                                  Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                  Icon="ArrowExport" />
+                                <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Text="{x:Static lang:ExportStrings.EmptyQueue}"
+                                           TextAlignment="Center"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Panel>
+                </controls:SmoothHeight>
+            </ScrollViewer>
+
+            <!--  Starts the export  -->
+            <Border Grid.Row="2"
+                    BorderBrush="{DynamicResource TitleBarBottomBorderBrush}"
+                    BorderThickness="0,1,0,0"
+                    IsVisible="{Binding HasExportFooter.Value}">
+                <Grid Margin="7,8"
+                      ColumnDefinitions="*,Auto,Auto"
+                      ColumnSpacing="8">
+                    <TextBlock VerticalAlignment="Center"
+                               Classes="small"
+                               Text="{Binding TimeText.Value}"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding TimeText.Value}" />
+                    <Button Grid.Column="1"
+                            MinWidth="112"
+                            Classes="wide"
+                            Command="{Binding AddToQueue}"
+                            Content="{x:Static lang:ExportStrings.AddToQueue}"
+                            IsEnabled="{Binding CanExport.Value}" />
+                    <Button x:Name="exportButton"
+                            Grid.Column="2"
+                            MinWidth="112"
+                            Classes="accent wide"
+                            Command="{Binding Export}"
+                            Content="{x:Static lang:ExportStrings.Export}"
+                            IsEnabled="{Binding CanExport.Value}" />
+                </Grid>
+            </Border>
+            <Border Grid.Row="2"
+                    BorderBrush="{DynamicResource TitleBarBottomBorderBrush}"
+                    BorderThickness="0,1,0,0"
+                    IsVisible="{Binding HasQueueFooter.Value}">
+                <Grid Margin="7,8"
+                      ColumnDefinitions="*,Auto,Auto"
+                      ColumnSpacing="8">
+                    <TextBlock VerticalAlignment="Center"
+                               Classes="small"
+                               Text="{Binding QueueText.Value}"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding QueueText.Value}" />
+                    <Button Grid.Column="1"
+                            AutomationProperties.Name="{x:Static lang:ExportStrings.More}"
+                            IsVisible="{Binding IsQueueRunning.Value}"
+                            Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                            ToolTip.Tip="{x:Static lang:ExportStrings.More}">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="TopEdgeAlignedRight">
+                                <MenuItem Command="{Binding StopAfterCurrent}" Header="{x:Static lang:ExportStrings.StopAfterCurrent}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                        <icons:FluentIcon Icon="MoreVertical" />
+                    </Button>
+                    <Button Grid.Column="2"
+                            MinWidth="112"
+                            Classes="wide"
+                            Command="{Binding StopAll}"
+                            Content="{x:Static lang:ExportStrings.StopAll}"
+                            IsVisible="{Binding IsQueueRunning.Value}" />
+                    <Button Grid.Column="2"
+                            MinWidth="128"
+                            Classes="accent wide"
+                            Command="{Binding ExportAll}"
+                            Content="{Binding ExportAllText.Value}"
+                            IsVisible="{Binding !IsQueueRunning.Value}" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

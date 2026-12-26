@@ -12,11 +12,11 @@ using Avalonia.VisualTree;
 using Beutl.Audio;
 using Beutl.Composition;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Services;
 using Beutl.Embedding.MediaFoundation.Encoding;
 using Beutl.Engine;
-using Beutl.Language;
 using Beutl.Media.Source;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -79,24 +79,21 @@ public sealed class MFEncoderSettingsTests
             editor.Scene.FrameSize.Value = new Media.PixelSize(5000, 48);
             output.SupersampleFactor.Value = 4;
             Assert.That(output.SupersampleWarning.Value, Is.Null);
-            Assert.That(output.CanEncode.Value, Is.True);
         }
         bool hadIntermediateProgress = false;
-        using var progress = output.ProgressValue.Subscribe(value =>
-            hadIntermediateProgress |= value > 0 && value < output.ProgressMax.Value);
+        using var progress = ((IOutputProgressSource)output).Progress.Subscribe(value =>
+            hadIntermediateProgress |= value.Ratio is > 0 and < 1);
 
         if (succeeds)
         {
             await output.RunAsync(CancellationToken.None);
-            Assert.That(output.ProgressText.Value, Is.EqualTo(Strings.Completed));
+            Assert.That(((IOutputRunReport)output).Written, Is.Not.Null);
             Assert.That(File.Exists(output.DestinationFile.Value), Is.True);
             Assert.Multiple(() =>
             {
                 Assert.That(videoProbe.EvaluationCount > 0, Is.EqualTo(controller.IsVideoEnabled));
                 Assert.That(audioProbe.EvaluationCount > 0, Is.EqualTo(controller.IsAudioEnabled));
                 Assert.That(hadIntermediateProgress, Is.True, "Progress must advance before completion.");
-                Assert.That(output.ProgressMax.Value, Is.EqualTo(editor.Scene.Duration.Value.ToSeconds()
-                    * ((controller.IsVideoEnabled ? 1 : 0) + (controller.IsAudioEnabled ? 1 : 0))));
             });
         }
         else
@@ -121,7 +118,6 @@ public sealed class MFEncoderSettingsTests
         {
             HeadlessTestHelpers.Settle();
             Assert.That(output.SupersampleWarning.Value != null, Is.EqualTo(blocked));
-            Assert.That(output.CanEncode.Value, Is.EqualTo(!blocked));
         }
 
         AssertState(true);

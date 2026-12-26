@@ -62,7 +62,7 @@ internal sealed class AgentExport : IRunningOutput, IObservedExport
             _progress.CompletePublishing();
     }
 
-    public async void StopWithItsRun()
+    public async void Stop()
     {
         try
         {
@@ -75,12 +75,14 @@ internal sealed class AgentExport : IRunningOutput, IObservedExport
         }
     }
 
+    public void StopWithItsQueue() => Stop();
+
     // As for an export of the user's own. A turn can end before its export does, and then no agent says that it is done.
     public void Complete() => Notify(() => ExportNotices.ShowCompleted(_notifications, _outputPath));
 
     public void Fail(Exception exception)
         => Notify(() => _notifications.ShowError(
-            MessageStrings.OutputException, $"{Name}: {exception.Message}"));
+            ExportStrings.FailedTitle, $"{Name}: {exception.Message}"));
 
     public void Dispose() => _tracking.Dispose();
 

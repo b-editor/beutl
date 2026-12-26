@@ -21,6 +21,7 @@ using Beutl.ViewModels;
 using Beutl.ViewModels.Dock;
 using Beutl.Views;
 using Beutl.Views.Dialogs;
+using Beutl.Views.Export;
 using Dock.Model.Core;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
@@ -125,6 +126,38 @@ public sealed class SceneWindowsTests
             Assert.That(MessagesIn(setup.WindowOf(second).View), Does.Contain(saved));
             Assert.That(MessagesIn(setup.MainView), Does.Not.Contain(saved));
         }
+    }
+
+    // Each has the export button of the main window, for its own scene (#6191).
+    [AvaloniaTest]
+    public async Task The_window_of_a_scene_exports_that_scene()
+    {
+        await using Setup setup = await Setup.StartAsync(2);
+        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        setup.Editors.ActivateTabItem(first);
+        setup.Detach(second);
+        SceneWindow window = setup.WindowOf(second);
+        ExportButton button = window.View.GetVisualDescendants().OfType<ExportButton>().Single();
+        ExportPanelView panel = window.View.GetVisualDescendants().OfType<ExportPanelView>().Single();
+
+        HeadlessTestHelpers.Click(button, move: true, ticks: 2);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(panel.DataContext, Is.SameAs(setup.EditorOf(second).ExportPanel));
+            Assert.That((setup.EditorOf(second).ExportPanel.IsOpen.Value, setup.EditorOf(first).ExportPanel.IsOpen.Value), Is.EqualTo((true, false)));
+            Assert.That(setup.MainView.GetVisualDescendants().OfType<ExportPanelView>().Single().DataContext, Is.SameAs(setup.EditorOf(first).ExportPanel));
+        }
+
+        if (HeadlessCapture.IsRequested)
+        {
+            await Task.Delay(1000);
+            HeadlessTestHelpers.Render(5);
+            HeadlessCapture.SaveIfRequested(window, nameof(SceneWindowsTests), "export");
+        }
+
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        HeadlessTestHelpers.Settle();
+        Assert.That(setup.EditorOf(second).ExportPanel.IsOpen.Value, Is.False);
     }
 
     // While the save waits for its turn the user goes to the main window, and shows another project there.

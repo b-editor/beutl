@@ -36,7 +36,7 @@ public class DockTabUnderlineTests
             window.Show();
             HeadlessTestHelpers.Render();
 
-            IToolDock dock = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right)!;
+            IToolDock dock = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Left)!;
             ToolControl control = ControlFor(view, dock);
             AssertUnderline(window, control, "initially");
 

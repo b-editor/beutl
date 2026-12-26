@@ -151,6 +151,31 @@ public sealed class TitleBarStatusViewModelTests
     }
 
     [AvaloniaTest]
+    public async Task The_exports_have_their_rows_while_no_export_panel_lists_them()
+    {
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
+        await using var endpoint = new AgentHostEndpoint(
+            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, AgentHostEndpoint.DefaultPort, "test-token");
+        using var hasExportPanel = new ReactivePropertySlim<bool>(true);
+        using var status = new TitleBarStatusViewModel(
+            Observable.Return(false),
+            editorService,
+            endpoint,
+            Observable.Return<AuthenticatedUser?>(null),
+            hasExportPanel: hasExportPanel);
+        var output = new TestRunningOutput("first.mp4");
+        using IDisposable run = editorService.ActiveWorkspace.Value.TrackRunningOutput(output);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(status.HasRunningOutputs.Value, Is.False);
+
+        // Its scene has closed, and there is no other.
+        hasExportPanel.Value = false;
+        Assert.That(status.HasRunningOutputs.Value, Is.True);
+        status.RunningOutputs.Single().Stop();
+        Assert.That(output.StopCount, Is.EqualTo(1));
+    }
+
+    [AvaloniaTest]
     public async Task The_dots_stand_for_the_mean_of_the_exports_that_tell_how_far_they_are()
     {
         var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);

@@ -1,175 +1,68 @@
-﻿using System.Reactive;
-using System.Reactive.Subjects;
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using Beutl.Api.Services;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.OutputTab;
 
 public sealed class OutputService : IDisposable
 {
     private readonly IEditorContext _editorContext;
+    // The editor lets go of it when it closes, and what an export came to is saved after that too.
+    private readonly CoreObject _object;
     private readonly CoreList<OutputProfileItem> _items = [];
-    private readonly ReactivePropertySlim<OutputProfileItem?> _selectedItem = new();
     private readonly IOutputRunHost _runHost;
     private readonly ExtensionProvider _extensionProvider;
     private readonly string _filePath;
     private readonly ILogger _logger = Log.CreateLogger<OutputService>();
-    private readonly Dictionary<OutputProfileItem, IDisposable> _checkSubscriptions = [];
-    private readonly ReactivePropertySlim<int> _checkedCount = new();
-    private readonly Subject<Unit> _checksChanged = new();
-    private readonly ReactivePropertySlim<OutputBatchRun?> _checkedRun = new();
     private bool _isRestored;
     private bool _disposed;
+    // The file as this service last read or wrote it.
+    private DateTime? _fileTime;
     // Dismisses the notice that the file could not be read, once the file is read or reset, or the editor closes.
     private CancellationTokenSource? _unreadableNotice;
 
     public OutputService(IEditorContext editorContext)
     {
         _editorContext = editorContext;
+        _object = editorContext.Object;
         _runHost = editorContext.GetRequiredService<IOutputRunHost>();
         _extensionProvider = editorContext.GetRequiredService<ExtensionProvider>();
         _filePath = Path.Combine(
             Path.GetDirectoryName(editorContext.GetRequiredService<Scene>().Uri!.LocalPath)!,
             EditorConstants.BeutlFolder, "output-profile.json");
-        _items.Attached += OnItemAttached;
-        _items.Detached += OnItemDetached;
     }
 
     public ICoreList<OutputProfileItem> Items => _items;
 
-    public IReactiveProperty<OutputProfileItem?> SelectedItem => _selectedItem;
+    // The extensions that have an output for the scene.
+    internal IEnumerable<OutputExtension> Extensions
+        => _extensionProvider.GetExtensions<OutputExtension>().Where(extension => ExtensionGuard.Call(
+            extension, _editorContext.GetService<INotificationService>(), () => extension.IsSupported(_object.GetType())));
 
-    internal IReadOnlyReactiveProperty<int> CheckedCount => _checkedCount;
-
-    // Notified when a listed profile is checked or unchecked, and on nothing else: not when profiles are added,
-    // removed or restored.
-    internal IObservable<Unit> ChecksChanged => _checksChanged;
-
-    // The run of the checked profiles that is going on, or null.
-    internal IReadOnlyReactiveProperty<OutputBatchRun?> CheckedRun => _checkedRun;
-
-    public void AddItem(string file, OutputExtension extension)
-    {
-        if (ExtensionGuard.Call(
-                extension, _editorContext.GetService<INotificationService>(),
-                () => extension.TryCreateContext(_editorContext, out IOutputContext? created) ? created : null,
-                out bool declined)
-            is not { } context)
+    // An output of the extension that is not on the list yet, with the settings when they are given. Null when the extension has
+    // none for the scene, or fails to make one.
+    internal OutputProfileItem? Create(OutputExtension extension, JsonObject? settings = null)
+        => ExtensionGuard.Call(extension, _editorContext.GetService<INotificationService>(), () =>
         {
-            // The guard has already reported an extension that threw or is turned off.
-            if (!declined)
-                return;
+            if (!extension.TryCreateContext(_editorContext, out IOutputContext? context)) return null;
 
-            _logger.LogError("Failed to create context for file: {File}", file);
-            throw new Exception("Failed to create context");
-        }
-
-        context.Name.Value = Items.Count == 0 ? "Default" : $"Profile {Items.Count}";
-        var item = new OutputProfileItem(context, _editorContext, _runHost);
-        Items.Add(item);
-        SelectedItem.Value = item;
-        _logger.LogInformation("Added new OutputProfileItem. File: {File}, Context: {Context}", file, context);
-    }
-
-    public OutputExtension[] GetExtensions(Type type)
-    {
-        return _extensionProvider
-            .GetExtensions<OutputExtension>()
-            .Where(x => x.IsSupported(type)).ToArray();
-    }
-
-    // Exports the checked profiles in the order the picker lists them. While a run is going, that run is returned
-    // instead. Returns null when no profile is checked, or when the workspace is busy, which the run has warned of.
-    internal OutputBatchRun? StartCheckedRun()
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_checkedRun.Value is { } active)
-        {
-            return active;
-        }
-
-        OutputProfileItem[] profiles = OutputPickerOrder.SortProfiles(_items.Where(item => item.IsChecked.Value));
-        if (profiles.Length == 0)
-        {
-            return null;
-        }
-
-        var run = new OutputBatchRun(profiles, _runHost, _editorContext.GetRequiredService<INotificationService>());
-        if (!run.TryBegin())
-        {
-            return null;
-        }
-
-        // Published before the run starts, as it can end before RunAsync returns.
-        _checkedRun.Value = run;
-        _ = RunCheckedAsync(run);
-        return run;
-    }
-
-    private async Task RunCheckedAsync(OutputBatchRun run)
-    {
-        try
-        {
-            await run.RunAsync();
-        }
-        finally
-        {
-            try
-            {
-                if (!_disposed && ReferenceEquals(_checkedRun.Value, run))
-                {
-                    _checkedRun.Value = null;
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Clearing the ended run of the checked output profiles failed.");
-            }
-        }
-    }
-
-    private void OnItemAttached(OutputProfileItem item)
-    {
-        if (!_checkSubscriptions.ContainsKey(item))
-        {
-            // Skips the value replayed on subscribing, so that only a check or an uncheck counts as a change.
-            _checkSubscriptions.Add(item, item.IsChecked.Skip(1).Subscribe(_ => OnCheckChanged()));
-        }
-
-        UpdateCheckedCount();
-    }
-
-    private void OnItemDetached(OutputProfileItem item)
-    {
-        // A profile listed twice stays tracked until its last entry is removed.
-        if (!_items.Contains(item) && _checkSubscriptions.Remove(item, out IDisposable? subscription))
-        {
-            subscription.Dispose();
-        }
-
-        UpdateCheckedCount();
-    }
-
-    private void OnCheckChanged()
-    {
-        UpdateCheckedCount();
-        _checksChanged.OnNext(Unit.Default);
-    }
-
-    private void UpdateCheckedCount()
-    {
-        _checkedCount.Value = _items.Count(item => item.IsChecked.Value);
-    }
+            if (settings is not null) context.ReadFromJson(settings);
+            return new OutputProfileItem(context, _editorContext, _runHost);
+        });
 
     private readonly List<(OutputProfileItem? Item, JsonNode? Unavailable)> _restoredProfileOrder = [];
 
     public void SaveItems() => TrySaveItems();
+
+    // For what is saved after the scene has closed: when it is open again, the entries belong to its new editor.
+    internal void SaveItemsUnlessChanged()
+    {
+        if (_fileTime is null || File.GetLastWriteTimeUtc(_filePath) == _fileTime) SaveItems();
+    }
 
     // False when nothing was written: saving is stopped, or the profiles of other scenes in the file could not be read.
     private bool TrySaveItems()
@@ -220,6 +113,7 @@ public sealed class OutputService : IDisposable
         }
 
         array.JsonSave(_filePath);
+        _fileTime = File.GetLastWriteTimeUtc(_filePath);
         _logger.LogInformation("Saved {Count} OutputProfileItems to file: {FilePath}", _items.Count, _filePath);
         return true;
     }
@@ -261,7 +155,7 @@ public sealed class OutputService : IDisposable
     // A profile of another scene that keeps its profiles in the same file.
     private bool IsOtherSceneEntry(JsonNode entry)
         => entry is JsonObject obj
-           && OutputProfileItem.TryClassifyObject(_editorContext, obj, out bool matchesCurrent)
+           && OutputProfileItem.TryClassifyObject(_object, obj, out bool matchesCurrent)
            && !matchesCurrent;
 
     public void RestoreItems()
@@ -290,7 +184,6 @@ public sealed class OutputService : IDisposable
 
             var items = _items.ToArray();
             _items.Clear();
-            _selectedItem.Value = null;
             foreach (OutputProfileItem item in items)
             {
                 item.Dispose();
@@ -319,6 +212,7 @@ public sealed class OutputService : IDisposable
             // try 冒頭で true にすると、IO 失敗や JSON 破損時に後続の SaveItems が
             // 空の _items を書き込み、ユーザーの保存済みプロファイルが消える。
             _isRestored = true;
+            _fileTime = File.GetLastWriteTimeUtc(_filePath);
             _logger.LogInformation("Restored {Count} OutputProfileItems from file: {FilePath}", _items.Count, _filePath);
         }
         catch (Exception ex)
@@ -329,8 +223,8 @@ public sealed class OutputService : IDisposable
     }
 
     // Saving stays stopped while the file cannot be read, so that the profiles it holds are not overwritten (#1806).
-    // The user is told so, as the tab shows a default profile and every edit made in it would otherwise be lost
-    // without a word. Reset moves the file aside and saves the profiles the tab shows.
+    // The user is told so, as every output added to the queue would otherwise be lost without a word. Reset moves the file aside
+    // and saves the outputs the queue shows.
     private void ShowUnreadableNotice()
     {
         if (_disposed || _editorContext.GetService<INotificationService>() is not { } notifications)
@@ -341,7 +235,7 @@ public sealed class OutputService : IDisposable
         _unreadableNotice = notice;
         notifications.Show(new Beutl.Services.Notification(
             Strings.Output,
-            string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesUnreadable, _filePath),
+            string.Format(CultureInfo.CurrentCulture, ExportStrings.Queue_Unreadable, _filePath),
             NotificationType.Warning,
             Expiration: Timeout.InfiniteTimeSpan,
             // The notice stays when the reset fails, so that it can be tried again; a reset that works dismisses it.
@@ -365,7 +259,7 @@ public sealed class OutputService : IDisposable
         notice.Dispose();
     }
 
-    // Keeps the unreadable file next to it under a new name, then saves the profiles the tab shows in its place.
+    // Keeps the unreadable file next to it under a new name, then saves the outputs the queue shows in its place.
     internal void ResetUnreadableFile()
     {
         if (_disposed || _isRestored)
@@ -400,7 +294,7 @@ public sealed class OutputService : IDisposable
             _logger.LogError(ex, "Could not move the unreadable output profile file aside: {FilePath}", _filePath);
             notifications?.ShowError(
                 Strings.Output,
-                string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesResetFailed, _filePath, ex.Message));
+                string.Format(CultureInfo.CurrentCulture, ExportStrings.Queue_ResetFailed, _filePath, ex.Message));
             return;
         }
 
@@ -420,7 +314,7 @@ public sealed class OutputService : IDisposable
                 _logger.LogInformation("The unreadable output profile file was kept as {Kept}", kept);
             notifications?.ShowError(
                 Strings.Output,
-                string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesResetFailed, _filePath, ex.Message));
+                string.Format(CultureInfo.CurrentCulture, ExportStrings.Queue_ResetFailed, _filePath, ex.Message));
             return;
         }
 
@@ -440,7 +334,7 @@ public sealed class OutputService : IDisposable
             _logger.LogInformation("Reset the unreadable output profile file: {FilePath}, kept as {Kept}", _filePath, kept);
             notifications?.ShowSuccess(
                 Strings.Output,
-                string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesReset, kept));
+                string.Format(CultureInfo.CurrentCulture, ExportStrings.Queue_Reset, kept));
         }
     }
 
@@ -453,31 +347,13 @@ public sealed class OutputService : IDisposable
         _disposed = true;
         DismissUnreadableNotice();
 
-        // Asked before the profiles are disposed. The profile exporting now keeps running, as an export does when its
-        // tab closes, and the run ends after it, releasing its lease then.
-        _checkedRun.Value?.StopAfterCurrent();
-        _checkedRun.Dispose();
-
-        _items.Attached -= OnItemAttached;
-        _items.Detached -= OnItemDetached;
-        foreach (IDisposable subscription in _checkSubscriptions.Values)
-        {
-            subscription.Dispose();
-        }
-
-        _checkSubscriptions.Clear();
-
         var items = _items.ToArray();
         _items.Clear();
-        _selectedItem.Value = null;
-        _selectedItem.Dispose();
         foreach (OutputProfileItem item in items)
         {
             item.Dispose();
         }
 
-        _checksChanged.Dispose();
-        _checkedCount.Dispose();
         _logger.LogInformation("OutputService disposed.");
     }
 }

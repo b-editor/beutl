@@ -9,7 +9,7 @@ namespace Beutl.Api.Services.SettingsSync;
 // The "picker-pins" document (#5190): the pinned items of the pickers, each list under the preference key that holds
 // it.
 //
-//   { "schema": 1, "pins": { "FontManager.PinnedItems": ["Noto Sans JP"], "OutputPicker.PinnedPresets": [] } }
+//   { "schema": 1, "pins": { "FontManager.PinnedItems": ["Noto Sans JP"], "LibraryService.PinnedItems": [] } }
 //
 // A list is ordered and its names have no ids, so it is one value: when two environments change the same list, the
 // later sync's list wins. Turning sync on appends the names here that the cloud's list lacks, whatever the choice. A
@@ -30,8 +30,6 @@ internal sealed class SettingsSyncPickerPinsDocument : SettingsSyncDocument, ISe
         "LibraryService.PinnedItems",
         "FFmpegEncoder.VideoCodec.PinnedItems",
         "FFmpegEncoder.AudioCodec.PinnedItems",
-        "OutputPicker.PinnedProfiles",
-        "OutputPicker.PinnedPresets",
     ];
 
     internal const string PinsProperty = "pins";

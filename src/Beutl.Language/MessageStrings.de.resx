@@ -139,9 +139,6 @@ weil der neue Name mit einem vorhandenen Ordner kollidiert.</value>
   <data name="Scene3DAntiAliasingReduced" xml:space="preserve">
     <value>Die 3D-Kantenglättung wurde auf {0}x reduziert, weil nicht genug GPU-Speicher vorhanden war.</value>
   </data>
-  <data name="OutputException" xml:space="preserve">
-    <value>Beim Export ist eine Ausnahme aufgetreten.</value>
-  </data>
   <data name="PreviousSessionErrorTitle" xml:space="preserve">
     <value>Die letzte Sitzung scheint mit einem Fehler beendet worden zu sein.</value>
   </data>

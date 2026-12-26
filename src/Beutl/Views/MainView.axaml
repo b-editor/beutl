@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:Beutl.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:export="using:Beutl.Views.Export"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -98,6 +99,11 @@
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                            IsVisible="{CompiledBinding IsDebuggerAttached}"
                            Text="{x:Static lang:Strings.Debug}" />
+
+                <export:ExportButton x:Name="ExportButton"
+                                     DataContext="{Binding ExportPanel.Value}"
+                                     IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"
+                                     WindowDecorationProperties.ElementRole="User" />
 
                 <Button WindowDecorationProperties.ElementRole="User"
                         Click="OpenFeedbackClick"
@@ -206,6 +212,20 @@
                            TextWrapping="Wrap" />
             </StackPanel>
         </Border>
+
+        <!-- Under the button that opens it. It stays while a folder is chosen or something else is clicked, so that the
+             scene can be looked at meanwhile. -->
+        <export:ExportPanelView x:Name="ExportPanel"
+                                Grid.Row="2"
+                                Grid.ColumnSpan="2"
+                                Margin="0,1,16,16"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                ZIndex="1"
+                                controls:RevealMotion.IsShown="{Binding IsOpen.Value, FallbackValue=False}"
+                                controls:RevealMotion.Mode="Slide"
+                                DataContext="{Binding ExportPanel.Value}"
+                                IsEnabled="{Binding !#ProjectLifecycleOverlay.IsVisible}" />
 
         <StackPanel x:Name="NotificationPanel"
                     Grid.RowSpan="3"

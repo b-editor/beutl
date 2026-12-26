@@ -1,18 +1,12 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Text.Json.Nodes;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
-using Beutl.Api.Services;
-using Beutl.Audio;
 using Beutl.Editor;
 using Beutl.Editor.Components.OutputTab;
-using Beutl.Editor.Services;
 using Beutl.FFmpegIpc;
 using Beutl.Graphics.Rendering;
 using Beutl.Helpers;
-using Beutl.IO;
 using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -25,11 +19,10 @@ using DynamicData;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
-using Reactive.Bindings.Extensions;
 
 namespace Beutl.ViewModels.Tools;
 
-public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOutputProgressSource, IOutputDestination
+public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOutputProgressSource, IOutputDestination, IOutputRunReport
 {
     /// <summary>
     /// The key of a preset that sets the output frame size, the frame rate and the sample rate. Platform presets carry
@@ -37,17 +30,24 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     /// </summary>
     internal const string AppliesFrameSizeAndRatesKey = "AppliesFrameSizeAndRates";
 
+    // The key of a preset that sets the sample rate, and leaves the frames to the scene.
+    internal const string AppliesSampleRateKey = "AppliesSampleRate";
+
+    // The key of a preset that sets the channels, which go by the scene otherwise.
+    internal const string AppliesChannelsKey = "AppliesChannels";
+
+    private const string VideoSettingsKey = "VideoSettings";
+    private const string AudioSettingsKey = "AudioSettings";
+
     private readonly EditViewModel _editViewModel;
     internal INotificationService Notifications => _editViewModel.GetRequiredService<INotificationService>();
     private readonly ILogger _logger = Log.CreateLogger<OutputViewModel>();
     private readonly ReadOnlyObservableCollection<ControllableEncodingExtension> _encoders;
-    // Reading the size takes a file operation for each file written, of which an image sequence writes many.
-    private static readonly TimeSpan s_sizeReadInterval = TimeSpan.FromMilliseconds(500);
+    // How often a file that came out above SizeLimit is encoded again, each time at a lower bit rate.
+    private const int MaxSizeRetries = 3;
     private readonly CompositeDisposable _disposable = [];
     private readonly OutputProgressTracker _progress = new();
-    private long _totalFrames;
-    private TimeSpan? _sizeReadAt;
-    private long _writtenBytes;
+    private (string File, long Bytes)? _written;
 
     public OutputViewModel(EditViewModel editViewModel)
     {
@@ -62,17 +62,17 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
                 var (oldEncoder, _) = obj.OldValue;
                 if (newEncoder == null || newFile == null) return null;
 
+                EncodingController controller = newEncoder.CreateController(newFile);
+                controller.VideoSettings.SourceSize.Value = Model.FrameSize.Value;
                 if (oldEncoder == newEncoder
                     && newEncoder.IsSupported(newFile)
                     && Controller?.Value != null)
                 {
-                    var newController = newEncoder.CreateController(newFile);
-                    EncoderSettingsJson.CopyTo(Controller.Value.VideoSettings, newController.VideoSettings);
-                    EncoderSettingsJson.CopyTo(Controller.Value.AudioSettings, newController.AudioSettings);
-                    return newController;
+                    EncoderSettingsJson.CopyTo(Controller.Value.VideoSettings, controller.VideoSettings);
+                    EncoderSettingsJson.CopyTo(Controller.Value.AudioSettings, controller.AudioSettings);
+                    return controller;
                 }
 
-                var controller = newEncoder.CreateController(newFile);
                 controller.VideoSettings.FrameRate.Value = Model.GetFrameRate();
                 controller.AudioSettings.SampleRate.Value = Model.GetSampleRate();
                 controller.AudioSettings.SetChannels(Model.GetChannelLayout().ChannelCount);
@@ -81,26 +81,6 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
                 controller.VideoSettings.DestinationSize.Value = Model.FrameSize.Value;
                 return controller;
             })
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(_disposable);
-
-        VideoSettings = Controller.Select(c => c?.VideoSettings)
-            .DistinctUntilChanged()
-            .Select(s =>
-            {
-                if (s == null) return null;
-
-                s.SourceSize.Value = Model.FrameSize.Value;
-                return new EncoderSettingsViewModel(s, _editViewModel.ExtensionProvider, _editViewModel);
-            })
-            .DisposePreviousValue()
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(_disposable);
-
-        AudioSettings = Controller.Select(c => c?.AudioSettings)
-            .DistinctUntilChanged()
-            .Select(s => s == null ? null : new EncoderSettingsViewModel(s, _editViewModel.ExtensionProvider, _editViewModel))
-            .DisposePreviousValue()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposable);
 
@@ -130,16 +110,6 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposable);
 
-        CanEncode = new[]
-            {
-                DestinationFile.Select(x => x != null),
-                SelectedEncoder.Select(x => x != null),
-                SupersampleWarning.Select(w => w == null)
-            }
-            .CombineLatestValuesAreAllTrue()
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(_disposable);
-
         _editViewModel.ExtensionProvider
             .GetExtensions<ControllableEncodingExtension>()
             .AsObservableChangeSet()
@@ -149,7 +119,6 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             .Bind(out _encoders)
             .Subscribe()
             .DisposeWith(_disposable);
-
     }
 
     public OutputExtension Extension => SceneOutputExtension.Instance;
@@ -166,6 +135,18 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
     public ReactivePropertySlim<ControllableEncodingExtension?> SelectedEncoder { get; } = new();
 
+    /// <summary>The part of the scene that is exported, or null for all of it.</summary>
+    internal ReactivePropertySlim<TimeRange?> Range { get; } = new();
+
+    /// <summary>How the scene's frames fill an output of another aspect ratio.</summary>
+    internal ReactivePropertySlim<FrameFitMode> FrameFit { get; } = new();
+
+    /// <summary>What the export panel was set to when it made this output, so that it can open it again.</summary>
+    internal JsonObject? PanelState { get; set; }
+
+    /// <summary>How many bytes the file may have, or null for any number. One that has more is encoded again.</summary>
+    internal long? SizeLimit { get; set; }
+
     /// <summary>Export supersampling factor: Off (1) / 2x / 4x.</summary>
     public int[] SupersampleFactors { get; } = [1, 2, 4];
 
@@ -176,75 +157,11 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
     public ReadOnlyObservableCollection<ControllableEncodingExtension> Encoders => _encoders;
 
-    public ReadOnlyReactivePropertySlim<bool> CanEncode { get; }
-
     public ReadOnlyReactivePropertySlim<EncodingController?> Controller { get; }
 
-    public ReadOnlyReactivePropertySlim<EncoderSettingsViewModel?> VideoSettings { get; }
-
-    public ReadOnlyReactivePropertySlim<EncoderSettingsViewModel?> AudioSettings { get; }
-
-    public ReactiveProperty<double> ProgressMax { get; } = new(1);
-
-    public ReactiveProperty<double> ProgressValue { get; } = new();
-
-    public ReactiveProperty<string> ProgressText { get; } = new();
-
-    // Stays on after a run, so that its figures can be read once it is over.
-    public ReactiveProperty<bool> HasProgress { get; } = new();
-
-    public ReactiveProperty<string> Elapsed { get; } = new("00:00:00");
-
-    public ReactiveProperty<string> Eta { get; } = new("--:--:--");
-
-    public ReactiveProperty<string> CurrentSize { get; } = new("0 MB");
-
-    public ReactiveProperty<string> EstimatedSize { get; } = new("-- MB");
-
-    public ReactiveProperty<string> FrameProgressText { get; } = new("0 / 0");
-
-    // The figures above are for the Output tab; this is for the places that list every running export.
     IReadOnlyReactiveProperty<OutputProgress> IOutputProgressSource.Progress => _progress.Progress;
 
-    public FilePickerFileType[] GetFilePickerFileTypes()
-    {
-        static string[] ToPatterns(ControllableEncodingExtension encoder)
-        {
-            return encoder.SupportExtensions()
-                .Select(x =>
-                {
-                    if (x.Contains('*', StringComparison.Ordinal))
-                    {
-                        return x;
-                    }
-                    else
-                    {
-                        if (x.StartsWith('.'))
-                        {
-                            return $"*{x}";
-                        }
-                        else
-                        {
-                            return $"*.{x}";
-                        }
-                    }
-                })
-                .ToArray();
-        }
-
-        string[] patterns = _editViewModel.ExtensionProvider
-            .GetExtensions<ControllableEncodingExtension>()
-            .SelectMany(ToPatterns)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        if (patterns.Length == 0)
-            return [];
-
-        return
-        [
-            new FilePickerFileType(Strings.MediaFiles) { Patterns = patterns }
-        ];
-    }
+    (string File, long Bytes)? IOutputRunReport.Written => _written;
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -263,18 +180,11 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
     private async Task RunCoreAsync(CancellationToken cancellationToken)
     {
+        _written = null;
         _progress.Start();
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            HandleCancellation();
-            throw;
-        }
+        cancellationToken.ThrowIfCancellationRequested();
 
-        // Read once: the panel stays editable during the export, and the export must use what it validated.
+        // Read once: the output can be set to something else during the export, and the export must use what it validated.
         int supersampleFactor = SupersampleFactor.Value;
         string? destinationFile = DestinationFile.Value;
         ControllableEncodingExtension? selectedEncoder = SelectedEncoder.Value;
@@ -283,8 +193,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         if (videoEnabled)
             EnsureSupersamplingFits();
 
-        // The Export button stays disabled without them, but a run of the checked profiles can reach a profile that
-        // lacks one.
+        // An output that an earlier version saved can lack either.
         if (destinationFile == null)
             throw ReportMissingSetting(Strings.Output_DestinationMissing, nameof(DestinationFile));
         if (selectedEncoder == null)
@@ -292,85 +201,53 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         if (settingsController == null)
             throw new InvalidOperationException(MessageStrings.UnexpectedError);
 
-        bool audioEnabled = settingsController.IsAudioEnabled;
-        JsonObject? videoSettingsJson = EncoderSettingsJson.Serialize(settingsController.VideoSettings);
-        JsonObject? audioSettingsJson = EncoderSettingsJson.Serialize(settingsController.AudioSettings);
-        Rational frameRate = settingsController.VideoSettings.FrameRate.Value;
-        int sampleRate = settingsController.AudioSettings.SampleRate.Value;
-
         // The export renders this copy, taken on the UI thread, so edits made while it runs do not reach it.
         Scene scene = SceneSnapshot.Create(Model);
+        if (Range.Value is { } range)
+        {
+            scene.Start.Value = range.Start;
+            scene.Duration.Value = range.Duration;
+        }
 
         // Collect sources on the UI thread and check File.Exists off-thread; scan the range export renders.
         IReadOnlySet<string> referencedSources =
             ExportSourceValidator.CollectRenderableSources(scene, ExportRange.From(scene),
-                videoEnabled, audioEnabled, settingsController.VideoSettings.FrameRate.Value);
-        IReadOnlyList<string> missingSources;
-        try
-        {
-            missingSources = await Task.Run(
-                () => ExportSourceValidator.GetMissingPaths(referencedSources),
-                cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            HandleCancellation();
-            throw;
-        }
-
+                videoEnabled, settingsController.IsAudioEnabled, settingsController.VideoSettings.FrameRate.Value);
+        IReadOnlyList<string> missingSources = await Task.Run(
+            () => ExportSourceValidator.GetMissingPaths(referencedSources),
+            cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         EnsureNoSourceIsMissing(missingSources);
 
-        var stopwatch = new Stopwatch();
-        string? publishedPath = null;
+        var settings = new EncodeSettings(
+            scene, selectedEncoder, destinationFile,
+            settingsController.VideoSettings.FrameRate.Value, settingsController.AudioSettings.SampleRate.Value,
+            Math.Max(1, supersampleFactor), FrameFit.Value,
+            EncoderSettingsJson.Serialize(settingsController.VideoSettings),
+            EncoderSettingsJson.Serialize(settingsController.AudioSettings));
         try
         {
-            _logger.LogInformation("Starting encoding process.");
-            LogEncodingSettings();
-            BeginProgress();
-            stopwatch.Start();
-
-            var job = new ExportJob(
-                scene,
-                _editViewModel.GetRequiredService<Beutl.Media.FontManager>(),
-                _editViewModel.GetRequiredService<DecoderRegistry>())
+            LogEncodingSettings(settings);
+            for (int attempt = 0; ; attempt++)
             {
-                FrameRate = frameRate,
-                SampleRate = sampleRate,
-                RenderScale = Math.Max(1, supersampleFactor),
-                PrepareAsync = (controller, _) =>
+                try
                 {
-                    if (videoSettingsJson != null)
-                        EncoderSettingsJson.Populate(controller.VideoSettings, videoSettingsJson);
-                    if (audioSettingsJson != null)
-                        EncoderSettingsJson.Populate(controller.AudioSettings, audioSettingsJson);
-                    controller.VideoSettings.SourceSize.Value = scene.FrameSize.Value;
-                    _logger.LogInformation("Using encoding controller: {Controller}", controller);
-                    if (controller.IsVideoEnabled)
-                        ClearEditViewModelCaches();
-                    return ValueTask.CompletedTask;
-                },
-                ObserveProgress = (providers, controller) => WatchProgress(scene, providers, controller, stopwatch),
-                // Publishing a long image sequence takes many file operations, so the stage shows while it runs. On the
-                // UI thread, as before: a view that stops the run when it sees the stage stops it before anything is
-                // published.
-                AfterEncode = (_, _) => Dispatcher.UIThread.Invoke(() => _progress.Publish()),
-            };
+                    _written = await EncodeAsync(settings, cancellationToken);
+                    break;
+                }
+                catch (OutputTooLargeException ex) when (attempt < MaxSizeRetries && settings.TryLowerBitRate(ex.Bytes, SizeLimit!.Value))
+                {
+                    _logger.LogInformation("The file came out at {Bytes} bytes, above the limit of {Limit}. Encoding it again.", ex.Bytes, SizeLimit);
+                    _progress.Start();
+                }
+            }
 
-            // On a worker, publishing included: Cancel has to stay clickable.
-            (ExportJobResult result, long publishedBytes) = await Task.Run(async () =>
-            {
-                ExportJobResult done = await job.RunAsync(selectedEncoder, destinationFile, cancellationToken)
-                    .ConfigureAwait(false);
-                return (done, done.PublishedFiles.Sum(GetFileSize));
-            });
-            // An encoder that writes several files may not write the file the user named.
-            publishedPath = result.PublishedFiles.Count > 0 ? result.PublishedFiles[0] : Path.GetFullPath(destinationFile);
-            ShowCompletedProgress(publishedBytes);
+            _logger.LogInformation("Encoding process completed successfully.");
+            ExportNotices.ShowCompleted(Notifications, _written.Value.File);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            HandleCancellation();
+            _logger.LogInformation("Encoding cancelled.");
             throw;
         }
         catch (Exception ex)
@@ -378,10 +255,82 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             ReportEncodingFailure(ex);
             throw;
         }
-        finally
+    }
+
+    // On a worker, publishing included: Cancel has to stay clickable.
+    private Task<(string File, long Bytes)> EncodeAsync(EncodeSettings settings, CancellationToken cancellationToken)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        var job = new ExportJob(
+            settings.Scene,
+            _editViewModel.GetRequiredService<Beutl.Media.FontManager>(),
+            _editViewModel.GetRequiredService<DecoderRegistry>())
         {
-            FinishEncoding(stopwatch, publishedPath);
+            FrameRate = settings.FrameRate,
+            SampleRate = settings.SampleRate,
+            RenderScale = settings.RenderScale,
+            FrameFit = settings.FrameFit,
+            PrepareAsync = (controller, _) =>
+            {
+                if (settings.Video is not null)
+                    EncoderSettingsJson.Populate(controller.VideoSettings, settings.Video);
+                if (settings.Audio is not null)
+                    EncoderSettingsJson.Populate(controller.AudioSettings, settings.Audio);
+                controller.VideoSettings.SourceSize.Value = settings.Scene.FrameSize.Value;
+                _logger.LogInformation("Using encoding controller: {Controller}", controller);
+                if (controller.IsVideoEnabled)
+                    ClearEditViewModelCaches();
+                return ValueTask.CompletedTask;
+            },
+            ObserveProgress = (providers, controller) => WatchProgress(settings.Scene, providers, controller, stopwatch),
+            AfterEncode = (_, stagedFile) =>
+            {
+                // Before anything is published, so that a file above the limit never takes the place of an earlier one.
+                if (SizeLimit is { } limit && GetFileSize(stagedFile) is var bytes && bytes > limit)
+                {
+                    string size = $"{limit / 1024d / 1024:0.#} MB";
+                    throw new OutputTooLargeException(bytes, string.Format(CultureInfo.CurrentCulture, ExportStrings.Failure_AboveLimit, size));
+                }
+
+                // Publishing a long image sequence takes many file operations, so the stage shows while it runs. On the
+                // UI thread, as before: a view that stops the run when it sees the stage stops it before anything is
+                // published.
+                Dispatcher.UIThread.Invoke(_progress.Publish);
+            },
+        };
+        return Task.Run(async () =>
+        {
+            ExportJobResult done = await job.RunAsync(settings.Encoder, settings.DestinationFile, cancellationToken).ConfigureAwait(false);
+            // An encoder that writes several files may not write the file the user named.
+            string file = done.PublishedFiles.Count > 0 ? done.PublishedFiles[0] : Path.GetFullPath(settings.DestinationFile);
+            return (file, done.PublishedFiles.Sum(GetFileSize));
+        });
+    }
+
+    // What an encoding is made with. The settings of the encoder are copies, so that a second attempt can change them.
+    private sealed record EncodeSettings(
+        Scene Scene, ControllableEncodingExtension Encoder, string DestinationFile,
+        Rational FrameRate, int SampleRate, float RenderScale, FrameFitMode FrameFit,
+        JsonObject? Video, JsonObject? Audio)
+    {
+        private const int LeastBitRate = 50_000;
+
+        // Takes what was too much off the bit rate of the picture, and a little more. False when it is as low as it gets.
+        public bool TryLowerBitRate(long bytes, long limit)
+        {
+            const string Key = nameof(VideoEncoderSettings.Bitrate);
+            if (Video?.TryGetPropertyValueAsJsonValue(Key, out int current) != true || current <= LeastBitRate) return false;
+
+            double seconds = Math.Max(0.1, Scene.Duration.Value.ToSeconds());
+            double lower = Math.Min(current * 0.9, current - ((bytes - (limit * 0.97)) * 8 / seconds));
+            Video[Key] = (int)Math.Max(LeastBitRate, lower);
+            return true;
         }
+    }
+
+    private sealed class OutputTooLargeException(long bytes, string message) : Exception(message)
+    {
+        public long Bytes => bytes;
     }
 
     private void EnsureSupersamplingFits()
@@ -396,15 +345,12 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         }
     }
 
-    // Names the profile, since a run of the checked profiles can reach one that is not on show.
+    // Names the output, since the queue can reach one that is not on show.
     private Exception ReportMissingSetting(string format, string setting)
     {
         string message = string.Format(CultureInfo.CurrentCulture, format, Name.Value);
-        ProgressText.Value = message;
-        // This attempt wrote nothing, so the figures of the last run must not read as its own.
-        HasProgress.Value = false;
-        Notifications.ShowError(MessageStrings.OutputException, message);
-        _logger.LogWarning("Encoding blocked because the output profile has no {Setting}.", setting);
+        Notifications.ShowError(ExportStrings.FailedTitle, message);
+        _logger.LogWarning("Encoding blocked because the output has no {Setting}.", setting);
         return CreateReportedFailure(message);
     }
 
@@ -417,29 +363,13 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
                 MessageStrings.ExportMissingSourceFile,
                 missingSources[0],
                 missingSources.Count);
-            ProgressText.Value = message;
-            // This attempt wrote nothing, so the figures of the last run must not read as its own.
-            HasProgress.Value = false;
-            Notifications.ShowError(MessageStrings.OutputException, message);
+            Notifications.ShowError(ExportStrings.FailedTitle, message);
             _logger.LogWarning(
                 "Encoding blocked because {MissingSourceCount} referenced source file(s) are missing. First missing source: {MissingSource}",
                 missingSources.Count,
                 missingSources[0]);
             throw CreateReportedFailure(message);
         }
-    }
-
-    private void BeginProgress()
-    {
-        HasProgress.Value = true;
-        ProgressText.Value = Strings.Encoding;
-        ProgressValue.Value = 0;
-        Elapsed.Value = "00:00:00";
-        CurrentSize.Value = "0 MB";
-        ClearEstimates();
-        _totalFrames = 0;
-        _sizeReadAt = null;
-        FrameProgressText.Value = "0 / 0";
     }
 
     // Runs on the export's worker once the providers exist; the result is disposed when encoding ends.
@@ -451,65 +381,20 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     {
         bool videoEnabled = controller.IsVideoEnabled;
         bool audioEnabled = controller.IsAudioEnabled;
-        VideoEncoderSettings videoSettings = controller.VideoSettings;
-        TimeRange range = ExportRange.From(scene);
-        ProgressMax.Value = range.Duration.ToSeconds() * ((videoEnabled ? 1 : 0) + (audioEnabled ? 1 : 0));
-
-        double frameRate = videoSettings.FrameRate.Value.ToDouble();
-        if (!double.IsFinite(frameRate) || frameRate <= 0) frameRate = 30;
-        long totalFrames = videoEnabled ? ExportRange.FrameCount(scene, range, videoSettings.FrameRate.Value) : 0;
-        _totalFrames = totalFrames;
-        FrameProgressText.Value = $"0 / {totalFrames}";
-
-        IObservable<MediaTime> frameProgress = providers.FrameProgress;
-        IObservable<MediaTime> sampleProgress = providers.SampleProgress;
-
+        double whole = ExportRange.From(scene).Duration.ToSeconds() * ((videoEnabled ? 1 : 0) + (audioEnabled ? 1 : 0));
         IObservable<MediaTime> progress = videoEnabled && audioEnabled
-            ? frameProgress.CombineLatest(sampleProgress, (video, audio) => video + audio)
-            : videoEnabled ? frameProgress : sampleProgress;
-
-        // The folder is the export's own, and an encoder writes each of its files there (EncodingController.OutputFiles).
-        string stagingDirectory = Path.GetDirectoryName(controller.OutputFile)!;
-
-        return new CompositeDisposable(
-            frameProgress.Subscribe(t =>
-            {
-                long frame = (long)Math.Round(t.ToSeconds() * frameRate);
-                FrameProgressText.Value = totalFrames > 0
-                    ? $"{frame} / {totalFrames}"
-                    : $"{frame}";
-            }),
-            progress.Subscribe(t =>
-            {
-                double value = t.ToSeconds();
-                ProgressValue.Value = value;
-                UpdateProgressIndicators(stopwatch.Elapsed, value, ProgressMax.Value, stagingDirectory);
-            }));
-    }
-
-    // publishedBytes is the size of every file the export published, read once they were in place: an encoder goes on
-    // writing after its last sample, such as the container's index.
-    private void ShowCompletedProgress(long publishedBytes)
-    {
-        ProgressValue.Value = ProgressMax.Value;
-        FrameProgressText.Value = _totalFrames > 0
-            ? $"{_totalFrames} / {_totalFrames}"
-            : FrameProgressText.Value;
-        ProgressText.Value = Strings.Completed;
-        Eta.Value = "00:00:00";
-        string size = FormatBytes(publishedBytes);
-        CurrentSize.Value = size;
-        EstimatedSize.Value = size;
-        _logger.LogInformation("Encoding process completed successfully.");
+            ? providers.FrameProgress.CombineLatest(providers.SampleProgress, (video, audio) => video + audio)
+            : videoEnabled ? providers.FrameProgress : providers.SampleProgress;
+        return progress.Subscribe(done =>
+        {
+            if (whole > 0) _progress.Report(Math.Clamp(done.ToSeconds() / whole, 0, 1), stopwatch.Elapsed);
+        });
     }
 
     private void ReportEncodingFailure(Exception ex)
     {
-        string userMessage = TranslateEncodingFailure(ex);
-
-        ProgressText.Value = userMessage;
-        ClearEstimates();
-        Notifications.ShowError(MessageStrings.OutputException, userMessage);
+        Notifications.ShowError(
+            ExportStrings.FailedTitle, OutputFailureText.Describe(ex) ?? ((IOutputRunReport)this).DescribeFailure(ex) ?? ex.Message);
         OutputFailureReporting.MarkFailureAsReported(ex);
         if (ex is FFmpegWorkerException { FFmpegErrorCode: { } ffmpegErrorCode })
         {
@@ -523,85 +408,24 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         }
     }
 
-    private static string TranslateEncodingFailure(Exception ex)
-    {
-        string userMessage = ex.Message;
-        if (ex is FFmpegWorkerException ffmpegEx
-            && FFmpegErrorMessageMapper.TryClassify(ffmpegEx.FFmpegErrorCode) is { } ffmpegErrorKind)
-        {
-            userMessage = ffmpegErrorKind switch
+    string? IOutputRunReport.DescribeFailure(Exception failure)
+        => failure is FFmpegWorkerException worker
+            ? FFmpegErrorMessageMapper.TryClassify(worker.FFmpegErrorCode) switch
             {
                 FFmpegErrorKind.InvalidData => MessageStrings.FFmpegErrorInvalidData,
                 FFmpegErrorKind.DecoderNotFound => MessageStrings.FFmpegErrorDecoderNotFound,
                 FFmpegErrorKind.DemuxerNotFound => MessageStrings.FFmpegErrorDemuxerNotFound,
                 FFmpegErrorKind.ProtocolNotFound => MessageStrings.FFmpegErrorProtocolNotFound,
                 FFmpegErrorKind.StreamNotFound => MessageStrings.FFmpegErrorStreamNotFound,
-                _ => ex.Message,
-            };
-        }
-
-        return userMessage;
-    }
-
-    private void FinishEncoding(Stopwatch stopwatch, string? publishedPath)
-    {
-        stopwatch.Stop();
-        Elapsed.Value = FormatDuration(stopwatch.Elapsed);
-        _logger.LogInformation("Encoding process finished.");
-
-        if (publishedPath != null)
-        {
-            ExportNotices.ShowCompleted(Notifications, publishedPath);
-        }
-    }
+                _ => null,
+            }
+            : null;
 
     private static Exception CreateReportedFailure(string message)
     {
         var failure = new InvalidOperationException(message);
         OutputFailureReporting.MarkFailureAsReported(failure);
         return failure;
-    }
-
-    private void HandleCancellation()
-    {
-        ProgressText.Value = MessageStrings.Canceled;
-        ClearEstimates();
-        _logger.LogInformation("Encoding cancelled.");
-    }
-
-    // A run's figures stay on show after it, and one that stopped has no end left to estimate.
-    private void ClearEstimates()
-    {
-        Eta.Value = "--:--:--";
-        EstimatedSize.Value = "-- MB";
-    }
-
-    private void UpdateProgressIndicators(TimeSpan elapsed, double value, double max, string stagingDirectory)
-    {
-        Elapsed.Value = FormatDuration(elapsed);
-
-        if (_sizeReadAt is not { } readAt || elapsed - readAt >= s_sizeReadInterval)
-        {
-            _writtenBytes = GetWrittenSize(stagingDirectory);
-            _sizeReadAt = elapsed;
-        }
-
-        long currentBytes = _writtenBytes;
-
-        CurrentSize.Value = FormatBytes(currentBytes);
-
-        if (max > 0 && value > 0)
-        {
-            double ratio = Math.Clamp(value / max, 0.0, 1.0);
-            Eta.Value = FormatDuration(OutputProgress.EstimateRemaining(ratio, elapsed));
-            _progress.Report(ratio, elapsed);
-
-            if (currentBytes > 0)
-            {
-                long estimatedTotal = (long)(currentBytes / ratio);
-                EstimatedSize.Value = FormatBytes(estimatedTotal);
-            }
-        }
     }
 
     private long GetFileSize(string path)
@@ -616,41 +440,6 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             _logger.LogDebug(ex, "Failed to read the size of the output file.");
             return 0;
         }
-    }
-
-    // What an encoder has written so far, whether one file or several.
-    private long GetWrittenSize(string stagingDirectory)
-    {
-        try
-        {
-            return new DirectoryInfo(stagingDirectory).EnumerateFiles().Sum(file => file.Length);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Failed to read the size of the output files.");
-            return 0;
-        }
-    }
-
-    private static string FormatDuration(TimeSpan span)
-    {
-        if (span < TimeSpan.Zero) span = TimeSpan.Zero;
-        if (span.TotalHours >= 100) return @"99:59:59";
-        return span.ToString(@"hh\:mm\:ss");
-    }
-
-    private static string FormatBytes(long bytes)
-    {
-        if (bytes <= 0) return "0 MB";
-        const double kb = 1024.0;
-        const double mb = kb * 1024.0;
-        const double gb = mb * 1024.0;
-        return bytes switch
-        {
-            < (long)mb => $"{bytes / kb:0.0} KB",
-            < (long)gb => $"{bytes / mb:0.0} MB",
-            _ => $"{bytes / gb:0.00} GB"
-        };
     }
 
     internal void ClearEditViewModelCaches()
@@ -676,14 +465,12 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         }
     }
 
-    private void LogEncodingSettings()
+    private void LogEncodingSettings(EncodeSettings settings)
     {
         _logger.LogInformation("Encoding settings:");
-        _logger.LogInformation("SelectedEncoder: {SelectedEncoder}", SelectedEncoder.Value?.Name);
-        _logger.LogInformation("VideoSettings: {VideoSettings}",
-            SerializeEncoderSettings(VideoSettings.Value?.Settings)?.ToJsonString(JsonHelper.SerializerOptions));
-        _logger.LogInformation("AudioSettings: {AudioSettings}",
-            SerializeEncoderSettings(AudioSettings.Value?.Settings)?.ToJsonString(JsonHelper.SerializerOptions));
+        _logger.LogInformation("SelectedEncoder: {SelectedEncoder}", settings.Encoder.Name);
+        _logger.LogInformation("VideoSettings: {VideoSettings}", settings.Video?.ToJsonString(JsonHelper.SerializerOptions));
+        _logger.LogInformation("AudioSettings: {AudioSettings}", settings.Audio?.ToJsonString(JsonHelper.SerializerOptions));
     }
 
     public void Dispose()
@@ -721,6 +508,22 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
     public void WriteToJson(JsonObject json)
     {
+        WriteSettings(json);
+        if (Range.Value is { } range)
+        {
+            json["RangeStart"] = range.Start.Flicks;
+            json["RangeDuration"] = range.Duration.Flicks;
+        }
+
+        if (PanelState is not null) json[nameof(PanelState)] = PanelState.DeepClone();
+        if (SizeLimit is { } limit) json[nameof(SizeLimit)] = limit;
+
+        _logger.LogInformation("State written to JSON.");
+    }
+
+    // What a preset holds too.
+    private void WriteSettings(JsonObject json)
+    {
         json[nameof(Name)] = Name.Value;
         json[nameof(DestinationFile)] = DestinationFile.Value;
         if (SelectedEncoder.Value != null)
@@ -728,12 +531,11 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             json[nameof(SelectedEncoder)] = TypeFormat.ToString(SelectedEncoder.Value.GetType());
         }
 
-        json[nameof(VideoSettings)] = SerializeEncoderSettings(VideoSettings.Value?.Settings);
-        json[nameof(AudioSettings)] = SerializeEncoderSettings(AudioSettings.Value?.Settings);
+        json[VideoSettingsKey] = SerializeEncoderSettings(Controller.Value?.VideoSettings);
+        json[AudioSettingsKey] = SerializeEncoderSettings(Controller.Value?.AudioSettings);
 
         json[nameof(SupersampleFactor)] = SupersampleFactor.Value;
-
-        _logger.LogInformation("State written to JSON.");
+        if (FrameFit.Value != FrameFitMode.Letterbox) json[nameof(FrameFit)] = FrameFit.Value.ToString();
     }
 
     public void ReadFromJson(JsonObject json)
@@ -778,16 +580,32 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             SupersampleFactor.Value = ssFactor;
         }
 
+        if (!applyingPreset)
+        {
+            Range.Value = json.TryGetPropertyValueAsJsonValue("RangeStart", out long start)
+                          && json.TryGetPropertyValueAsJsonValue("RangeDuration", out long duration)
+                ? new TimeRange(new MediaTime(start), new MediaTime(duration))
+                : null;
+            PanelState = json[nameof(PanelState)]?.DeepClone() as JsonObject;
+            SizeLimit = json.TryGetPropertyValueAsJsonValue(nameof(SizeLimit), out long limit) ? limit : null;
+        }
+
+        FrameFit.Value = json.TryGetPropertyValueAsJsonValue(nameof(FrameFit), out string? fit) && Enum.TryParse(fit, out FrameFitMode mode)
+            ? mode
+            : FrameFitMode.Letterbox;
+
         // A platform preset is named after its frame size and rates, so it says that it applies them. Every other
         // preset, including one saved from an output, leaves them to the scene and the project.
         bool appliesFrameSizeAndRates = applyingPreset
             && json.TryGetPropertyValueAsJsonValue(AppliesFrameSizeAndRatesKey, out bool applies)
             && applies;
+        bool appliesSampleRate = appliesFrameSizeAndRates
+            || (applyingPreset && json.TryGetPropertyValueAsJsonValue(AppliesSampleRateKey, out bool appliesRate) && appliesRate);
 
         // Selecting an encoder above also creates the current video/audio settings.
-        if (json.TryGetPropertyValue(nameof(VideoSettings), out JsonNode? videoNode)
+        if (json.TryGetPropertyValue(VideoSettingsKey, out JsonNode? videoNode)
             && videoNode is JsonObject videoObj
-            && VideoSettings.Value?.Settings is VideoEncoderSettings videoSettings)
+            && Controller.Value?.VideoSettings is { } videoSettings)
         {
             if (applyingPreset)
             {
@@ -800,14 +618,20 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             }
         }
 
-        if (json.TryGetPropertyValue(nameof(AudioSettings), out JsonNode? audioNode)
+        if (json.TryGetPropertyValue(AudioSettingsKey, out JsonNode? audioNode)
             && audioNode is JsonObject audioObj
-            && AudioSettings.Value?.Settings is AudioEncoderSettings audioSettings)
+            && Controller.Value?.AudioSettings is { } audioSettings)
         {
             if (applyingPreset)
             {
-                TryPopulate(() => EncoderSettingsJson.PopulateAudioPreset(
-                    audioSettings, audioObj, appliesFrameSizeAndRates));
+                TryPopulate(() =>
+                {
+                    // The settings of the preset are scaled to the channels that are set.
+                    if (json.TryGetPropertyValueAsJsonValue(AppliesChannelsKey, out bool appliesChannels) && appliesChannels
+                        && audioObj.TryGetPropertyValueAsJsonValue(nameof(AudioEncoderSettings.Channels), out int channels))
+                        audioSettings.Channels.Value = channels;
+                    EncoderSettingsJson.PopulateAudioPreset(audioSettings, audioObj, appliesSampleRate);
+                });
             }
             else
             {
@@ -826,7 +650,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     public JsonObject ToPreset()
     {
         var obj = new JsonObject();
-        WriteToJson(obj);
+        WriteSettings(obj);
         return obj;
     }
 }
