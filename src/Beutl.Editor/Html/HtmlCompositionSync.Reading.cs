@@ -391,7 +391,7 @@ internal sealed partial class HtmlCompositionSync
             {
                 // Where its media was held back too, it stays compared with all that it was last given.
                 deferred.TryAdd(id, new DeferredEdit(
-                    ToRaw(clip.Item.Clip!) with { TrackIndex = previous.TrackIndex, ZIndex = previous.ZIndex },
+                    ToRaw(clip.Item) with { TrackIndex = previous.TrackIndex, ZIndex = previous.ZIndex },
                     placement.Deferred.GetValueOrDefault(id)?.Defaults ?? placement.Defaults));
             }
         }
@@ -837,7 +837,7 @@ internal sealed partial class HtmlCompositionSync
 
         HtmlCompositionElements.TiedElement MarkAnotherPiece(HtmlCompositionElements.TiedElement t)
             => IsOfVideo(t) && pictures.TryGetValue(t.ClipId, out Element? picture)
-                && IsOfAnotherPiece(t, picture, tied, planned, deferred, placement, AtFileTime(t),
+                && IsOfAnotherPiece(t, picture, tied, deferred, placement, AtFileTime(t),
                     places?.GetValueOrDefault(t.ClipId)?.Element == t.Element.Id.Value)
                 ? t with { IsOfAnotherPiece = true }
                 : t;
@@ -853,16 +853,14 @@ internal sealed partial class HtmlCompositionSync
     //    b. if it has never followed the file and is where the file puts the clip. When reading back a write, use the position before
     //       the write only if no element of this clip in the scene has followed the file;
     //    c. if a lock kept it from the last reading, unless it stood for the clip itself then; or
-    //    d. on the first reading after opening the scene, if a lock held this picture behind the file. The picture must have been locked at the
-    //       last reading and be away from where the file puts it. No sound of the clip may have been locked then, as that would be the one that
-    //       followed it. This sound must play what the last reading said and start with no other picture of the clip.
+    //    d. on opening, if a lock held this picture but no sound of the clip at the last reading. The sound must still play what
+    //       that reading gave it, at the time it gave it, and start with no other picture of the clip.
     //    Otherwise it belongs to another.
     // Where the clip has no picture in the scene, there is nothing to ask.
     private bool IsOfAnotherPiece(
         HtmlCompositionElements.TiedElement sound,
         Element picture,
         List<HtmlCompositionElements.TiedElement> tied,
-        ILookup<string, HtmlPlannedElement> planned,
         Dictionary<Guid, DeferredEdit> deferred,
         Placement placement,
         bool atFileTime,
@@ -880,9 +878,11 @@ internal sealed partial class HtmlCompositionSync
         bool IsHeldBehind()
             => placement.LastText is null
                && deferred.ContainsKey(picture.Id.Value)
-               && !IsAt(picture, planned[sound.ClipId].First())
                && !tied.Any(t => t.ClipId == sound.ClipId && t.Content == HtmlElementContent.Sound && deferred.ContainsKey(t.Element.Id.Value))
-               && placement.Raw.TryGetValue(sound.ClipId, out ClipRaw read) && PlaysAs(sound.Element, read);
+               && placement.Raw.TryGetValue(sound.ClipId, out ClipRaw read) && PlaysAs(sound.Element, read)
+               && read.Start is { } start
+               && SameTime(sound.Element.Start.Value, new MediaTime(start))
+               && (read.Length is not { } length || SameTime(sound.Element.Length.Value, new MediaTime(length)));
         bool isWithIt = StartsWith(picture) && (SameTime(sound.Element.Length.Value, picture.Length.Value) || !StartsWithAnotherPicture());
         return !isWithIt
                && !(follower is null && atFileTime)
@@ -1200,35 +1200,38 @@ internal sealed partial class HtmlCompositionSync
             return true;
         }
 
-        ClipRaw now = ToRaw(clip);
         return layerOnly
-            ? previous.TrackIndex != now.TrackIndex || previous.ZIndex != now.ZIndex
-            : previous.Source != now.Source || previous.MediaStart != now.MediaStart
-              || previous.PlaybackRate != now.PlaybackRate || previous.Volume != now.Volume;
+            ? previous.TrackIndex != clip.TrackIndex || previous.ZIndex != clip.ZIndex
+            : previous.Source != clip.Source || previous.MediaStart != clip.MediaStart
+              || previous.PlaybackRate != clip.PlaybackRate || previous.Volume != clip.Volume;
     }
 
-    private static ClipRaw ToRaw(HtmlClipInfo clip)
-        => new(clip.TrackIndex, clip.ZIndex, clip.Source, clip.MediaStart, clip.PlaybackRate, clip.Volume);
+    private static ClipRaw ToRaw(HtmlPlannedElement item)
+    {
+        HtmlClipInfo clip = item.Clip!;
+        return new ClipRaw(clip.TrackIndex, clip.ZIndex, clip.Source, clip.MediaStart, clip.PlaybackRate, clip.Volume,
+            item.Start.Flicks, item.LengthIsGuess ? null : item.Length.Flicks);
+    }
 
     private static void RememberRaw(Placement placement, HtmlCompositionPlan plan)
     {
         placement.Raw.Clear();
-        foreach (HtmlClipInfo clip in plan.Composition.Clips)
+        foreach (HtmlPlannedElement item in plan.Elements.Where(item => item.Role == HtmlElementRole.Clip))
         {
-            placement.Raw[clip.Id] = ToRaw(clip);
+            placement.Raw[item.ClipId] = ToRaw(item);
         }
     }
 
     // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
     // Only what the write has written is recorded: the file that a clip names is the file's to say, which the scene never writes, and
     // a change of it that the write did not carry (one of its variables, say) is left for reading to give the element (issue #5957).
-    private static void UpdateRaw(Placement placement, HtmlComposition composition, IReadOnlyDictionary<string, DirtyKinds> written)
+    private static void UpdateRaw(Placement placement, HtmlCompositionPlan plan, IReadOnlyDictionary<string, DirtyKinds> written)
     {
         foreach ((string id, DirtyKinds kinds) in written)
         {
-            if (composition.Clips.FirstOrDefault(c => c.Id == id) is { } clip)
+            if (plan.Elements.FirstOrDefault(item => item.ClipId == id && item.Role == HtmlElementRole.Clip) is { } item)
             {
-                ClipRaw now = ToRaw(clip);
+                ClipRaw now = ToRaw(item);
                 ClipRaw previous = placement.Raw.TryGetValue(id, out ClipRaw raw) ? raw : default;
                 bool layer = kinds.HasFlag(DirtyKinds.Layer);
                 bool media = kinds.HasFlag(DirtyKinds.Media);
@@ -1238,7 +1241,9 @@ internal sealed partial class HtmlCompositionSync
                     previous.Source,
                     media ? now.MediaStart : previous.MediaStart,
                     media ? now.PlaybackRate : previous.PlaybackRate,
-                    media ? now.Volume : previous.Volume);
+                    media ? now.Volume : previous.Volume,
+                    kinds.HasFlag(DirtyKinds.Start) ? now.Start : previous.Start,
+                    kinds.HasFlag(DirtyKinds.Length) ? now.Length : previous.Length);
             }
         }
     }
