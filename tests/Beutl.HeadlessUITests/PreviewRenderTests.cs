@@ -229,4 +229,64 @@ public class PreviewRenderTests
             Assert.That(frame.Bitmap.Value.ColorSpace, Is.EqualTo(BitmapColorSpace.LinearSrgb));
         }
     });
+
+    private const int ReadAheadFrames = 5;
+
+    // 8-bit frames cannot be tone mapped, so playback takes the ones it read ahead again.
+    [AvaloniaTest]
+    public Task PlaybackTakesReadAheadFramesAgainInLinearLight([Values] bool hdr)
+        => WithCachedPreview(UIToneMappingOperator.Auto, (editor, config) => WithReadAheadMarkers(editor, async player =>
+        {
+            if (hdr)
+                config.UseHdrPreview.Value = true;
+            else
+                config.ToneMappingMode.Value = UIToneMappingOperator.Reinhard;
+
+            for (int time = 0; time < ReadAheadFrames; time++)
+            {
+                using BufferedPlayer.Frame frame = await TakeAsync(player);
+                Assert.That(frame.Time, Is.EqualTo(time));
+                Assert.That(frame.Bitmap.Value.ColorSpace, Is.EqualTo(BitmapColorSpace.LinearSrgb), $"Frame {time}");
+            }
+        }));
+
+    // Linear frames draw right with another operator or with none, so playback keeps them.
+    [AvaloniaTest]
+    public Task PlaybackKeepsLinearReadAheadFrames(
+        [Values(UIToneMappingOperator.ACES, UIToneMappingOperator.None)] UIToneMappingOperator next)
+        => WithCachedPreview(UIToneMappingOperator.Reinhard, (editor, config) => WithReadAheadMarkers(editor, async player =>
+        {
+            // Without cached copies, a frame taken again would come at the scene's size.
+            editor.FrameCacheManager.Value.Clear();
+            config.ToneMappingMode.Value = next;
+            config.ToneMappingExposure.Value += 1;
+
+            for (int time = 0; time < ReadAheadFrames; time++)
+            {
+                using BufferedPlayer.Frame frame = await TakeAsync(player);
+                Assert.That(frame.Bitmap.Value.Width, Is.EqualTo(63), $"Frame {time}");
+            }
+        }));
+
+    // Fills the cache with markers and lets playback read all of them ahead.
+    private static async Task WithReadAheadMarkers(EditViewModel editor, Func<BufferedPlayer, Task> check)
+    {
+        using var marker = CacheMarker();
+        for (int time = 0; time < ReadAheadFrames; time++)
+            editor.FrameCacheManager.Value.Add(time, marker);
+        using var playing = new ReactivePropertySlim<bool>(true);
+        using var player = new BufferedPlayer(editor, playing, editor.Player.GetFrameRate(), CancellationToken.None);
+        player.Start(new PlaybackRange(0, ReadAheadFrames));
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => player.QueuedFrames == ReadAheadFrames, TimeSpan.FromSeconds(60), pump: false);
+        await check(player);
+    }
+
+    private static async Task<BufferedPlayer.Frame> TakeAsync(BufferedPlayer player)
+    {
+        BufferedPlayer.Frame frame = default;
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => player.TryDequeue(out frame), TimeSpan.FromSeconds(60), pump: false);
+        return frame;
+    }
 }

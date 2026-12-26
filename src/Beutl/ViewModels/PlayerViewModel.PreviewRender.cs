@@ -138,6 +138,11 @@ public partial class PlayerViewModel
     // playback path (e.g. a PreviewSourceMode switch) invalidates the shown frame while paused.
     public void QueuePreviewRender() => QueueRender();
 
+    // Raised once the preview needs linear light, which frames read ahead from an 8-bit cache do not have.
+    internal event EventHandler? LinearLightRequired;
+
+    internal void NotifyLinearLightRequired() => LinearLightRequired?.Invoke(this, EventArgs.Empty);
+
     private void QueueRender(bool coalesceSceneEdits = false)
     {
         CancellationTokenSource? previousCts;

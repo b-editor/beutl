@@ -113,6 +113,7 @@ internal sealed class BufferedPlayer : IDisposable
         _editViewModel.NestedSceneEdited += OnSceneEdited;
         _editViewModel.Player.CleanPreviewChanged += OnPreviewFrameRequirementsChanged;
         _editViewModel.Player.EffectComparisonTargetChanged += OnPreviewFrameRequirementsChanged;
+        _editViewModel.Player.LinearLightRequired += OnPreviewFrameRequirementsChanged;
         if (_loop != null) _loop.PassAdded += OnPassAdded;
     }
 
@@ -570,6 +571,7 @@ internal sealed class BufferedPlayer : IDisposable
             _editViewModel.NestedSceneEdited -= OnSceneEdited;
             _editViewModel.Player.CleanPreviewChanged -= OnPreviewFrameRequirementsChanged;
             _editViewModel.Player.EffectComparisonTargetChanged -= OnPreviewFrameRequirementsChanged;
+            _editViewModel.Player.LinearLightRequired -= OnPreviewFrameRequirementsChanged;
             if (_loop != null) _loop.PassAdded -= OnPassAdded;
             _waitRenderGate.Cancel();
             // A parked producer runs once more to see the disposal and stop.
