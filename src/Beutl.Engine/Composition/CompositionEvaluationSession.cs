@@ -28,7 +28,6 @@ public class CompositionEvaluationSession(CompositionContext context) : IDisposa
         Context.TimeRemappedTarget = source.TimeRemappedTarget;
         Context.ContinuesBeforeStart = source.ContinuesBeforeStart;
         Context.ControllerStartsBeforeTarget = source.ControllerStartsBeforeTarget;
-        Context.ControllerTargetTimeAtStart = source.ControllerTargetTimeAtStart;
         Context.IsContinuedInputSample = false;
         Context.ContainsScene3D = false;
         Context.DisableResourceShare = true;

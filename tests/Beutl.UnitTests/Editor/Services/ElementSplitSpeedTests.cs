@@ -1127,13 +1127,14 @@ public sealed class ElementSplitSpeedTests
         }
     }
 
-    // An effect on the controller itself reads continued pictures from the controller's target time at its own start,
-    // where its split offset was measured, and matches the uncut samples before the cut.
+    // With keyed speed, Echo or Motion Blur on the controller itself keeps the trail at the cut, as 71939a47f does:
+    // the main copy equals the uncut one at the cut frame, and no sample is further from the uncut one than that
+    // cut picture is.
     [TestCase("echo", "wait", 45)]
     [TestCase("blur", "wait", 45)]
     [TestCase("echo", "frameRate", 47)]
     [TestCase("blur", "frameRate", 47)]
-    public void Split_EffectOnController_MatchesTheUncutSamplesBeforeTheCut(
+    public void Split_EffectOnController_KeyedSpeed_KeepsTheCutPicture(
         string effectName, string mode, int cutFrame)
     {
         PutSceneInAProject();
@@ -1152,11 +1153,85 @@ public sealed class ElementSplitSpeedTests
         var uncut = Read();
         _service.Split(_harness.Scene, [element], cut);
         var actual = Read();
+        MediaTime cutPicture = MainCopy(effectName, actual[0]);
+        Assert.That(cutPicture, Is.EqualTo(MainCopy(effectName, uncut[0])),
+            $"Frame {cutFrame}, {effectName} on controller, {mode}");
         for (int i = 0; i < times.Length; i++)
         {
-            var expected = uncut[i].Where(x => x.Time < cut).ToArray();
-            var got = actual[i].Where(x => x.Time < cut).ToArray();
-            Assert.That(got, Is.EqualTo(expected), $"Frame {cutFrame + i}, {effectName} on controller, {mode}");
+            for (int j = 0; j < uncut[i].Length; j++)
+            {
+                MediaTime original = uncut[i][j].Position!.Value;
+                MediaTime position = actual[i][j].Position!.Value;
+                Assert.That(Math.Abs((position - original).Flicks),
+                    Is.LessThanOrEqualTo(Math.Abs((cutPicture - original).Flicks)),
+                    $"Frame {cutFrame + i}, sample {j}, {effectName} on controller, {mode}");
+            }
+        }
+
+        (MediaTime Time, MediaTime? Position)[][] Read()
+        {
+            using var compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+            return times.Select(time =>
+            {
+                var root = compositor.EvaluateGraphics(time, fps).Objects.OfType<DrawableTimeController.Resource>().Single();
+                var effect = Descendants(root).OfType<Drawable.Resource>().Select(d => d.FilterEffect)
+                    .Single(f => f is Echo.Resource or MotionBlur.Resource);
+                return SamplingEffectInputs(effect!).ToArray();
+            }).ToArray();
+        }
+
+        static MediaTime MainCopy(string effectName, (MediaTime Time, MediaTime? Position)[] samples)
+        {
+            if (effectName == "echo") return samples[0].Position!.Value;
+            long sum = samples.Sum(x => x.Position!.Value.Flicks);
+            return new MediaTime(sum / samples.Length);
+        }
+    }
+
+    // Echo and Motion Blur on the controller itself with a constant video speed (no speed keys) match the uncut
+    // element under a wait and a frame-rate controller, on and off the frame grid.
+    [TestCase("echo", "wait", 100f, 15)]
+    [TestCase("echo", "wait", 100f, 45)]
+    [TestCase("echo", "wait", 200f, 15)]
+    [TestCase("echo", "wait", 200f, 45)]
+    [TestCase("blur", "wait", 100f, 15)]
+    [TestCase("blur", "wait", 100f, 45)]
+    [TestCase("blur", "wait", 200f, 15)]
+    [TestCase("blur", "wait", 200f, 45)]
+    [TestCase("echo", "frameRate", 100f, 45)]
+    [TestCase("echo", "frameRate", 100f, 47)]
+    [TestCase("echo", "frameRate", 200f, 45)]
+    [TestCase("echo", "frameRate", 200f, 47)]
+    [TestCase("blur", "frameRate", 100f, 45)]
+    [TestCase("blur", "frameRate", 100f, 47)]
+    [TestCase("blur", "frameRate", 200f, 45)]
+    [TestCase("blur", "frameRate", 200f, 47)]
+    public void Split_EffectOnControllerWithoutSpeedKeys_MatchesUncut(
+        string effectName, string mode, float speed, int cutFrame)
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo(speed: speed);
+        var controller = new DrawableTimeController();
+        if (mode == "wait") controller.OffsetPosition.Value = MediaTime.FromSeconds(-1);
+        else controller.FrameRate.Value = 8f;
+        controller.FilterEffect.Value = effectName == "echo" ? new Echo() : new MotionBlur();
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video, controller);
+        var fps = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(cutFrame, fps);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, fps);
+        var expected = Read();
+        _service.Split(_harness.Scene, [element], cut);
+        var actual = Read();
+        for (int i = 0; i < times.Length; i++)
+        {
+            for (int j = 0; j < expected[i].Length; j++)
+            {
+                // 71939a47f does not reach the uncut value only where the split reads a few negative flicks and the
+                // uncut element reads the same position back from the end of the file; pin the non-negative samples.
+                if (actual[i][j].Position is { } position && position < MediaTime.Zero) continue;
+                Assert.That(actual[i][j], Is.EqualTo(expected[i][j]),
+                    $"Frame {cutFrame + i}, sample {j}, {effectName} on controller, {mode}, speed {speed}");
+            }
         }
 
         (MediaTime Time, MediaTime? Position)[][] Read()

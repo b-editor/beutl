@@ -54,10 +54,6 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
     // inside a frame-rate step, so the split measured the video offset with negative local time clamped.
     internal bool ControllerStartsBeforeTarget { get; set; }
 
-    // The target time a continued input sample's time controller gives at its own start when it begins the target
-    // before the target's start, where the split measured its offset.
-    internal MediaTime? ControllerTargetTimeAtStart { get; set; }
-
     internal bool IsContinuedInputSample { get; set; }
 
     // Whether a controller or effect reads obj before its start, as the uncut element did. That holds for the drawable
