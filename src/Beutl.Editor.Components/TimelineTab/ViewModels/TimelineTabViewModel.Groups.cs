@@ -50,7 +50,7 @@ public sealed partial class TimelineTabViewModel
         {
             // An element that moves, or comes or goes, or a portal that lets something through or not. Edits of what an
             // element shows leave the groups as they are.
-            if (sender is Element or ProjectSystem.Scene or PortalObject) InvalidateGroups();
+            if (sender is Element or ProjectSystem.Scene || (sender as IProperty)?.GetOwnerObject() is PortalObject) InvalidateGroups();
         }
 
         Scene.GroupElementsChanged += OnGroupsChanged;
