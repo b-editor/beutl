@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>最小化</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>最大化</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>还原</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>缩放</value>
   </data>
@@ -582,52 +588,52 @@
     <value>添加效果</value>
   </data>
   <data name="PropertyPanel_StackTransform" xml:space="preserve">
-    <value>叠加变换</value>
+    <value>添加变换</value>
   </data>
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
-    <value>分别缩放宽和高</value>
+    <value>解除宽高比锁定</value>
   </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
-    <value>添加运动</value>
+    <value>添加动画</value>
   </data>
   <data name="Movement_TitleFormat" xml:space="preserve">
-    <value>{0}的运动</value>
+    <value>{0}的动画</value>
   </data>
   <data name="Movement_Start" xml:space="preserve">
-    <value>起</value>
+    <value>开始</value>
   </data>
   <data name="Movement_End" xml:space="preserve">
-    <value>止</value>
+    <value>结束</value>
   </data>
   <data name="Movement_Change" xml:space="preserve">
-    <value>更改运动方式</value>
+    <value>更改缓动</value>
   </data>
   <data name="Movement_Previous" xml:space="preserve">
-    <value>上一段运动</value>
+    <value>上一段</value>
   </data>
   <data name="Movement_Next" xml:space="preserve">
-    <value>下一段运动</value>
+    <value>下一段</value>
   </data>
   <data name="Movement_Play" xml:space="preserve">
-    <value>播放运动</value>
+    <value>播放</value>
   </data>
   <data name="Movement_Remove" xml:space="preserve">
-    <value>移除运动</value>
+    <value>移除动画</value>
   </data>
   <data name="Movement_Steady" xml:space="preserve">
-    <value>匀速</value>
+    <value>线性</value>
   </data>
   <data name="Movement_SlowDown" xml:space="preserve">
-    <value>逐渐变慢</value>
+    <value>缓出</value>
   </data>
   <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>逐渐变快</value>
+    <value>缓入</value>
   </data>
   <data name="Movement_Smooth" xml:space="preserve">
-    <value>平滑</value>
+    <value>缓入缓出</value>
   </data>
   <data name="Movement_Overshoot" xml:space="preserve">
-    <value>冲过再返回</value>
+    <value>过冲</value>
   </data>
   <data name="Movement_Bounce" xml:space="preserve">
     <value>弹跳</value>
@@ -651,16 +657,16 @@
     <value>解除锁定</value>
   </data>
   <data name="PropertyPanel_AllProperties" xml:space="preserve">
-    <value>所有项目</value>
+    <value>所有属性</value>
   </data>
   <data name="PropertyPanel_ShowAllProperties" xml:space="preserve">
-    <value>查看所有项目</value>
+    <value>显示所有属性</value>
   </data>
   <data name="PropertyPanel_SearchProperties" xml:space="preserve">
-    <value>搜索项目</value>
+    <value>搜索属性</value>
   </data>
   <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
-    <value>未找到项目</value>
+    <value>没有匹配的属性</value>
   </data>
   <data name="FlipHorizontally" xml:space="preserve">
     <value>水平翻转</value>
@@ -3253,7 +3259,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>开始浏览</value>
   </data>
   <data name="BrowserBookmarksEmpty" xml:space="preserve">
-    <value>常用页面，汇聚一处</value>
+    <value>没有书签</value>
   </data>
   <data name="BrowserBookmarksHint" xml:space="preserve">
     <value>添加书签即可快速打开参考页面和素材网站。</value>
@@ -3277,7 +3283,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>删除用于保存网站登录状态和偏好的 Cookie。</value>
   </data>
   <data name="BrowserHistoryIntro" xml:space="preserve">
-    <value>已保存的素材，随时可用。</value>
+    <value>已下载素材的历史记录。</value>
   </data>
   <data name="BrowserHistoryEmpty" xml:space="preserve">
     <value>尚无下载记录</value>
@@ -3879,6 +3885,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>取消固定标签页</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>重新停靠</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>没有匹配的字体</value>

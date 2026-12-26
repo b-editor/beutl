@@ -102,20 +102,11 @@ internal static class WindowPlacement
 
     public static void FitToWorkingArea(Window window)
     {
-        if (window.WindowState == WindowState.Maximized)
+        if (window.WindowState == WindowState.Maximized
+            || FindScreen(window, out bool offScreen) is not { } screen)
+        {
             return;
-
-        // A window that no screen shows, because a display was unplugged or rearranged after the
-        // position was saved, is brought onto the primary screen.
-        Screen? screen = window.Screens.ScreenFromWindow(window);
-        bool offScreen = screen == null;
-        screen ??= window.Screens.Primary ?? window.Screens.All.FirstOrDefault();
-        if (screen == null)
-            return;
-
-        // Moved there before it is measured, so it already has that screen's scaling.
-        if (offScreen)
-            window.Position = screen.WorkingArea.Position;
+        }
 
         // The position and the working area are in screen pixels, the size in device-independent units.
         double scaling = window.DesktopScaling;
@@ -126,6 +117,42 @@ internal static class WindowPlacement
 
         rect = rect.WithWidth(Math.Min(area.Width, rect.Width)).WithHeight(Math.Min(area.Height, rect.Height));
         SetBounds(window, area.CenterRect(rect), scaling);
+    }
+
+    // Moves a window that reaches over an edge of its screen with its frame back by just as much. One that is larger than the
+    // screen gets as large as it is.
+    public static void MoveIntoWorkingArea(Window window)
+    {
+        if (window.WindowState != WindowState.Normal || FindScreen(window, out _) is not { } screen)
+            return;
+
+        double scaling = window.DesktopScaling;
+        PixelRect area = screen.WorkingArea;
+        PixelSize client = PixelSize.FromSize(window.ClientSize, scaling);
+        PixelSize frame = window.FrameSize is { } size ? PixelSize.FromSize(size, scaling) : client;
+        int width = Math.Min(frame.Width, area.Width);
+        int height = Math.Min(frame.Height, area.Height);
+        var position = new PixelPoint(
+            Math.Clamp(window.Position.X, area.X, area.Right - width),
+            Math.Clamp(window.Position.Y, area.Y, area.Bottom - height));
+        if (position == window.Position && width == frame.Width && height == frame.Height)
+            return;
+
+        var inside = new PixelSize(width - frame.Width + client.Width, height - frame.Height + client.Height);
+        SetBounds(window, new PixelRect(position, inside), scaling);
+    }
+
+    // The screen that shows window. One that no screen shows, because a display was unplugged or rearranged after the position
+    // was saved, is brought onto the primary screen, before it is measured, so that it already has that screen's scaling.
+    private static Screen? FindScreen(Window window, out bool offScreen)
+    {
+        Screen? screen = window.Screens.ScreenFromWindow(window);
+        offScreen = screen == null;
+        screen ??= window.Screens.Primary ?? window.Screens.All.FirstOrDefault();
+        if (offScreen && screen != null)
+            window.Position = screen.WorkingArea.Position;
+
+        return screen;
     }
 
     // The bounds of window in the units that Save keeps, or null for one that is minimized, whose position is no place.

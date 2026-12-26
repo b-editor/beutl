@@ -109,9 +109,8 @@ public sealed class DockPaneMotionTests
         }
     }
 
-    // A tool has a title above its tabs there, which Dock takes away before the last of them.
     [AvaloniaTest]
-    public async Task What_has_gone_in_a_floating_window_stays_below_its_title()
+    public async Task What_has_gone_in_a_floating_window_stays_where_it_was()
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-floating-picture");

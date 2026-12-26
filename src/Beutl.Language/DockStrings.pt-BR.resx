@@ -56,4 +56,7 @@
   <data name="DragPreviewControlFloatString" xml:space="preserve">
     <value>Flutuar</value>
   </data>
+  <data name="DragPreviewControlFloatKeyString" xml:space="preserve">
+    <value>Ctrl para flutuar</value>
+  </data>
 </root>

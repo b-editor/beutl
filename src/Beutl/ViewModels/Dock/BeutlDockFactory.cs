@@ -18,7 +18,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.ViewModels.Dock;
 
-public class BeutlDockFactory(EditViewModel editViewModel) : Factory
+public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
 {
     private sealed class ActivationStamp
     {
@@ -695,27 +695,8 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
     public override void RemoveDockable(IDockable dockable, bool collapse)
     {
         _anchorCacheDirty = true;
+        RememberPlace(dockable);
         base.RemoveDockable(dockable, collapse);
-    }
-
-    public override void SplitToWindow(
-        IDock dock,
-        IDockable dockable,
-        double x,
-        double y,
-        double width,
-        double height,
-        DockWindowOptions? options)
-    {
-        using CompositeDisposable reparentingScopes = BeginToolContentReparenting(dockable);
-        base.SplitToWindow(dock, dockable, x, y, width, height, options);
-    }
-
-    public override void FloatAllDockables(IDockable dockable, DockWindowOptions? options)
-    {
-        IDockable reparentingRoot = dockable.Owner is IDock owner ? owner : dockable;
-        using CompositeDisposable reparentingScopes = BeginToolContentReparenting(reparentingRoot);
-        base.FloatAllDockables(dockable, options);
     }
 
     public override void MoveDockable(
