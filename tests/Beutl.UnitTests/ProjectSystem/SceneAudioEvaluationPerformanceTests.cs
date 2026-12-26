@@ -257,12 +257,16 @@ public class SceneAudioEvaluationPerformanceTests
             scene, paths[0], startSeconds: 0, lengthSeconds: 2, zIndex: 0,
             new LimiterEffect { Lookahead = { Value = 5f }, Threshold = { Value = 0f } });
         Element element = scene.Children[0];
-        if (withDisabledPortal)
-            element.AddObject(new PortalObject { IsEnabled = { Value = false } });
         element.AddObject(new SoundGroup
         {
             Effect = { Value = new LimiterEffect { Lookahead = { Value = 10f }, Threshold = { Value = 0f } } },
         });
+        // The group comes with a portal, which evaluates the element as a whole by itself.
+        PortalObject portal = element.Objects.OfType<PortalObject>().Single();
+        if (withDisabledPortal)
+            portal.IsEnabled.Value = false;
+        else
+            element.Objects.Remove(portal);
         AddSourceClip(scene, paths[1], startSeconds: 0, lengthSeconds: 2, zIndex: 1);
 
         using var composer = new SceneComposer(
