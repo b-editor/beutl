@@ -4024,6 +4024,10 @@ public sealed class HtmlCompositionSyncTests
         foreach (Action _ in edits)
         {
             history.History.Undo();
+            AssertPlace("one step back");
+            history.History.Redo();
+            AssertPlace("one step forward");
+            history.History.Undo();
             AssertPlace("undo");
         }
 
@@ -5232,6 +5236,126 @@ public sealed class HtmlCompositionSyncTests
         _scene.Groups.Clear();
         List<string> places = AssertEachPlaceInTheHistory(() => sound.Start.Value = MediaTime.FromSeconds(3), () => Delete("demo"));
         Assert.That(places[^1], Does.Contain(Timing(3, 4)));
+    }
+
+    [Test]
+    public void Deleting_the_picture_again_keeps_the_edit_to_the_sound([Values("move", "trim", "split")] string edit, [Values] bool redo)
+    {
+        PlaceMedia();
+        _scene.Groups.Clear();
+        Element sound = At("demo (audio)");
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        if (edit == "move")
+        {
+            sound.Start.Value = MediaTime.FromSeconds(3);
+        }
+        else if (edit == "trim")
+        {
+            sound.Length.Value = MediaTime.FromSeconds(3);
+        }
+        else
+        {
+            SetOffset(Split(sound, 2), 3);
+        }
+
+        history.History.Commit();
+        Delete("demo");
+        history.History.Commit();
+        (double Start, double Length) time = edit == "move" ? (3, 4) : (0, edit == "trim" ? 3 : 2);
+        string written = Edit(MediaComposition, DemoTimes, Timing(time.Start, time.Length));
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(written));
+        history.History.Undo();
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(MediaComposition));
+        if (redo)
+        {
+            history.History.Redo();
+        }
+        else
+        {
+            Delete("demo");
+            history.History.Commit();
+        }
+
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(written));
+        MoveLogo();
+        Assert.That(TimeOf(sound), Is.EqualTo(time));
+        OpenAgain();
+        Assert.That(TimeOf(sound), Is.EqualTo(time));
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(LogoMoved(written)));
+    }
+
+    [Test]
+    public void A_locked_sound_keeps_the_duration_added_to_the_file_in_place_of_a_guess()
+    {
+        HtmlCompositionSync sync = PlaceMediaWith(Edit(MediaComposition, DemoTimes, "data-start=\"0\""));
+        _scene.Groups.Clear();
+        Element sound = At("demo (audio)");
+        LockLayer(sound.ZIndex.Value);
+        string changed = Edit(MediaComposition, DemoTimes, Timing(0, 3));
+        File.WriteAllText(_media, changed);
+        sync.Reconcile(_media);
+        Assert.That(TimeOf(sound), Is.EqualTo((0d, 5d)));
+        Delete("demo");
+        sync.Flush();
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(changed));
+    }
+
+    [Test]
+    public void A_locked_sound_set_apart_stays_there_when_the_picture_returns([Values] bool split, [Values] bool paste)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        _scene.Groups.Clear();
+        Element picture = At("demo"), original = At("demo (audio)");
+        Element sound;
+        if (split)
+        {
+            sound = Split(original, 2);
+            SetOffset(sound, 3);
+            sync.Flush();
+            _scene.RemoveChild(original);
+        }
+        else
+        {
+            _scene.RemoveChild(original);
+            sync.Flush();
+            sound = Paste(original, 6);
+        }
+
+        sync.Flush();
+        AssertState(MediaComposition);
+        LockLayer(sound.ZIndex.Value);
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        _scene.RemoveChild(picture);
+        history.History.Commit();
+        string alone = split
+            ? Edit(Edit(MediaComposition, DemoTimes, Timing(2, 2)), "data-media-start=\"1\"", "data-media-start=\"3\"")
+            : Edit(MediaComposition, DemoTimes, Timing(6, 4));
+        AssertState(alone);
+        int start = split ? 5 : 4;
+        if (paste)
+        {
+            picture = Paste(picture, start);
+            history.History.Commit();
+        }
+        else
+        {
+            history.History.Undo();
+        }
+
+        string written = paste ? Edit(MediaComposition, DemoTimes, Timing(start, 4)) : MediaComposition;
+        AssertState(written);
+        _scene.Layers.Clear();
+        AssertState(written);
+        MoveLogo();
+        AssertState(LogoMoved(written));
+
+        void AssertState(string text)
+        {
+            Assert.That(TimeOf(sound), Is.EqualTo(split ? (2d, 2d) : (6d, 4d)));
+            Assert.That(OffsetOf(sound), Is.EqualTo(split ? 3d : 1d));
+            Assert.That(OffsetOf(picture), Is.EqualTo(1d));
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(text));
+        }
     }
 
     // The back sound has the clip once both pictures are gone, and the front one is what is left when the back one goes.

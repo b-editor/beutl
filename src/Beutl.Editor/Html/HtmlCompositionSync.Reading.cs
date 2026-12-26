@@ -827,7 +827,8 @@ internal sealed partial class HtmlCompositionSync
         // clip before that.
         Dictionary<string, ClipRaw>? readBefore = placement.LastText is null ? placement.Raw : null;
         HtmlCompositionElements.TiedElement MarkAnotherPiece(HtmlCompositionElements.TiedElement t)
-            => IsOfVideo(t) && pictures.TryGetValue(t.ClipId, out Element? picture) && IsOfAnotherPiece(t, picture, tied, planned, deferred, readBefore)
+            => IsOfVideo(t) && pictures.TryGetValue(t.ClipId, out Element? picture)
+                && IsOfAnotherPiece(t, picture, tied, planned, deferred, readBefore, places?.GetValueOrDefault(t.ClipId)?.Element == t.Element.Id.Value)
                 ? t with { IsOfAnotherPiece = true }
                 : t;
 
@@ -840,11 +841,10 @@ internal sealed partial class HtmlCompositionSync
     // 2. Nothing says with which. It belongs to this one
     //    a. if it starts with it, and lasts as long as it where another picture of the clip starts there too;
     //    b. if it has never followed the file and is where the file puts the clip;
-    //    c. if it was kept from the file when that was last read, as a lock does; or
-    //    d. if a lock holds this picture behind the file and it starts with no other picture of the clip. That is asked while the file is first read after
-    //       the scene was opened, what followed it being remembered from then on, and is so where the picture was locked when the file was last read, is
-    //       not where the file puts the clip, and no sound of the clip was kept from the file then, which would be the one that followed it. It has to
-    //       play what that reading said of the clip, as the one that followed does.
+    //    c. if a lock kept it from the last reading, unless it stood for the clip itself then; or
+    //    d. on the first reading after opening the scene, if a lock held this picture behind the file. The picture must have been locked at the
+    //       last reading and be away from where the file puts it. No sound of the clip may have been locked then, as that would be the one that
+    //       followed it. This sound must play what the last reading said and start with no other picture of the clip.
     //    Otherwise it belongs to another.
     // Where the clip has no picture in the scene, there is nothing to ask.
     private bool IsOfAnotherPiece(
@@ -853,7 +853,8 @@ internal sealed partial class HtmlCompositionSync
         List<HtmlCompositionElements.TiedElement> tied,
         ILookup<string, HtmlPlannedElement> planned,
         Dictionary<Guid, DeferredEdit> deferred,
-        Dictionary<string, ClipRaw>? readBefore)
+        Dictionary<string, ClipRaw>? readBefore,
+        bool stoodForClip)
     {
         bool StartsWith(Element other) => SameTime(sound.Element.Start.Value, other.Start.Value);
         Follower? follower = _followers.GetValueOrDefault((sound.ClipId, sound.Element.Id.Value));
@@ -873,7 +874,7 @@ internal sealed partial class HtmlCompositionSync
         bool isWithIt = StartsWith(picture) && (SameTime(sound.Element.Length.Value, picture.Length.Value) || !StartsWithAnotherPicture());
         return !isWithIt
                && !(follower is null && AgreesWithFile(sound, planned))
-               && !deferred.ContainsKey(sound.Element.Id.Value)
+               && !(deferred.ContainsKey(sound.Element.Id.Value) && !stoodForClip)
                && !(IsHeldBehind() && !StartsWithAnotherPicture());
     }
 

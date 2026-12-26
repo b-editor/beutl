@@ -27,9 +27,9 @@ internal sealed partial class HtmlCompositionSync
     /// <param name="Takeover">What the file was before it was first written for the element; null when the element was made from the file.</param>
     /// <param name="Picture">The picture that the sound of a video last followed the file with, by its id; null for any other element.</param>
     /// <param name="At">
-    /// Where it was when it last followed the file, with no length where the file said none; null where it has not been seen to follow it.
+    /// Where the sound last followed the file with a picture, or null if it never did. A guessed length comes from the picture.
     /// </param>
-    private sealed record Follower(int Order, Takeover? Takeover = null, Guid? Picture = null, (MediaTime Start, MediaTime? Length)? At = null);
+    private sealed record Follower(int Order, Takeover? Takeover = null, Guid? Picture = null, (MediaTime Start, MediaTime Length)? At = null);
 
     /// <summary>A write for an element that took a clip over, which undo takes back with the element.</summary>
     /// <param name="PlaceBefore">Where the clip was before it.</param>
@@ -112,7 +112,7 @@ internal sealed partial class HtmlCompositionSync
             (MediaTime start, MediaTime length) = (last.Start, last.Length);
             if (isLeftByItsPicture && follower?.At is { } at)
             {
-                (start, length) = (at.Start, at.Length ?? length);
+                (start, length) = at;
             }
 
             if (!SameTime(element.Start.Value, start))
@@ -194,10 +194,13 @@ internal sealed partial class HtmlCompositionSync
                 if (Agrees(element, item))
                 {
                     Follower follower = _followers.GetValueOrDefault(key) ?? new Follower(_followers.Count);
-                    follower = follower with { At = (element.Start.Value, item.LengthIsGuess ? null : element.Length.Value) };
                     // The plan has the sound of a video right after its picture. One whose picture was deleted goes on being the sound of that one.
                     _followers[key] = item.Role == HtmlElementRole.Audio && clipElement is not null
-                        ? follower with { Picture = clipElement.Id.Value }
+                        ? follower with
+                        {
+                            Picture = clipElement.Id.Value,
+                            At = (element.Start.Value, item.LengthIsGuess ? clipElement.Length.Value : element.Length.Value),
+                        }
                         : follower;
                 }
 
