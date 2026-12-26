@@ -780,11 +780,12 @@ internal sealed partial class HtmlCompositionSync
         ILookup<string, HtmlPlannedElement> planned = plan.Elements.ToLookup(item => item.ClipId, StringComparer.Ordinal);
         Follower? FollowerOf(HtmlCompositionElements.TiedElement t) => _followers.GetValueOrDefault((t.ClipId, t.Element.Id.Value));
 
-        // A picture can move before its sound has first followed the file. On reading the move back, the sound is still where the file had it.
+        // A picture can move before the clip first follows the file. Its sound is then still where the file had it.
         var soundsBefore = beforeWrite?.Elements.Where(item => item.Role == HtmlElementRole.Audio)
             .ToDictionary(item => item.ClipId, StringComparer.Ordinal);
         bool AtFileTime(HtmlCompositionElements.TiedElement t)
-            => t.Content == HtmlElementContent.Sound && soundsBefore?.GetValueOrDefault(t.ClipId) is { } audio && FollowerOf(t) is null
+            => t.Content == HtmlElementContent.Sound && soundsBefore?.GetValueOrDefault(t.ClipId) is { } audio
+                && tied.All(other => other.ClipId != t.ClipId || FollowerOf(other) is null)
                 ? IsAt(t.Element, audio)
                 : AgreesWithFile(t, planned);
 
@@ -847,7 +848,8 @@ internal sealed partial class HtmlCompositionSync
     //    of the media. Otherwise it belongs to another.
     // 2. Nothing says with which. It belongs to this one
     //    a. if it starts with it, and lasts as long as it where another picture of the clip starts there too;
-    //    b. if it has never followed the file and is where the file puts the clip;
+    //    b. if it has never followed the file and is where the file puts the clip. When reading back a write, use the position before
+    //       the write only if no element of this clip in the scene has followed the file;
     //    c. if a lock kept it from the last reading, unless it stood for the clip itself then; or
     //    d. on the first reading after opening the scene, if a lock held this picture behind the file. The picture must have been locked at the
     //       last reading and be away from where the file puts it. No sound of the clip may have been locked then, as that would be the one that

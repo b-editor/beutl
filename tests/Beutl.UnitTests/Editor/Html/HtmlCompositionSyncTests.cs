@@ -7430,4 +7430,84 @@ public sealed class HtmlCompositionSyncTests
             }
         }
     }
+
+    [Test]
+    public void A_copy_of_a_sound_stays_where_it_is_when_the_picture_is_cut_and_pasted_at_another_time([Values] bool isUndone)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        Element picture = At("demo"), sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        history.History.Commit();
+        Element copy = Paste(sound, 0, layer: 9);
+        history.History.Commit();
+        sync.Flush();
+        _scene.RemoveChild(picture);
+        history.History.Commit();
+        sync.Flush();
+        Paste(picture, 5);
+        history.History.Commit();
+        sync.Flush();
+        if (isUndone)
+        {
+            history.History.Undo();
+            history.History.Undo();
+            sync.Flush();
+        }
+
+        Assert.That((TimeOf(sound), TimeOf(copy)), Is.EqualTo(((0d, 4d), (0d, 4d))));
+    }
+
+    [Test]
+    public void A_copy_of_the_front_sound_stays_where_it_is_when_the_front_picture_is_deleted()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        _scene.Groups.Clear();
+        Element[] back = SplitVideo(front);
+        sync.Flush();
+        Element copy = Paste(front[1], 0, layer: 9);
+        sync.Flush();
+        _scene.RemoveChild(front[0]);
+        sync.Flush();
+
+        Assert.That((TimeOf(front[1]), TimeOf(copy), TimeOf(back[1])), Is.EqualTo(((0d, 2d), (0d, 2d), (2d, 2d))));
+    }
+
+    [Test]
+    public void The_back_sound_that_was_put_over_the_front_stays_when_the_front_picture_is_deleted()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        _scene.Groups.Clear();
+        Element[] back = SplitVideo(front);
+        sync.Flush();
+        back[1].Start.Value = MediaTime.Zero;
+        sync.Flush();
+        _scene.RemoveChild(front[0]);
+        sync.Flush();
+
+        Assert.That(TimeOf(back[1]), Is.EqualTo((0d, 2d)));
+    }
+
+    [Test]
+    public void The_sound_of_the_back_picture_goes_on_with_it_beside_a_second_one_that_was_cut_short([Values] bool isSecondFirst)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        _scene.Groups.Clear();
+        Element[] back = SplitVideo(front);
+        // Of two sounds that nothing else tells apart, the one with the lower id comes first.
+        back[1].Id.Value = new Guid(isSecondFirst ? 2 : 1, 0, 0, new byte[8]);
+        sync.Flush();
+        Element second = Paste(back[1], 2, length: 1, layer: 9);
+        second.Id.Value = new Guid(isSecondFirst ? 1 : 2, 0, 0, new byte[8]);
+        sync.Flush();
+        _scene.RemoveChild(front[0]);
+        sync.Flush();
+        back[0].Start.Value = MediaTime.FromSeconds(6);
+        sync.Flush();
+
+        Assert.That((TimeOf(back[1]), TimeOf(second)), Is.EqualTo(((6d, 2d), (2d, 1d))));
+    }
 }
