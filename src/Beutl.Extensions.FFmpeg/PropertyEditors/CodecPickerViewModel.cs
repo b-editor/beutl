@@ -1,5 +1,6 @@
 ﻿using Beutl.Controls.PropertyEditors;
 using Beutl.Extensions.FFmpeg.Encoding;
+using Beutl.Extensions.FFmpeg.Properties;
 
 namespace Beutl.Extensions.FFmpeg.PropertyEditors;
 
@@ -18,11 +19,13 @@ internal sealed class CodecPickerViewModel(IEnumerable<CodecRecord> codecs, stri
         return query.IsEmpty ? null : query.Score;
     }
 
+    internal static string? NameOf(CodecRecord? codec) => CodecRecord.Default.Equals(codec) ? Strings.EncoderOptionsAutomatic : codec?.LongName;
+
     private static SearchablePickerEntry<CodecSearchKey> CreateEntry(CodecRecord codec)
     {
         return new SearchablePickerEntry<CodecSearchKey>(
             codec,
-            codec.LongName,
+            NameOf(codec),
             codec.Name,
             new CodecSearchKey(codec.Name, codec.LongName),
             // The default codec has one name, which it shows already.

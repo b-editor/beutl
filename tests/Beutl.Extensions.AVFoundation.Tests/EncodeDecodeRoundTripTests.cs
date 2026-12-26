@@ -98,6 +98,51 @@ public class EncodeDecodeRoundTripTests
         }
     }
 
+    // The writer refuses either for JPEG, which would fail the export.
+    [TestCase(8_000_000, -1)]
+    [TestCase(-1, 30)]
+    public async Task JpegIsWrittenWithoutItsBitRateAndKeyFrames(int bitrate, int keyframeRate)
+    {
+        string path = Path.Combine(_workDir, "jpeg.mov");
+        var controller = new AVFEncodingController(path);
+        controller.VideoSettings.SourceSize.Value = controller.VideoSettings.DestinationSize.Value = new PixelSize(64, 64);
+        controller.VideoSettings.FrameRate.Value = new Rational(30);
+        controller.VideoSettings.Codec.Value = AVFVideoEncoderSettings.VideoCodec.JPEG;
+        controller.VideoSettings.Bitrate.Value = bitrate;
+        controller.VideoSettings.KeyframeRate.Value = keyframeRate;
+        using var frames = new GradientFrameProvider(10, new Rational(30), 64, 64);
+        using var samples = new SpeakerToneSampleProvider(16000, 48000, AudioChannelLayout.Stereo);
+
+        await controller.Encode(frames, samples, CancellationToken.None);
+
+        using var reader = new AVFReader(path, new MediaOptions(MediaMode.Video), new AVFDecodingExtension());
+        Assert.That(reader.VideoInfo.NumFrames, Is.EqualTo(10));
+    }
+
+    // What YouTube recommends for stereo is more than the encoder of the system takes, which would fail the export.
+    [TestCase(1, 48000)]
+    [TestCase(2, 48000)]
+    [TestCase(2, 44100)]
+    [TestCase(2, 32000)]
+    [TestCase(6, 48000)]
+    public async Task ABitRateAboveWhatAacTakesIsLoweredToThat(int channels, int rate)
+    {
+        string path = Path.Combine(_workDir, $"high-{channels}-{rate}.m4a");
+        var controller = new AVFEncodingController(path);
+        controller.VideoSettings.SourceSize.Value = controller.VideoSettings.DestinationSize.Value = new PixelSize(64, 64);
+        controller.AudioSettings.SampleRate.Value = rate;
+        controller.AudioSettings.Channels.Value = channels;
+        controller.AudioSettings.Bitrate.Value = 1_000_000;
+        using var frames = new GradientFrameProvider(0, new Rational(30), 64, 64);
+        using var samples = new SpeakerToneSampleProvider(rate, rate, AudioChannelLayout.GetDefault(channels));
+
+        await controller.Encode(frames, samples, CancellationToken.None);
+
+        using var reader = new AVFReader(path, new MediaOptions(MediaMode.Audio), new AVFDecodingExtension());
+        Assert.That(reader.AudioInfo.ChannelLayout.ChannelCount, Is.EqualTo(channels));
+        Assert.That(reader.AudioInfo.SampleRate, Is.EqualTo(rate));
+    }
+
     // An upmix uses Beutl's default layout for the output channel count.
     [TestCase(AVFAudioEncoderSettings.AudioFormatType.LinearPCM, 3)]
     [TestCase(AVFAudioEncoderSettings.AudioFormatType.LinearPCM, 4)]

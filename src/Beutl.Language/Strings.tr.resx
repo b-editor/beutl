@@ -4683,4 +4683,64 @@ indirilen medya burada görünür.</value>
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>Adsız işaretçi</value>
   </data>
+  <data name="Codec" xml:space="preserve">
+    <value>Kodek</value>
+  </data>
+  <data name="CodecProfile" xml:space="preserve">
+    <value>Kodek profili</value>
+  </data>
+  <data name="JpegQuality" xml:space="preserve">
+    <value>JPEG kalitesi</value>
+  </data>
+  <data name="PixelFormat" xml:space="preserve">
+    <value>Piksel biçimi</value>
+  </data>
+  <data name="SampleFormat" xml:space="preserve">
+    <value>Örnek biçimi</value>
+  </data>
+  <data name="BitDepth" xml:space="preserve">
+    <value>Bit derinliği</value>
+  </data>
+  <data name="BigEndian" xml:space="preserve">
+    <value>Big endian</value>
+  </data>
+  <data name="FloatingPoint" xml:space="preserve">
+    <value>Kayan nokta</value>
+  </data>
+  <data name="NonInterleaved" xml:space="preserve">
+    <value>Aralıklı olmayan</value>
+  </data>
+  <data name="ColorTransfer" xml:space="preserve">
+    <value>Aktarım özellikleri</value>
+  </data>
+  <data name="ColorPrimaries" xml:space="preserve">
+    <value>Ana renkler</value>
+  </data>
+  <data name="YCbCrMatrix" xml:space="preserve">
+    <value>YCbCr matrisi</value>
+  </data>
+  <data name="ColorRange" xml:space="preserve">
+    <value>Renk aralığı</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>Otomatik</value>
+  </data>
+  <data name="EncoderQuality" xml:space="preserve">
+    <value>Kodlama kalitesi</value>
+  </data>
+  <data name="EncoderQuality_Lowest" xml:space="preserve">
+    <value>En düşük</value>
+  </data>
+  <data name="EncoderQuality_Low" xml:space="preserve">
+    <value>Düşük</value>
+  </data>
+  <data name="EncoderQuality_Standard" xml:space="preserve">
+    <value>Standart</value>
+  </data>
+  <data name="EncoderQuality_High" xml:space="preserve">
+    <value>Yüksek</value>
+  </data>
+  <data name="EncoderQuality_Highest" xml:space="preserve">
+    <value>En yüksek</value>
+  </data>
 </root>

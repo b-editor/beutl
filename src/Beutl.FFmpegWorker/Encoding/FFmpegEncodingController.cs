@@ -16,6 +16,11 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     private readonly List<string> _warnings = [];
 
     private bool _isHdr;
+    // The video keeps the alpha of its frames, which is then apart from the colors, as in the files that Beutl reads.
+    private bool _hasAlpha;
+    // FFmpeg gets the frames with 16 bits a channel. An 8 bit format with alpha gets them as it stores them, so that a lossless
+    // one loses nothing.
+    private bool _isDeep;
     private BitmapColorSpace? _targetColorSpace;
     private MediaFilterGraph? _filterGraph;
     private MediaFilterContext? _bufferSrcCtx;
@@ -69,6 +74,11 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         _logger.LogWarning("{Warning}", warning);
     }
 
+    private static unsafe bool HasAlpha(AVPixelFormat format)
+        => format != AVPixelFormat.AV_PIX_FMT_PAL8 && (ffmpeg.av_pix_fmt_desc_get(format)->flags & ffmpeg.AV_PIX_FMT_FLAG_ALPHA) != 0;
+
+    private static unsafe bool IsAbove8Bit(AVPixelFormat format) => ffmpeg.av_pix_fmt_desc_get(format)->comp[0].depth > 8;
+
     private void InitEncodeFilterGraph(MediaEncoder encoder)
     {
         _filterGraph = new MediaFilterGraph();
@@ -78,7 +88,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
         int width = VideoSettings.SourceSize.Value.Width;
         int height = VideoSettings.SourceSize.Value.Height;
-        var srcPixFmt = _isHdr ? AVPixelFormat.AV_PIX_FMT_RGBA64LE : AVPixelFormat.AV_PIX_FMT_BGRA;
+        var srcPixFmt = _isDeep ? AVPixelFormat.AV_PIX_FMT_RGBA64LE : AVPixelFormat.AV_PIX_FMT_BGRA;
         var fps = VideoSettings.FrameRate.Value;
         // The bitmap is full-range RGB, even when the encoded output is limited-range YUV.
         _bufferSrcCtx = _filterGraph.AddVideoSrcFilter(
@@ -103,17 +113,27 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         var formatCtx = _filterGraph.AddFilter(formatFilter, formatStr);
 
         _bufferSrcCtx.LinkTo(0, scaleCtx);
+        MediaFilterContext scaled = scaleCtx;
         if (padStr != null)
         {
-            var padCtx = _filterGraph.AddFilter(new MediaFilter("pad"), padStr);
-            scaleCtx.LinkTo(0, padCtx);
-            padCtx.LinkTo(0, formatCtx);
-        }
-        else
-        {
-            scaleCtx.LinkTo(0, formatCtx);
+            scaled = _filterGraph.AddFilter(new MediaFilter("pad"), padStr);
+            scaleCtx.LinkTo(0, scaled);
         }
 
+        // A GIF has 256 colors. Those of each frame are picked for it, as the palettes that FFmpeg has by itself show bands.
+        if (encoder.PixFmt == AVPixelFormat.AV_PIX_FMT_PAL8)
+        {
+            var split = _filterGraph.AddFilter(new MediaFilter("split"), "outputs=2");
+            var palette = _filterGraph.AddFilter(new MediaFilter("palettegen"), "stats_mode=single:reserve_transparent=0");
+            var use = _filterGraph.AddFilter(new MediaFilter("paletteuse"), "new=1:dither=sierra2_4a");
+            scaled.LinkTo(0, split);
+            split.LinkTo(0, use, 0);
+            split.LinkTo(1, palette);
+            palette.LinkTo(0, use, 1);
+            scaled = use;
+        }
+
+        scaled.LinkTo(0, formatCtx);
         formatCtx.LinkTo(0, _bufferSinkCtx);
 
         _filterGraph.Initialize();
@@ -409,7 +429,9 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             if (!supportedPixelFmts.Any())
                 throw new InvalidOperationException("Invalid video codec");
 
-            if (format == AVPixelFormat.AV_PIX_FMT_NONE)
+            if (format == AVPixelFormat.AV_PIX_FMT_NONE && codec.Id == AVCodecID.AV_CODEC_ID_GIF)
+                format = AVPixelFormat.AV_PIX_FMT_PAL8;
+            else if (format == AVPixelFormat.AV_PIX_FMT_NONE)
                 format = supportedPixelFmts.First(i => ffmpeg.sws_isSupportedInput(i) != 0);
             else if (supportedPixelFmts.All(i => i != format))
                 throw new InvalidOperationException(
@@ -465,6 +487,8 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         }
 
         _isHdr = ColorSpaceHelper.IsHdrTransfer(encoder.ColorTrc);
+        _hasAlpha = HasAlpha(encoder.PixFmt);
+        _isDeep = _isHdr || (_hasAlpha && IsAbove8Bit(encoder.PixFmt));
         _targetColorSpace = _isHdr
             ? ColorSpaceHelper.BuildHdrColorSpace(encoder.ColorTrc, encoder.ColorPrimaries)
             : ColorSpaceHelper.BuildTargetColorSpace(encoder.ColorTrc, encoder.ColorPrimaries);
@@ -473,7 +497,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
         videoFrame.Width = VideoSettings.SourceSize.Value.Width;
         videoFrame.Height = VideoSettings.SourceSize.Value.Height;
-        videoFrame.Format = _isHdr
+        videoFrame.Format = _isDeep
             ? (int)AVPixelFormat.AV_PIX_FMT_RGBA64LE
             : (int)AVPixelFormat.AV_PIX_FMT_BGRA;
         videoFrame.ColorPrimaries = encoder.ColorPrimaries;
@@ -493,7 +517,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         if (context.ColorTrc is AVColorTransferCharacteristic.AVCOL_TRC_LOG or AVColorTransferCharacteristic.AVCOL_TRC_LOG_SQRT)
             context.ColorTrc = AVColorTransferCharacteristic.AVCOL_TRC_IEC61966_2_1;
         bool hdr = ColorSpaceHelper.IsHdrTransfer(context.ColorTrc);
-        bool rgb = (ffmpeg.av_pix_fmt_desc_get(context.PixFmt)->flags & ffmpeg.AV_PIX_FMT_FLAG_RGB) != 0;
+        bool rgb = (ffmpeg.av_pix_fmt_desc_get(context.PixFmt)->flags & (ffmpeg.AV_PIX_FMT_FLAG_RGB | ffmpeg.AV_PIX_FMT_FLAG_PAL)) != 0;
         VideoColorTarget target = rgb ? VideoColorTarget.Rgb
             // Every JPEG-family codec follows JFIF, and the mjpeg decoders read them as BT.601.
             : context.CodecId is AVCodecID.AV_CODEC_ID_MJPEG or AVCodecID.AV_CODEC_ID_MJPEGB
@@ -753,8 +777,8 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         if (bitmap is null)
             return null;
 
-        BitmapColorType targetColorType = _isHdr ? BitmapColorType.Rgba16161616 : BitmapColorType.Bgra8888;
-        BitmapAlphaType targetAlphaType = _isHdr ? BitmapAlphaType.Unpremul : BitmapAlphaType.Premul;
+        BitmapColorType targetColorType = _isDeep ? BitmapColorType.Rgba16161616 : BitmapColorType.Bgra8888;
+        BitmapAlphaType targetAlphaType = _isHdr || _hasAlpha ? BitmapAlphaType.Unpremul : BitmapAlphaType.Premul;
         BitmapColorSpace targetColorSpace = _targetColorSpace!;
 
         if (bitmap.ColorType == targetColorType

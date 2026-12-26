@@ -4683,4 +4683,64 @@ quando o registro do histórico está ativado.</value>
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>Marcador sem nome</value>
   </data>
+  <data name="Codec" xml:space="preserve">
+    <value>Codec</value>
+  </data>
+  <data name="CodecProfile" xml:space="preserve">
+    <value>Perfil do codec</value>
+  </data>
+  <data name="JpegQuality" xml:space="preserve">
+    <value>Qualidade do JPEG</value>
+  </data>
+  <data name="PixelFormat" xml:space="preserve">
+    <value>Formato de pixel</value>
+  </data>
+  <data name="SampleFormat" xml:space="preserve">
+    <value>Formato de amostra</value>
+  </data>
+  <data name="BitDepth" xml:space="preserve">
+    <value>Profundidade de bits</value>
+  </data>
+  <data name="BigEndian" xml:space="preserve">
+    <value>Big endian</value>
+  </data>
+  <data name="FloatingPoint" xml:space="preserve">
+    <value>Ponto flutuante</value>
+  </data>
+  <data name="NonInterleaved" xml:space="preserve">
+    <value>Não intercalado</value>
+  </data>
+  <data name="ColorTransfer" xml:space="preserve">
+    <value>Transferência</value>
+  </data>
+  <data name="ColorPrimaries" xml:space="preserve">
+    <value>Cores primárias</value>
+  </data>
+  <data name="YCbCrMatrix" xml:space="preserve">
+    <value>Matriz YCbCr</value>
+  </data>
+  <data name="ColorRange" xml:space="preserve">
+    <value>Intervalo de cores</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>Automático</value>
+  </data>
+  <data name="EncoderQuality" xml:space="preserve">
+    <value>Qualidade da codificação</value>
+  </data>
+  <data name="EncoderQuality_Lowest" xml:space="preserve">
+    <value>Mínima</value>
+  </data>
+  <data name="EncoderQuality_Low" xml:space="preserve">
+    <value>Baixa</value>
+  </data>
+  <data name="EncoderQuality_Standard" xml:space="preserve">
+    <value>Padrão</value>
+  </data>
+  <data name="EncoderQuality_High" xml:space="preserve">
+    <value>Alta</value>
+  </data>
+  <data name="EncoderQuality_Highest" xml:space="preserve">
+    <value>Máxima</value>
+  </data>
 </root>

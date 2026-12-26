@@ -43,7 +43,7 @@ internal sealed class CodecEditorViewModel : IPropertyEditorContext
             editor.Header = _property.DisplayName;
 
             _property.GetObservable()
-                .Subscribe(codec => editor.Text = codec?.LongName)
+                .Subscribe(codec => editor.Text = CodecPickerViewModel.NameOf(codec))
                 .DisposeWith(_disposables);
 
             editor.AddDisposableHandler(DropDownPickerEditor.DropDownClickEvent, OnDropDownClick)

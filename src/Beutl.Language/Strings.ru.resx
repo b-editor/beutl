@@ -4683,4 +4683,64 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>Маркер без имени</value>
   </data>
+  <data name="Codec" xml:space="preserve">
+    <value>Кодек</value>
+  </data>
+  <data name="CodecProfile" xml:space="preserve">
+    <value>Профиль кодека</value>
+  </data>
+  <data name="JpegQuality" xml:space="preserve">
+    <value>Качество JPEG</value>
+  </data>
+  <data name="PixelFormat" xml:space="preserve">
+    <value>Формат пикселей</value>
+  </data>
+  <data name="SampleFormat" xml:space="preserve">
+    <value>Формат сэмплов</value>
+  </data>
+  <data name="BitDepth" xml:space="preserve">
+    <value>Битовая глубина</value>
+  </data>
+  <data name="BigEndian" xml:space="preserve">
+    <value>Big-endian</value>
+  </data>
+  <data name="FloatingPoint" xml:space="preserve">
+    <value>С плавающей точкой</value>
+  </data>
+  <data name="NonInterleaved" xml:space="preserve">
+    <value>Без чередования</value>
+  </data>
+  <data name="ColorTransfer" xml:space="preserve">
+    <value>Передаточная функция</value>
+  </data>
+  <data name="ColorPrimaries" xml:space="preserve">
+    <value>Основные цвета</value>
+  </data>
+  <data name="YCbCrMatrix" xml:space="preserve">
+    <value>Матрица YCbCr</value>
+  </data>
+  <data name="ColorRange" xml:space="preserve">
+    <value>Цветовой диапазон</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>Автоматически</value>
+  </data>
+  <data name="EncoderQuality" xml:space="preserve">
+    <value>Качество кодирования</value>
+  </data>
+  <data name="EncoderQuality_Lowest" xml:space="preserve">
+    <value>Самое низкое</value>
+  </data>
+  <data name="EncoderQuality_Low" xml:space="preserve">
+    <value>Низкое</value>
+  </data>
+  <data name="EncoderQuality_Standard" xml:space="preserve">
+    <value>Стандартное</value>
+  </data>
+  <data name="EncoderQuality_High" xml:space="preserve">
+    <value>Высокое</value>
+  </data>
+  <data name="EncoderQuality_Highest" xml:space="preserve">
+    <value>Наивысшее</value>
+  </data>
 </root>

@@ -216,8 +216,9 @@ public class AVFEncodingController : EncodingController
             SourceWidth = VideoSettings.SourceSize.Value.Width,
             SourceHeight = VideoSettings.SourceSize.Value.Height,
             Codec = codec,
-            Bitrate = VideoSettings.Bitrate.Value,
-            KeyframeInterval = VideoSettings.KeyframeRate.Value,
+            // The writer refuses either for JPEG.
+            Bitrate = VideoSettings.IsUsed(VideoSettings.Bitrate) ? VideoSettings.Bitrate.Value : -1,
+            KeyframeInterval = VideoSettings.IsUsed(VideoSettings.KeyframeRate) ? VideoSettings.KeyframeRate.Value : -1,
             ProfileLevelH264 = (int)VideoSettings.ProfileLevelH264.Value,
             FrameRateNum = (int)VideoSettings.FrameRate.Value.Numerator,
             FrameRateDen = (int)VideoSettings.FrameRate.Value.Denominator,
@@ -255,8 +256,9 @@ public class AVFEncodingController : EncodingController
             SampleRate = sampleRate,
             ChannelCount = channels,
             FormatFourCC = (int)AudioSettings.Format.Value,
-            Bitrate = AudioSettings.Bitrate.Value,
-            Quality = (int)AudioSettings.Quality.Value,
+            // The writer refuses either for a format that has no use for it.
+            Bitrate = AudioSettings.IsUsed(AudioSettings.Bitrate) ? AudioSettings.GetClosestBitrate(AudioSettings.Bitrate.Value) : -1,
+            Quality = AudioSettings.IsUsed(AudioSettings.Quality) ? (int)AudioSettings.Quality.Value : -1,
             LinearPcmBitDepth = (int)AudioSettings.LinearPcmBitDepth.Value,
             LinearPcmFlags = flags,
             InputChannelCount = inputLayout.ChannelCount,

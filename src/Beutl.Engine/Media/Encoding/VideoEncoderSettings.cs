@@ -33,5 +33,16 @@ public partial class VideoEncoderSettings : MediaEncoderSettings
 
     [Display(Name = nameof(Strings.KeyframeRate), Description = nameof(Strings.KeyframeRate_Tip), ResourceType = typeof(Strings), Order = int.MinValue + 3)]
     public IProperty<int> KeyframeRate { get; }
+
+    /// <summary>The dynamic ranges that <see cref="SetDynamicRange"/> can set the encoder to.</summary>
+    public virtual IReadOnlyList<VideoDynamicRange> DynamicRanges => [];
+
+    /// <summary>The dynamic range that the settings come to, or null when they are none of the usual sets.</summary>
+    public virtual VideoDynamicRange? GetDynamicRange() => null;
+
+    /// <summary>Sets the color, and the codec where the range needs another one.</summary>
+    public virtual void SetDynamicRange(VideoDynamicRange range)
+    {
+    }
 }
 

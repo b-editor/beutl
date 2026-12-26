@@ -3,6 +3,7 @@ using Avalonia.Interactivity;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Extensibility;
 using Beutl.Extensions.FFmpeg.Encoding;
+using Beutl.Extensions.FFmpeg.Properties;
 using Beutl.FFmpegIpc;
 using Beutl.FFmpegIpc.Protocol;
 using Beutl.FFmpegIpc.Protocol.Messages;
@@ -81,7 +82,7 @@ internal sealed class PixelFormatEditorViewModel
     {
         // Prepend FFPixelFormat.None ("Auto") to the list.
         _currentFormats = [FFPixelFormat.None, .. formatInfos.Select(f => f.Value)];
-        _currentItems = new EnumItem[] { new("Auto", null, FFPixelFormat.None) }
+        _currentItems = new EnumItem[] { new(Strings.EncoderOptionsAutomatic, null, FFPixelFormat.None) }
             .Concat(formatInfos.Select(f => new EnumItem(f.Name, null, f.Value)))
             .ToArray();
 
@@ -106,7 +107,7 @@ internal sealed class PixelFormatEditorViewModel
     {
         // On error, show only Auto.
         _currentFormats = [FFPixelFormat.None];
-        _currentItems = [new EnumItem("Auto", null, FFPixelFormat.None)];
+        _currentItems = [new EnumItem(Strings.EncoderOptionsAutomatic, null, FFPixelFormat.None)];
         _selectedIndex.Value = 0;
 
         if (_editorRef?.TryGetTarget(out var editor) == true)
