@@ -199,14 +199,28 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
 
             var originalContextTime = context.Time;
             MediaTime? previousDisplayTime = context.DisplayTime;
+            Drawable? previousControllerTarget = context.ControllerTarget;
             Drawable? previousRemappedTarget = context.TimeRemappedTarget;
             bool previousContinuesBeforeStart = context.ContinuesBeforeStart;
+            bool previousWait = context.ControllerStartsBeforeTarget;
+            MediaTime? previousTargetTimeAtStart = context.ControllerTargetTimeAtStart;
             try
             {
                 context.DisplayTime ??= originalContextTime;
+                if (GridOffset > MediaTime.Zero)
+                {
+                    MediaTime targetTimeAtStart = obj.CalculateTargetTime(obj.Start, this, targetDrawable,
+                        out _, out bool startsBeforeTarget);
+                    if (startsBeforeTarget)
+                    {
+                        context.ControllerStartsBeforeTarget = true;
+                        if (context.IsContinuedInputSample)
+                            context.ControllerTargetTimeAtStart = targetTimeAtStart;
+                    }
+                }
                 context.Time = obj.CalculateTargetTime(context.Time, this, targetDrawable,
                     out bool continuesBeforeStart, out bool beforeTargetStart);
-                context.TimeRemappedTarget = targetDrawable;
+                context.ControllerTarget = context.TimeRemappedTarget = targetDrawable;
                 // Counted from the target's own start, what another element holds runs on that element's clock, which
                 // the cut did not move, so what an outer controller or effect continues stops at this one.
                 if (AdjustTimeRange && targetDrawable != null && previousRemappedTarget != null
@@ -236,8 +250,11 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
             {
                 context.Time = originalContextTime;
                 context.DisplayTime = previousDisplayTime;
+                context.ControllerTarget = previousControllerTarget;
                 context.TimeRemappedTarget = previousRemappedTarget;
                 context.ContinuesBeforeStart = previousContinuesBeforeStart;
+                context.ControllerStartsBeforeTarget = previousWait;
+                context.ControllerTargetTimeAtStart = previousTargetTimeAtStart;
             }
         }
 

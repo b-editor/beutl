@@ -3,6 +3,7 @@ using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Engine;
 using Beutl.Graphics;
+using Beutl.Graphics.Effects;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -77,7 +78,7 @@ internal sealed partial class SilenceSplitService(HistoryManager history, Editor
         // splitting. Keep their normal Razor path; built-in media can be prepared without publishing intermediate clips.
         SplitBatch? batch = originals.All(e => e.Objects.All(o => o is not PortalObject
                 && !(o is DrawableTimeController controller && MediaTimeMapping.HasTimeExpression(controller)))
-            && ElementStructureService.OwnedSplittables(e).All(o => (o is SourceSound or SceneSound or SceneDrawable || o.GetType() == typeof(SourceVideo))
+            && ElementStructureService.OwnedSplittables(e).All(o => (o is SourceSound or SceneSound or SceneDrawable or IContinuedInput || o.GetType() == typeof(SourceVideo))
                 && o is not ITimeMappedSource { Speed.HasExpression: true }))
             ? new SplitBatch(scene) : null;
         MediaTime maximumEnd = originals.Max(e => e.Range.End);

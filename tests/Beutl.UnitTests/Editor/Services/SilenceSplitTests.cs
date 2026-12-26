@@ -10,6 +10,7 @@ using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.AudioVisualizers;
+using Beutl.Graphics.Effects;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
@@ -943,6 +944,41 @@ public class SilenceSplitTests
             .ApplyAsync(h.Scene, element, [Range(7, 8), Range(10, 12)], SilenceSplitMode.SplitOnly, false);
 
         Assert.That(adds, Is.EqualTo(addEvents));
+    }
+
+    [Test]
+    public async Task Split_TrailAtNonzeroStart_KeepsTheUncutVideoSamples()
+    {
+        using var h = new SceneHistoryHarness("silence-echo", start: MediaTime.Zero, duration: Seconds(20));
+        var element = h.AddElement(Seconds(5), Seconds(10));
+        var video = CreateGroupedVideo(100);
+        video.FilterEffect.Value = new Echo();
+        element.AddObject(video);
+        h.History.Commit("Setup");
+        var expected = Read();
+        int additions = 0;
+        h.Scene.Children.CollectionChanged += (_, change) =>
+        {
+            if (change.Action == NotifyCollectionChangedAction.Add) additions++;
+        };
+        await new SilenceSplitService(h.History, new Beutl.Configuration.EditorConfig(), _decoders)
+            .ApplyAsync(h.Scene, element, [Range(7, 8)], SilenceSplitMode.SplitOnly, false);
+        Assert.That(h.Scene.Children, Has.Count.EqualTo(3));
+        Assert.That(Read(), Is.EqualTo(expected));
+        Assert.That(additions, Is.EqualTo(1), "Publishing the result raises one collection add event.");
+
+        MediaTime?[][] Read()
+        {
+            using var compositor = TrimTestMedia.CreateCompositor(h.Scene);
+            return Enumerable.Range(210, 240).Select(frame =>
+            {
+                var time = MediaTime.FromFrames(frame, new Rational(30, 1));
+                var resource = (SourceVideo.Resource)compositor.EvaluateGraphics(time).Objects.Single();
+                return ((Echo.Resource)resource.FilterEffect!).TimeSamples.Select(x =>
+                    x.Sample.IsVisible && x.Sample.Resource is SourceVideo.Resource source
+                        ? source.RequestedPosition + source.OffsetPosition : (MediaTime?)null).ToArray();
+            }).ToArray();
+        }
     }
 
     [Test]

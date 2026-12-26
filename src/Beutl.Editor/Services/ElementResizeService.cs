@@ -1,4 +1,7 @@
 ﻿using Beutl.Configuration;
+using Beutl.Engine;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -115,6 +118,32 @@ internal sealed partial class ElementResizeService : IElementResizeService
 
         boxes?.Apply();
         return true;
+    }
+
+    // Roll and slide move the cut while keeping the source in place. A resize moves the source with the edge.
+    private void AdjustHistoryAtCut(Element element, MediaTime delta, IReadOnlyList<SlippableMedia.Target> before)
+    {
+        var owned = ElementStructureService.OwnedSplittables(element);
+        var remaining = owned.OfType<IContinuedInput>().Where(e => e.ContinuedDuration.Value != MediaTime.Zero).ToHashSet();
+        if (remaining.Count == 0) return;
+
+        var after = ElementStructureService.CollectSplitTargets(element, owned, null, _decoders);
+        foreach (var target in before)
+        {
+            if (target.Offset.GetOwnerObject() is Drawable drawable and ISplittable source
+                && after.TryGetValue(source, out var current) && target.IsMappingSupported && current.IsMappingSupported
+                && target.AtMoment(delta) is { } cut && current.AtMoment(MediaTime.Zero) is { } start)
+                Adjust(drawable.FilterEffect.Value, cut.ContextTime(delta) - start.ContextTime(MediaTime.Zero));
+        }
+
+        foreach (var effect in remaining) effect.MoveCut(delta);
+
+        void Adjust(FilterEffect? effect, MediaTime shift)
+        {
+            if (effect is IContinuedInput input && remaining.Remove(input)) input.MoveCut(shift);
+            if (effect != null)
+                foreach (var child in effect.GetNestedEffects()) Adjust(child, shift);
+        }
     }
 
     internal (TimeRange Range, int Layer) PreviewResize(Scene scene, IReadOnlyList<ElementResizeRequest> requests,

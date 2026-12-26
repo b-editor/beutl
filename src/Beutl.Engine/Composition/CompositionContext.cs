@@ -41,12 +41,24 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
 
     internal IReadOnlyList<FilterEffectInputBoundary> InputBoundaries { get; set; } = [];
 
-    // Set while a time controller evaluates its target at a remapped clock, which the target's authored
-    // TimeRange no longer bounds.
+    // Keep the controller target when a nested effect stops continuing its input before the cut.
+    internal Drawable? ControllerTarget { get; set; }
+
+    // The active controller or effect target, which the authored TimeRange no longer bounds.
     internal Drawable? TimeRemappedTarget { get; set; }
 
     // Set while an effect or a time controller reads its drawable at a time before its start that the uncut clip showed.
     internal bool ContinuesBeforeStart { get; set; }
+
+    // A split begins a time controller's target before the target's start, as in a negative offset wait or a cut
+    // inside a frame-rate step, so the split measured the video offset with negative local time clamped.
+    internal bool ControllerStartsBeforeTarget { get; set; }
+
+    // The target time a continued input sample's time controller gives at its own start when it begins the target
+    // before the target's start, where the split measured its offset.
+    internal MediaTime? ControllerTargetTimeAtStart { get; set; }
+
+    internal bool IsContinuedInputSample { get; set; }
 
     // Whether a controller or effect reads obj before its start, as the uncut element did. That holds for the drawable
     // it maps and for what moved with it at the cut. A child anchored in time keeps its own start, even one at the cut,

@@ -11,6 +11,7 @@ using Beutl.Animation;
 using Beutl.Api.Services;
 using Beutl.Engine;
 using Beutl.Extensibility;
+using Beutl.Graphics.Effects;
 using Beutl.Media.Decoding;
 using Beutl.Serialization;
 using Beutl.ViewModels.Dock;
@@ -230,6 +231,9 @@ internal static partial class FormatManifest
             JsonObject json;
             try
             {
+                // These effects omit their history until split. Exercise the saved key without adding it to old projects.
+                if (instance is IContinuedInput effect)
+                    effect.NotifySplitted(true, new MediaTime(1), new MediaTime(-1));
                 json = CoreSerializer.SerializeToJsonObject((ICoreSerializable)instance);
             }
             catch (Exception ex)
