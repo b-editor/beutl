@@ -2,6 +2,7 @@
 using Beutl.Configuration;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensibility;
+using Beutl.Extensions.FFmpeg;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.Graphics.Shapes;
 using Beutl.Media.Encoding;
@@ -63,6 +64,10 @@ internal sealed class ExportPanelHarness : IDisposable
     {
         var encoder = new PanelEncoder();
         TestShell.Extensions.AddExtensions(PackageId, [encoder, new FFmpegControlledEncodingExtension()]);
+        // Whatever FFmpeg this computer has.
+        FFmpegWorkerCodecCache.Set(
+            [CodecRecord.Default, new CodecRecord("libx265", "H.265"), new CodecRecord("prores_ks", "ProRes")],
+            [CodecRecord.Default, new CodecRecord("pcm_s16le", "PCM")]);
         string folder = Path.Combine(TestShell.ProjectRoot(editor), "exports");
         Directory.CreateDirectory(folder);
         // The panel starts as the last export was set, which another test may have left.
@@ -140,6 +145,7 @@ internal sealed class ExportPanelHarness : IDisposable
         // An export that is left would hold the workspace, which the tests share.
         Panel.StopAll();
         TestShell.Extensions.RemoveExtensions(PackageId);
+        FFmpegWorkerCodecCache.Invalidate();
     }
 }
 

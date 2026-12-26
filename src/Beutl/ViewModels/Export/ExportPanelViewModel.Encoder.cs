@@ -1,9 +1,12 @@
-﻿using Beutl.Extensions.FFmpeg.Encoding;
+﻿using System.Text.Json.Nodes;
+using Beutl.Editor.Components.OutputTab;
+using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.FFmpegIpc;
 using Beutl.Media;
 using Beutl.Media.Encoding;
 using Beutl.Models;
 using Beutl.ProjectSystem;
+using Beutl.ViewModels.Tools;
 
 namespace Beutl.ViewModels.Export;
 
@@ -128,8 +131,12 @@ internal sealed partial class ExportPanelViewModel
         }
 
         Give(video.DestinationSize, size);
-        // A preset has all the rest already.
-        if (Purpose.Value == ExportPurpose.Preset) return;
+        // A preset has all the rest already, but for the rate of the sound where it goes by the scene.
+        if (Purpose.Value == ExportPurpose.Preset)
+        {
+            if (!SetsSampleRate(_preset!)) Give(audio.SampleRate, UsualSampleRate);
+            return;
+        }
 
         Give(video.FrameRate, rate);
         if (Purpose.Value is not (ExportPurpose.Gif or ExportPurpose.Editing)) Give(video.Bitrate, (int)Math.Round(videoBits / 1000) * 1000);
@@ -137,8 +144,7 @@ internal sealed partial class ExportPanelViewModel
         if (Purpose.Value == ExportPurpose.YouTube) Give(video.KeyframeRate, Math.Max(1, (int)Math.Round(rate.ToDouble() / 2)));
         else if (video.KeyframeRate.DefaultValue > 0) Give(video.KeyframeRate, Math.Max(1, (int)Math.Round(rate.ToDouble() * 2)));
         Give(audio.Channels, channels);
-        // AAC and MP3 take these two everywhere, and no more than 48 kHz.
-        Give(audio.SampleRate, IsPcm ? Scene.GetSampleRate() : Scene.GetSampleRate() is 22050 or 44100 or 88200 ? 44100 : 48000);
+        Give(audio.SampleRate, UsualSampleRate);
         Give(audio.Bitrate, audio.GetClosestBitrate(audioBits));
         if (video is FFmpegVideoEncoderSettings ffmpegVideo && audio is FFmpegAudioEncoderSettings ffmpegAudio)
             Apply(ffmpegVideo, ffmpegAudio, videoBits);
@@ -158,8 +164,16 @@ internal sealed partial class ExportPanelViewModel
     // From the bit rate that two channels get.
     private static int ForChannels(int stereo, int channels) => stereo * channels / 2;
 
-    // The samples go into the file as they are.
-    private bool IsPcm => Purpose.Value == ExportPurpose.Editing || FileExtension == ".wav";
+    // AAC and MP3 take these two everywhere, and no more than 48 kHz. PCM takes any.
+    private int UsualSampleRate
+        => Purpose.Value == ExportPurpose.Editing || FileExtension == ".wav" ? Scene.GetSampleRate()
+            : Scene.GetSampleRate() is 22050 or 44100 or 88200 ? 44100
+            : 48000;
+
+    private static bool SetsSampleRate(OutputPresetItem preset)
+        => IsSet(OutputViewModel.AppliesFrameSizeAndRatesKey, preset) || IsSet(OutputViewModel.AppliesSampleRateKey, preset);
+
+    private static bool IsSet(string key, OutputPresetItem preset) => preset.Json[key] is JsonValue value && value.TryGetValue(out bool isSet) && isSet;
 
     private void Apply(FFmpegVideoEncoderSettings video, FFmpegAudioEncoderSettings audio, double videoBits)
     {

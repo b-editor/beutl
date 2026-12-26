@@ -32,7 +32,7 @@ public sealed class ExportPanelQueueTests
         {
             Assert.That(panel.IsOpen.Value, Is.False);
             Assert.That(panel.ButtonState.Value, Is.EqualTo(ExportButtonState.Running));
-            Assert.That(panel.ButtonText.Value, Does.StartWith("50%"));
+            Assert.That(panel.ButtonText.Value, Does.StartWith(ExportFormat.Percent(0.5)));
         }
 
         // The queue is what there is to see meanwhile.
@@ -119,6 +119,27 @@ public sealed class ExportPanelQueueTests
         {
             Assert.That(Titles(harness.Panel.ActiveJobs), Is.EqualTo(new[] { "a.mp3", "b.mp3" }));
             Assert.That(harness.Panel.ActiveJobs[0].Item, Is.Not.SameAs(before));
+        }
+    }
+
+    // As on a disk that is full. The files may go to another one.
+    [AvaloniaTest]
+    public async Task A_queue_that_cannot_be_saved_goes_on()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-unsaved");
+        using var notes = new NotificationCapture(TestShell.Notifications);
+        Directory.CreateDirectory(Path.Combine(TestShell.ProjectRoot(harness.Editor), Beutl.Editor.EditorConstants.BeutlFolder, "output-profile.json"));
+        await harness.AddSoundAsync("a.mp3");
+        await harness.AddSoundAsync("b.mp3");
+
+        harness.Panel.ExportAll();
+        await harness.WaitUntilIdleAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(harness.Encoder.Encoded.Select(file => file.File), Is.EqualTo(new[] { "a.mp3", "b.mp3" }));
+            Assert.That(harness.Panel.PastJobs.Select(job => job.IsCompleted.Value), Is.EqualTo(new[] { true, true }));
+            Assert.That(notes.All.Select(note => note.Title), Does.Contain(ExportStrings.Title));
         }
     }
 
@@ -472,7 +493,7 @@ public sealed class ExportPanelQueueTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(panel.Others.Select(other => other.Title), Is.EqualTo(new[] { "next.scene - trailer.mp4", "clip.mp4" }));
-            Assert.That((panel.ButtonState.Value, panel.ButtonText.Value), Is.EqualTo((ExportButtonState.Running, "60%")));
+            Assert.That((panel.ButtonState.Value, panel.ButtonText.Value), Is.EqualTo((ExportButtonState.Running, ExportFormat.Percent(0.6))));
             Assert.That(panel.IsQueueEmpty.Value, Is.False);
             Assert.That(panel.ActiveJobs, Is.Empty);
         }

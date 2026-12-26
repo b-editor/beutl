@@ -30,6 +30,9 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     /// </summary>
     internal const string AppliesFrameSizeAndRatesKey = "AppliesFrameSizeAndRates";
 
+    // The key of a preset that sets the sample rate, and leaves the frames to the scene.
+    internal const string AppliesSampleRateKey = "AppliesSampleRate";
+
     private const string VideoSettingsKey = "VideoSettings";
     private const string AudioSettingsKey = "AudioSettings";
 
@@ -593,6 +596,8 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         bool appliesFrameSizeAndRates = applyingPreset
             && json.TryGetPropertyValueAsJsonValue(AppliesFrameSizeAndRatesKey, out bool applies)
             && applies;
+        bool appliesSampleRate = appliesFrameSizeAndRates
+            || (applyingPreset && json.TryGetPropertyValueAsJsonValue(AppliesSampleRateKey, out bool appliesRate) && appliesRate);
 
         // Selecting an encoder above also creates the current video/audio settings.
         if (json.TryGetPropertyValue(VideoSettingsKey, out JsonNode? videoNode)
@@ -617,7 +622,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             if (applyingPreset)
             {
                 TryPopulate(() => EncoderSettingsJson.PopulateAudioPreset(
-                    audioSettings, audioObj, appliesFrameSizeAndRates));
+                    audioSettings, audioObj, appliesSampleRate));
             }
             else
             {

@@ -29,6 +29,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
     private readonly EditViewModel _editor;
     private readonly OutputService _service;
     private readonly OutputQueue _queue;
+    private readonly INotificationService _notifications;
     private readonly SerialDisposable _edits;
     private bool _isRestored;
     private bool _isDisposed;
@@ -36,7 +37,8 @@ internal sealed partial class ExportPanelViewModel : IDisposable
     public ExportPanelViewModel(EditViewModel editor)
     {
         _editor = editor;
-        _queue = new OutputQueue(editor.GetRequiredService<IOutputRunHost>(), editor.GetRequiredService<INotificationService>());
+        _notifications = editor.GetRequiredService<INotificationService>();
+        _queue = new OutputQueue(editor.GetRequiredService<IOutputRunHost>(), _notifications);
         _service = new OutputService(editor);
         _edits = new SerialDisposable().DisposeWith(_disposables);
         _draftChanges = new SerialDisposable().DisposeWith(_disposables);
@@ -192,7 +194,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
         _isDisposed = true;
         _queue.StopWaiting();
         _disposables.Dispose();
-        if (_isRestored) _service.SaveItems();
+        if (_isRestored) SaveEntries(_service.SaveItems);
         Thumbnail.Dispose();
         Details.Value?.Dispose();
         Draft.Value?.Dispose();

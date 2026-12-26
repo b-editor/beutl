@@ -20,6 +20,7 @@ internal sealed class ExportThumbnail(EditViewModel editor) : IDisposable
     private readonly ILogger _logger = Log.CreateLogger<ExportThumbnail>();
     // Used on the render thread only.
     private SceneRenderer? _renderer;
+    private PixelSize _rendererSize;
     private (MediaTime Time, PixelSize Output, FrameFitMode Fit)? _wanted;
     private bool _isDrawing;
     private bool _isTaken;
@@ -57,12 +58,19 @@ internal sealed class ExportThumbnail(EditViewModel editor) : IDisposable
         try
         {
             Scene scene = editor.Scene;
-            float scale = Math.Min(1, Width / Math.Max(1, scene.FrameSize.Value.Width));
+            PixelSize size = scene.FrameSize.Value;
+            float scale = Math.Min(1, Width / Math.Max(1, size.Width));
             FontManager fonts = editor.GetRequiredService<FontManager>();
             DecoderRegistry decoders = editor.GetRequiredService<DecoderRegistry>();
             using Bitmap picture = await RenderThread.Dispatcher.InvokeAsync(() =>
             {
-                _renderer ??= ExportRendererFactory.Create(scene, fonts, decoders, scale);
+                if (_renderer is null || _rendererSize != size)
+                {
+                    _renderer?.Dispose();
+                    _renderer = ExportRendererFactory.Create(scene, fonts, decoders, scale);
+                    _rendererSize = size;
+                }
+
                 _renderer.Render(_renderer.Compositor.EvaluateGraphics(time));
                 using Bitmap frame = _renderer.Snapshot();
                 using Bitmap shown = frame.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);

@@ -3,6 +3,7 @@ using Beutl.Configuration;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.Media;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Beutl.ViewModels.Tools;
 using Reactive.Bindings;
 
@@ -258,7 +259,7 @@ internal sealed partial class ExportPanelViewModel
         ExportPurpose.Audio => s_audioTypes[Math.Min(Option(TypeChoice), s_audioTypes.Length - 1)],
         ExportPurpose.Gif => ".gif",
         ExportPurpose.Editing => ".mov",
-        ExportPurpose.Preset => _preset?.Json[FileExtensionKey]?.GetValue<string>() ?? ".mp4",
+        ExportPurpose.Preset => _preset?.Json[OutputPresetService.FileExtensionKey]?.GetValue<string>() ?? ".mp4",
         _ => ".mp4",
     };
 
@@ -428,10 +429,11 @@ internal sealed partial class ExportPanelViewModel
         return new PixelSize(Even(scene.Width * scale), Even(scene.Height * scale));
     }
 
+    // For a GIF, which takes odd sizes too.
     private PixelSize ScaleToWidth(int width)
     {
         PixelSize scene = Scene.FrameSize.Value;
-        return new PixelSize(Even(width), Even((double)width * scene.Height / Math.Max(1, scene.Width)));
+        return new PixelSize(width, Math.Max(1, (int)Math.Round((double)width * scene.Height / Math.Max(1, scene.Width))));
     }
 
     private static int Even(double value) => Math.Max(2, (int)Math.Round(value / 2) * 2);

@@ -156,7 +156,7 @@ internal sealed partial class ExportPanelViewModel
         _queue.Remove(item);
         if (!_service.Items.Remove(item)) return;
 
-        _service.SaveItems();
+        SaveEntries(_service.SaveItems);
         Discard(item);
         UpdateButton();
     }
@@ -171,7 +171,21 @@ internal sealed partial class ExportPanelViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "An output failed to clean up.");
-            _editor.GetRequiredService<INotificationService>().ShowError(ExportStrings.Title, ex.Message);
+            _notifications.ShowError(ExportStrings.Title, ex.Message);
+        }
+    }
+
+    // The exports go on when their list cannot be saved, as on a disk that is full.
+    private void SaveEntries(Action save)
+    {
+        try
+        {
+            save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(ex, "The export queue could not be saved.");
+            _notifications.ShowError(ExportStrings.Title, ex.Message);
         }
     }
 
@@ -208,7 +222,7 @@ internal sealed partial class ExportPanelViewModel
         foreach (OutputProfileItem other in replaced) Remove(other);
 
         if (item.Context is OutputViewModel && FindJob(item) is { HasPicture.Value: true } job) job.Image.Value = Thumbnail.Take();
-        _service.SaveItems();
+        SaveEntries(_service.SaveItems);
     }
 
     private static bool WritesTo(OutputProfileItem item, string? file)
@@ -226,12 +240,12 @@ internal sealed partial class ExportPanelViewModel
     {
         if (_isDisposed)
         {
-            _service.SaveItemsUnlessChanged();
+            SaveEntries(_service.SaveItemsUnlessChanged);
             _service.Dispose();
             return;
         }
 
-        _service.SaveItems();
+        SaveEntries(_service.SaveItems);
         LearnSpeed(item);
         UpdateJobs();
         // One that was stopped needs no word, and neither does one that ended before the user's eyes.

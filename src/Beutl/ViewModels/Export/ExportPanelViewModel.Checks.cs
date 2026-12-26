@@ -59,7 +59,7 @@ internal sealed partial class ExportPanelViewModel
         }
 
         string container = Path.GetExtension(controller.OutputFile).TrimStart('.').ToUpperInvariant();
-        var parts = new List<string> { container == "M4A" ? "AAC" : container };
+        var parts = new List<string> { container == "M4A" && DescribeAudioCodec(controller) is { } codec ? codec : container };
         if (Purpose.Value == ExportPurpose.Gif)
         {
             VideoEncoderSettings video = controller.VideoSettings;
@@ -69,7 +69,7 @@ internal sealed partial class ExportPanelViewModel
         }
         else
         {
-            if (controller.IsVideoEnabled) DescribeVideo(parts, controller.VideoSettings);
+            if (controller.IsVideoEnabled) DescribeVideo(parts, controller);
             if (controller.IsAudioEnabled) DescribeAudio(parts, controller);
             if (controller.IsVideoEnabled) parts.Add(DescribeColor(controller.VideoSettings));
         }
@@ -83,9 +83,10 @@ internal sealed partial class ExportPanelViewModel
         TimeText.Value = Estimate(draft) is { } time ? string.Format(ExportStrings.EstimatedTime, ExportFormat.About(ExportFormat.Time(time))) : "";
     }
 
-    private static void DescribeVideo(List<string> parts, VideoEncoderSettings video)
+    private static void DescribeVideo(List<string> parts, EncodingController controller)
     {
-        parts.Add(DescribeVideoCodec(video));
+        VideoEncoderSettings video = controller.VideoSettings;
+        if (DescribeVideoCodec(controller) is { } codec) parts.Add(codec);
         if (VideoRate(video) is { } rate) parts.Add(ExportFormat.About(ExportFormat.BitRate(rate)));
         else if (video is FFmpegVideoEncoderSettings && !video.IsUsed(video.Bitrate)) parts.Add("CRF");
     }
@@ -96,7 +97,8 @@ internal sealed partial class ExportPanelViewModel
         string rate = ExportFormat.BitRate(AudioRate(controller));
         if (Purpose.Value != ExportPurpose.Audio)
         {
-            parts.Add(IsPcm ? "PCM" : $"AAC {rate}");
+            string? codec = DescribeAudioCodec(controller);
+            parts.Add(codec is null ? rate : HasBitRate(controller) ? $"{codec} {rate}" : codec);
             return;
         }
 
@@ -110,21 +112,61 @@ internal sealed partial class ExportPanelViewModel
             : video.DynamicRanges.Count > 0 ? ExportStrings.CustomColor
             : ExportFormat.Color(VideoDynamicRange.Sdr);
 
-    // The settings of each encoder have a codec of their own, under the same name.
-    private static string DescribeVideoCodec(VideoEncoderSettings video)
+    // The settings of each encoder have a codec of their own. AVFoundation calls that of the sound a format.
+    private static string ReadCodec(MediaEncoderSettings settings)
     {
-        object? codec = video.Properties.FirstOrDefault(property => property.Name == "Codec")?.Value;
+        object? codec = (settings.Properties.FirstOrDefault(property => property.Name == "Codec")
+                         ?? settings.Properties.FirstOrDefault(property => property.Name == "Format"))?.Value;
         string name = codec is CodecRecord record ? record.Name : codec?.ToString() ?? "";
+        return name is "Default" or "Auto" ? "" : name;
+    }
+
+    // Null when the file decides it, and has none that every encoder agrees on.
+    private static string? DescribeVideoCodec(EncodingController controller)
+    {
+        string name = ReadCodec(controller.VideoSettings);
         return name.ToLowerInvariant() switch
         {
+            "" => EndingOf(controller) switch
+            {
+                ".mp4" or ".m4v" or ".mov" or ".mkv" => "H.264",
+                ".webm" => "VP9",
+                _ => null,
+            },
             var known when known.Contains("265") || known.Contains("hevc") => "HEVC",
-            var known when known.Contains("prores") => IsProRes4444(video) ? "ProRes 4444" : "ProRes 422",
+            var known when known.Contains("prores") => IsProRes4444(controller.VideoSettings) ? "ProRes 4444" : "ProRes 422",
             var known when known.Contains("av1") => "AV1",
             var known when known.Contains("vp9") => "VP9",
-            var known when known.Contains("264") || known is "" or "default" or "auto" => "H.264",
+            var known when known.Contains("264") => "H.264",
             _ => name,
         };
     }
+
+    private static string? DescribeAudioCodec(EncodingController controller)
+    {
+        string name = ReadCodec(controller.AudioSettings);
+        return name.ToLowerInvariant() switch
+        {
+            "" => EndingOf(controller) switch
+            {
+                ".mp4" or ".m4v" or ".mov" or ".m4a" => "AAC",
+                ".mp3" => "MP3",
+                ".wav" => "PCM",
+                ".webm" => "Opus",
+                _ => null,
+            },
+            "float" => "PCM",
+            "alac" or "applelossless" => "Apple Lossless",
+            "mpeglayer3" => "MP3",
+            var known when known.Contains("pcm") => "PCM",
+            var known when known.Contains("aac") => "AAC",
+            var known when known.Contains("mp3") => "MP3",
+            var known when known.Contains("opus") => "Opus",
+            _ => name.ToUpperInvariant(),
+        };
+    }
+
+    private static string EndingOf(EncodingController controller) => Path.GetExtension(controller.OutputFile).ToLowerInvariant();
 
     private static bool IsProRes4444(VideoEncoderSettings video)
         => video is FFmpegVideoEncoderSettings ffmpeg
@@ -141,10 +183,14 @@ internal sealed partial class ExportPanelViewModel
     private static double? VideoRate(VideoEncoderSettings video)
         => ProResRate(video) ?? (video.IsUsed(video.Bitrate) && video.Bitrate.Value > 0 ? video.Bitrate.Value : null);
 
-    private double AudioRate(EncodingController controller)
+    // What loses nothing has none, and takes about as much as its samples.
+    private static bool HasBitRate(EncodingController controller)
+        => controller.AudioSettings.IsUsed(controller.AudioSettings.Bitrate) && EndingOf(controller) != ".wav";
+
+    private static double AudioRate(EncodingController controller)
     {
         AudioEncoderSettings audio = controller.AudioSettings;
-        return IsPcm ? audio.SampleRate.Value * 16d * audio.Channels.Value : audio.GetClosestBitrate(audio.Bitrate.Value);
+        return HasBitRate(controller) ? audio.GetClosestBitrate(audio.Bitrate.Value) : audio.SampleRate.Value * 16d * audio.Channels.Value;
     }
 
     private double? EstimateBytes(EncodingController controller)

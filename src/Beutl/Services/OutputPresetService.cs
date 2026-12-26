@@ -14,6 +14,9 @@ public sealed class OutputPresetService : IOutputPresetStore
     // color among its details say the same, so they are kept in the file for those versions and not offered.
     private static readonly string[] s_formerDefaults = ["High Quality", "Medium Quality", "Low Quality", "HDR10 (PQ)", "HLG"];
 
+    // The key that the export panel gives to every preset that it saves.
+    internal const string FileExtensionKey = "FileExtension";
+
     internal const string FileName = "output-presets.json";
 
     public static readonly OutputPresetService Instance = new();
@@ -58,8 +61,9 @@ public sealed class OutputPresetService : IOutputPresetStore
 
     public ICoreList<OutputPresetItem> Items => _items;
 
-    // Whether an earlier version of Beutl made the preset, and not the user.
-    internal static bool IsBuiltIn(OutputPresetItem item) => item.PresetKey is not null || s_formerDefaults.Contains(item.Name.Value);
+    // Whether an earlier version of Beutl made the preset, and not the user, who may give the same names.
+    internal static bool IsBuiltIn(OutputPresetItem item)
+        => item.PresetKey is not null || (s_formerDefaults.Contains(item.Name.Value) && !item.Json.ContainsKey(FileExtensionKey));
 
     // Raised after SaveItems wrote the presets, which every edit of the user's ends with: the view changes Items and
     // then saves. Settings sync (#5191) finds the edit from it; ReplaceEntries does not raise it.

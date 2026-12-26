@@ -168,6 +168,23 @@ public sealed class ExportPanelSettingsTests
         Assert.That(harness.Panel.Summary.Value, Does.Contain("AAC 192 kbps"));
     }
 
+    // An ending that is typed goes to FFmpeg, which has a codec of its own for some.
+    [AvaloniaTest]
+    [TestCase("movie.webm", null, null, "WEBM · VP9 · about 8 Mbps · Opus 192 kbps · SDR")]
+    [TestCase("movie.mkv", null, null, "MKV · H.264 · about 8 Mbps · 192 kbps · SDR")]
+    [TestCase("movie.mkv", "libx265", "flac", "MKV · HEVC · about 8 Mbps · FLAC 192 kbps · SDR")]
+    [TestCase("movie.mov", "prores_ks", "pcm_s16le", "MOV · ProRes 422 · about 147 Mbps · PCM · SDR")]
+    [TestCase("movie.wmv", null, null, "WMV · about 8 Mbps · 192 kbps · SDR")]
+    public async Task The_line_names_the_codecs_that_the_file_gets(string file, string? video, string? audio, string line)
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("panel-line");
+        harness.Panel.FileName.Value = file;
+        if (video is not null) ((FFmpegVideoEncoderSettings)harness.Video).Codec.Value = new CodecRecord(video, video);
+        if (audio is not null) ((FFmpegAudioEncoderSettings)harness.Audio).Codec.Value = new CodecRecord(audio, audio);
+
+        Assert.That(harness.Panel.Summary.Value, Is.EqualTo(line));
+    }
+
     [AvaloniaTest]
     public async Task A_vertical_video_crops_the_scene_or_shows_all_of_it()
     {
@@ -253,7 +270,7 @@ public sealed class ExportPanelSettingsTests
         {
             Assert.That(Path.GetExtension(harness.Panel.FileName.Value), Is.EqualTo(".gif"));
             Assert.That(harness.Panel.Draft.Value.SelectedEncoder.Value, Is.InstanceOf<FFmpegControlledEncodingExtension>());
-            Assert.That((harness.Video.DestinationSize.Value, harness.Video.FrameRate.Value), Is.EqualTo((new PixelSize(720, 404), new Rational(10))));
+            Assert.That((harness.Video.DestinationSize.Value, harness.Video.FrameRate.Value), Is.EqualTo((new PixelSize(720, 405), new Rational(10))));
         }
     }
 
@@ -521,6 +538,22 @@ public sealed class ExportPanelSettingsTests
 
     // Those that no one chose start over with the scene.
     [AvaloniaTest]
+    public async Task The_picture_has_the_shape_that_the_scene_has_now()
+    {
+        TestGpu.RequireAnyDevice();
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("panel-picture", width: 160, height: 90);
+        await WaitForPictureAsync(new PixelSize(160, 90));
+
+        harness.Scene.FrameSize.Value = new PixelSize(90, 160);
+
+        await WaitForPictureAsync(new PixelSize(90, 160));
+
+        Task WaitForPictureAsync(PixelSize size) => HeadlessTestHelpers.WaitUntilAsync(
+            () => harness.Panel.Thumbnail.Image.Value is { } image && (image.Size.Width, image.Size.Height) == (size.Width, size.Height),
+            TimeSpan.FromSeconds(20), $"There is no picture of {size}.");
+    }
+
+    [AvaloniaTest]
     public async Task The_settings_follow_a_scene_that_gets_another_size_and_rate()
     {
         using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("panel-scene");
@@ -639,6 +672,7 @@ public sealed class ExportPanelSettingsTests
         {
             harness.Panel.ShowDetails();
             Field<ExportTextFieldViewModel>(harness.Panel.Details.Value!.Video, ExportStrings.Bitrate).Text.Value = "33";
+            harness.Audio.SampleRate.Value = 44100;
             harness.Panel.SavePreset(" Archive ");
             await harness.SettleAsync();
             using (Assert.EnterMultipleScope())
@@ -654,7 +688,7 @@ public sealed class ExportPanelSettingsTests
             Assert.That((harness.Panel.Presets.Selected.Value?.Text, harness.Video.Bitrate.Value), Is.Not.EqualTo(("Archive", 33_000_000)));
             Choose(harness, "Archive");
             await harness.SettleAsync();
-            Assert.That(harness.Video.Bitrate.Value, Is.EqualTo(33_000_000));
+            Assert.That((harness.Video.Bitrate.Value, harness.Audio.SampleRate.Value), Is.EqualTo((33_000_000, 44100)));
 
             // Under the same name it takes the place of the one before.
             harness.Panel.ShowDetails();
@@ -674,6 +708,31 @@ public sealed class ExportPanelSettingsTests
                 Assert.That(presets.Items, Is.EquivalentTo(before));
                 Assert.That(harness.Panel.Purpose.Value, Is.EqualTo(ExportPurpose.Mp4));
             }
+        }
+        finally
+        {
+            foreach (OutputPresetItem item in presets.Items.Except(before).ToArray()) presets.Items.Remove(item);
+            presets.SaveItems();
+        }
+    }
+
+    // The scene of another project can have another size and rate, which the preset leaves to it.
+    [AvaloniaTest]
+    public async Task A_preset_goes_by_the_scene_but_for_what_was_set()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("panel-preset-scene");
+        var presets = (IOutputPresetStore)harness.Editor.GetService(typeof(IOutputPresetStore))!;
+        OutputPresetItem[] before = [.. presets.Items];
+        try
+        {
+            // An earlier version had a preset of this name, which is not offered.
+            harness.Panel.SavePreset("HLG");
+            harness.Scene.FrameSize.Value = new PixelSize(1280, 720);
+            await WaitForSceneAsync(harness);
+            Choose(harness, ExportStrings.NoPreset);
+            Choose(harness, "HLG");
+
+            Assert.That((harness.Video.DestinationSize.Value, harness.Audio.SampleRate.Value), Is.EqualTo((new PixelSize(1280, 720), 48000)));
         }
         finally
         {

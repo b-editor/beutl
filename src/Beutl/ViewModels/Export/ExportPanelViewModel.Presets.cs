@@ -12,8 +12,6 @@ namespace Beutl.ViewModels.Export;
 // The presets that the user saved from the page of details. One is chosen in place of a purpose.
 internal sealed partial class ExportPanelViewModel
 {
-    private const string FileExtensionKey = "FileExtension";
-
     // Stands for none in the list.
     private static readonly object s_noPreset = new();
 
@@ -69,10 +67,12 @@ internal sealed partial class ExportPanelViewModel
         OutputPresetItem item = OutputPresetItem.CreateFromContext(Draft.Value, name);
         JsonObject json = item.Json;
         json.Remove(nameof(OutputViewModel.DestinationFile));
-        json[FileExtensionKey] = Path.GetExtension(controller.OutputFile);
+        json[OutputPresetService.FileExtensionKey] = Path.GetExtension(controller.OutputFile);
         VideoEncoderSettings video = controller.VideoSettings;
         if (video.DestinationSize.Value != Scene.FrameSize.Value || video.FrameRate.Value != Scene.GetFrameRate())
             json[OutputViewModel.AppliesFrameSizeAndRatesKey] = true;
+        // It goes by the scene otherwise.
+        if (controller.AudioSettings.SampleRate.Value != UsualSampleRate) json[OutputViewModel.AppliesSampleRateKey] = true;
 
         if (OwnPresets().FirstOrDefault(other => other.Name.Value == name) is { } same) _presetStore.Items[_presetStore.Items.IndexOf(same)] = item;
         else _presetStore.Items.Add(item);
