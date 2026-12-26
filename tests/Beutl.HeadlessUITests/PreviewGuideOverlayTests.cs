@@ -313,8 +313,10 @@ public class PreviewGuideOverlayTests
             window.MouseMove(press + new Point(34, 0), RawInputModifiers.LeftMouseButton);
             Assert.That((opacity.Value, opacity.Text), Is.EqualTo((100d, "100")), "dragged");
             window.MouseMove(press + new Point(24, 0), RawInputModifiers.LeftMouseButton);
-            window.MouseUp(press + new Point(24, 0), MouseButton.Left);
             Assert.That(opacity.Value, Is.LessThan(100), "dragged back");
+            window.MouseMove(press + new Point(64, 0), RawInputModifiers.LeftMouseButton);
+            Assert.That((opacity.Value, opacity.Text), Is.EqualTo((100d, "100")), "dragged past the end in one step");
+            window.MouseUp(press + new Point(64, 0), MouseButton.Left);
 
             ToggleSwitch toggle = view.FindControl<ToggleSwitch>("GuidesToggle")!;
             toggle.IsChecked = false;
