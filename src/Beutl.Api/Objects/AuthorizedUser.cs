@@ -26,6 +26,12 @@ public class AuthenticatedUser(
 
     public AsyncLock Lock => clients.Lock;
 
+    // Set once this session has read or saved user.json.
+    internal bool HasSavedFile { get; set; }
+
+    // Set when this session ends because another process signed out.
+    internal bool SignedOutElsewhere { get; set; }
+
     public ValueTask RefreshAsync(
         CancellationToken cancellationToken,
         bool force = false)
