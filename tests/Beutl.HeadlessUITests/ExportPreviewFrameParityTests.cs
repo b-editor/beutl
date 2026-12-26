@@ -27,6 +27,31 @@ public sealed class ExportPreviewFrameParityTests
     private static readonly Color[] s_colors = [Colors.Red, Colors.Lime, Colors.Blue];
 
     [AvaloniaTest]
+    public async Task Saved_frame_matches_the_preview_at_a_cut(
+        [ValueSource(nameof(s_rates))] string rateText, [Values(2.3, 2.5, 2.7, 3.0)] double position)
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("save-frame-cut", 16, 16);
+        Rational rate = Rational.Parse(rateText, CultureInfo.InvariantCulture);
+        editor.Scene.FrameRate.Value = rate;
+        MediaTime cut = MediaTime.FromFrames(3, rate);
+        await AddRectAsync(editor, Colors.Red, MediaTime.Zero, cut);
+        await AddRectAsync(editor, Colors.Lime, cut, cut);
+        var playhead = new MediaTime((long)Math.Round(MediaTime.FromFrames(1, rate).Flicks * position));
+
+        int preview = await PreviewAsync(editor, playhead);
+        using Bitmap saved = await editor.Player.DrawFrameAtScale(1f);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(preview, Is.EqualTo(position < 2.5 ? 0 : 1));
+            Assert.That(Center(saved), Is.EqualTo(preview));
+            Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(playhead));
+        });
+    }
+
+    [AvaloniaTest]
     public async Task Export_and_preview_draw_the_same_element_on_each_frame([ValueSource(nameof(s_rates))] string rateText)
     {
         TestGpu.RequireAnyDevice();

@@ -12,6 +12,39 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class HtmlOutputPreparationTests
 {
+    [AvaloniaTest]
+    public async Task Saving_the_nearest_frame_prepares_an_HTML_element_starting_on_that_frame()
+    {
+        TestGpu.RequireAnyDevice();
+        string page = Directory.CreateTempSubdirectory("html-save-cut-").FullName;
+        File.WriteAllText(Path.Combine(page, "index.html"), "<!doctype html><html><body></body></html>");
+        var browser = new RecordingBrowser();
+        await TestReset.ResetShellAsync();
+        IHtmlPageProvider? previous = TestShell.Decoders.HtmlPages;
+        TestShell.Decoders.HtmlPages = browser;
+        try
+        {
+            EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("html-save-cut");
+            editor.Scene.FrameRate.Value = new Rational(30, 1);
+            await TestShell.AddElementAsync(
+                editor, () => new HtmlClip { Source = { Value = HtmlSource.Open(page) } }, MediaTime.FromSeconds(0.1), MediaTime.FromSeconds(1));
+            editor.Player.CurrentFrame.Value = MediaTime.FromSeconds(0.09);
+            HeadlessTestHelpers.Settle();
+            browser.Clear();
+
+            using Bitmap frame = await editor.Player.DrawFrameAtScale(2f);
+
+            // Frame 3 is time zero on the page. Only the saved frame draws at twice the scale.
+            Assert.That(browser.Events, Does.Contain("prepare asked"));
+            Assert.That(browser.Draws.Where(draw => draw.Scale == 2f).Select(draw => draw.Seconds), Is.EqualTo(new[] { 0.0 }));
+        }
+        finally
+        {
+            TestShell.Decoders.HtmlPages = previous;
+            Directory.Delete(page, recursive: true);
+        }
+    }
+
     // A frame that is saved is an output: the page it draws is not left empty for want of the browser, which is downloaded meanwhile.
     [AvaloniaTest]
     public async Task Saving_a_frame_waits_for_the_browser_before_it_draws_the_page_of_an_HTML_clip()

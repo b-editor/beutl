@@ -143,7 +143,8 @@ public partial class PlayerViewModel
                 || EditViewModel.Renderer.Value is not { IsDisposed: false, IsGraphicsRendering: false } renderer)
                 return null;
 
-            MediaTime playhead = CurrentFrame.Value;
+            // Match the nearest frame shown in the preview.
+            MediaTime playhead = CurrentFrame.Value.RoundToFrame(GetFrameRate(), MidpointRounding.AwayFromZero);
             if ((ReadCachedVisibleFrame(renderer, playhead) ?? DrawVisibleFrame(renderer, playhead)) is { } frame)
                 return frame;
 
@@ -213,10 +214,9 @@ public partial class PlayerViewModel
     {
         await Pause();
 
-        // The frame that was asked for is the one at the playhead now. The wait below can last as long as a download, and the person can
-        // seek meanwhile: what is saved is still this frame.
+        // Capture the nearest frame shown in the preview before the browser wait, since the user may seek meanwhile.
         Scene scene = Scene ?? throw new Exception("Scene is null.");
-        MediaTime time = CurrentFrame.Value;
+        MediaTime time = CurrentFrame.Value.RoundToFrame(GetFrameRate(), MidpointRounding.AwayFromZero);
 
         // The saved frame does not leave an HTML page empty for want of its browser: it waits for it here, off the render thread, which the
         // preview draws on, and not while the browser is downloaded.
