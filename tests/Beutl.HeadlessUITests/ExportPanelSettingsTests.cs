@@ -8,6 +8,7 @@ using Beutl.FFmpegIpc;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Encoding;
+using Beutl.Media.Source;
 using Beutl.Models;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels.Export;
@@ -338,6 +339,24 @@ public sealed class ExportPanelSettingsTests
             Assert.That(forX, Is.EqualTo("panel-name X.mp4"));
             Assert.That(harness.Panel.FileName.Value, Is.EqualTo("Trailer.mp3"));
         }
+    }
+
+    [AvaloniaTest]
+    public async Task A_name_that_the_panel_makes_is_never_that_of_media_in_the_scene()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("panel-media");
+        string before = harness.Panel.FileName.Value;
+        harness.Panel.Close();
+        await TestShell.AddElementAsync(harness.Editor, () =>
+        {
+            var source = new VideoSource();
+            source.ReadFrom(new Uri(harness.PathOf(before)));
+            return new Graphics.SourceVideo { Source = { Value = source } };
+        }, MediaTime.Zero, MediaTime.FromSeconds(5));
+
+        await harness.OpenPanelAsync();
+
+        Assert.That((before, harness.Panel.FileName.Value), Is.EqualTo(("panel-media.mp4", "panel-media 2.mp4")));
     }
 
     // Letter by letter, and after everything was deleted. It gets the ending of the format, as in the dialogs of the systems.

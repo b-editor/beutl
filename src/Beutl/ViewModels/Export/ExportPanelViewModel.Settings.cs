@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using Beutl.Configuration;
+using Beutl.Editor;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.Media;
 using Beutl.ProjectSystem;
@@ -232,7 +233,7 @@ internal sealed partial class ExportPanelViewModel
                 .Select(_ => Unit.Default);
     }
 
-    // One that the queue still has to write is not taken twice.
+    // One that the queue still has to write is not taken twice, nor that of media in the scene, which the export would replace.
     private string CreateName()
     {
         string file = Path.GetFileNameWithoutExtension(Scene.Uri!.LocalPath);
@@ -249,7 +250,9 @@ internal sealed partial class ExportPanelViewModel
             ExportPurpose.Editing => $"{name} {ExportStrings.Purpose_Editing}",
             _ => name,
         };
-        return NumberName(name, FileExtension, FindQueuedFiles().Contains);
+        HashSet<string> taken = FindQueuedFiles();
+        taken.UnionWith(ExportSourceValidator.CollectRenderableSources(Scene, SceneRange));
+        return NumberName(name, FileExtension, taken.Contains);
     }
 
     // The name itself while it is free, and with the first number that is otherwise.
