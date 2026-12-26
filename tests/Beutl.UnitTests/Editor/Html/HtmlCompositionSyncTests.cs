@@ -5541,16 +5541,28 @@ public sealed class HtmlCompositionSyncTests
         }
     }
 
+    // Where it was duplicated, the sound is taken along by the duplicate once the first picture is deleted, and goes back when undo brings that back.
     [Test]
-    public void The_sound_of_a_video_is_its_first_pictures_again_when_the_paste_of_another_is_undone()
+    public void The_sound_of_a_video_is_its_first_pictures_again_when_the_paste_of_another_is_undone([Values] bool isDuplicated)
     {
         HtmlCompositionSync sync = PlaceMedia();
         Element picture = At("demo"), sound = At("demo (audio)");
         _scene.Groups.Clear();
+        int layer = picture.ZIndex.Value + 3;
         using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
         _host.History = history.History;
-        _scene.RemoveChild(picture);
-        Paste(picture, 0, layer: picture.ZIndex.Value + 3);
+        if (isDuplicated)
+        {
+            Paste(picture, 0, layer: layer);
+            history.History.Commit();
+            _scene.RemoveChild(picture);
+        }
+        else
+        {
+            _scene.RemoveChild(picture);
+            Paste(picture, 0, layer: layer);
+        }
+
         history.History.Commit();
 
         history.History.Undo();
@@ -5558,6 +5570,53 @@ public sealed class HtmlCompositionSyncTests
         sync.Reconcile(_media);
 
         Assert.That((TimeOf(picture), TimeOf(sound)), Is.EqualTo(((5d, 4d), (5d, 4d))));
+    }
+
+    // The sound of the deleted picture comes after the pasted one's own, though it starts with the pasted picture and plays the same part.
+    [Test]
+    public void A_pasted_picture_and_sound_stay_together_beside_the_sound_of_a_deleted_picture()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        int layer = picture.ZIndex.Value + 3;
+        Element pasted = Paste(picture, 0, layer: layer);
+        Element pastedSound = Paste(sound, 0, layer: layer + 1);
+        sync.Flush();
+        _scene.RemoveChild(picture);
+        sync.Flush();
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), DemoTimes, Timing(5, 4)));
+        sync.Reconcile(_media);
+
+        Assert.That((TimeOf(pasted), TimeOf(pastedSound), TimeOf(sound)), Is.EqualTo(((5d, 4d), (5d, 4d), (0d, 4d))));
+    }
+
+    // The lock says that the sound was following the file, which nothing else remembers once the scene is opened again.
+    [Test]
+    public void A_locked_sound_goes_on_being_the_one_that_follows_after_the_scene_is_opened_again()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        int layer = picture.ZIndex.Value + 3;
+        Element[] copy = [Paste(picture, 5, layer: layer), Paste(sound, 5, layer: layer + 1)];
+        // Of two pictures that nothing else tells apart, the one that is named for the clip is the one that follows.
+        copy[0].Name.Value = "demo 2";
+        sync.Flush();
+        sound.IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), DemoTimes, Timing(5, 4)));
+        sync.Reconcile(_media);
+        Guid[] copied = [.. copy.Select(element => element.Id.Value)];
+        Array.ForEach(copy, element => element.Uri = _host.GetElementUri(element));
+        SaveAndReload();
+        sync = Follow();
+
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), Timing(5, 4), Timing(5, 3)));
+        sync.Reconcile(_media);
+
+        Assert.That(
+            copied.Select(id => TimeOf(_scene.Children.Single(e => e.Id.Value == id))),
+            Is.All.EqualTo((5d, 4d)), "the copy and its sound stay as they were");
     }
 
     [Test]

@@ -794,7 +794,8 @@ internal sealed partial class HtmlCompositionSync
             => t.Content == HtmlElementContent.Sound && planned[t.ClipId].Any(item => item.Role == HtmlElementRole.Audio);
 
         // Each piece of a video has a sound of its own. The one that has followed the file with the picture that does so now comes first, or with the one that
-        // did it last where none is left. Of the others, the order above says which, as it does of pictures.
+        // did it last where none is left; where there is a picture, the sound of another one comes after a sound that nothing is remembered of, which comes
+        // first where a lock keeps it from the file, as it was following. Of equals, the order above says which, as it does of pictures.
         Dictionary<string, ClipPlace>? places = _places.GetValueOrDefault(placement.Path);
         int RankOfSound(HtmlCompositionElements.TiedElement t)
         {
@@ -803,8 +804,17 @@ internal sealed partial class HtmlCompositionSync
                 return 0;
             }
 
-            Guid? holder = pictures.TryGetValue(t.ClipId, out Element? picture) ? picture.Id.Value : places?.GetValueOrDefault(t.ClipId)?.Picture;
-            return FollowerOf(t)?.Picture is { } own && own == holder ? 0 : 1;
+            if (FollowerOf(t)?.Picture is not { } own)
+            {
+                return deferred.ContainsKey(t.Element.Id.Value) ? 0 : 1;
+            }
+
+            if (pictures.TryGetValue(t.ClipId, out Element? picture))
+            {
+                return own == picture.Id.Value ? 0 : 2;
+            }
+
+            return own == places?.GetValueOrDefault(t.ClipId)?.Picture ? 0 : 1;
         }
 
         HtmlCompositionElements.TiedElement MarkAnotherPiece(HtmlCompositionElements.TiedElement t)
@@ -816,8 +826,8 @@ internal sealed partial class HtmlCompositionSync
     }
 
     // Whether the sound of a video belongs to another piece than the picture that follows the file, which is decided in this order:
-    // 1. It last followed the file with a picture. It belongs to this one if that was this one, or if that one is gone and this one starts with the sound and
-    //    plays the same part of the media. Otherwise it belongs to another.
+    // 1. It last followed the file with a picture. It belongs to this one if that was this one, or if this one starts with the sound and plays the same part
+    //    of the media. Otherwise it belongs to another.
     // 2. Nothing says with which. It belongs to this one if it starts with it; if it has never followed the file and is where the file puts the clip; if a
     //    lock keeps it from the file; or if a lock keeps this picture from the file and it starts with no other picture of the clip. Otherwise to another.
     // Where the clip has no picture in the scene, there is nothing to ask.
@@ -832,8 +842,7 @@ internal sealed partial class HtmlCompositionSync
         Follower? follower = _followers.GetValueOrDefault((sound.ClipId, sound.Element.Id.Value));
         if (follower?.Picture is { } own)
         {
-            return own != picture.Id.Value
-                   && (tied.Any(t => t.Element.Id.Value == own) || !StartsWith(picture) || !PlaysSamePart(sound.Element, picture));
+            return own != picture.Id.Value && !(StartsWith(picture) && PlaysSamePart(sound.Element, picture));
         }
 
         return !StartsWith(picture)
