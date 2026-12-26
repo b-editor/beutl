@@ -37,13 +37,15 @@ internal sealed class SceneRowInsertion
         }
     }
 
-    // A move of an element whose file recovery keeps would not be saved, and a group whose rows an expression counts would
+    // Edits of an element whose file recovery keeps would not be saved, and a group whose rows an expression counts would
     // lose its last ones. Locks do not matter: locked rows stay as they are but for their number.
     public bool CanApply
-        => !_scene.Children.Any(element =>
-               element.IsRecoveryProtected && !_leaving.Contains(element) && _moved.ContainsKey(element.ZIndex.Value))
+        => _scene.Children.All(element =>
+               !element.IsRecoveryProtected || _leaving.Contains(element)
+               || (!_moved.ContainsKey(element.ZIndex.Value) && GetNewMatteSource(element) is null))
            && _scene.GroupElements.All(group =>
-               group.CanResize || _leaving.Contains(group.Element) || GetRows(group) == Math.Max(group.Portal.Count.Value, 0));
+               (group.CanResize && !group.Element.IsRecoveryProtected) || _leaving.Contains(group.Element)
+               || GetRows(group) == Math.Max(group.Portal.Count.Value, 0));
 
     public int GetRow(int row) => _moved.GetValueOrDefault(row, row);
 
@@ -69,12 +71,7 @@ internal sealed class SceneRowInsertion
 
         foreach (Element element in _scene.Children)
         {
-            if (element.MatteSourceKind.Value == MatteSourceKind.Layer
-                && element.MatteSourceZIndex.Value is { } source
-                && _moved.TryGetValue(source, out int row))
-            {
-                element.MatteSourceZIndex.Value = row;
-            }
+            if (GetNewMatteSource(element) is { } row) element.MatteSourceZIndex.Value = row;
         }
 
         foreach ((GroupElement group, int rows) in groups)
@@ -82,6 +79,13 @@ internal sealed class SceneRowInsertion
             if (rows != Math.Max(group.Portal.Count.Value, 0)) group.Portal.Count.Value = rows;
         }
     }
+
+    // The new row of the one that the element's matte names, if that moves.
+    private int? GetNewMatteSource(Element element)
+        => element.MatteSourceKind.Value == MatteSourceKind.Layer && element.MatteSourceZIndex.Value is { } source
+           && _moved.TryGetValue(source, out int row)
+            ? row
+            : null;
 
     // How many rows the group holds afterwards. An empty row that others move onto is no longer the group's.
     private int GetRows(GroupElement group)

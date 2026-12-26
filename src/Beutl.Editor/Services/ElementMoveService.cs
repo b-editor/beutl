@@ -88,7 +88,7 @@ internal sealed class ElementMoveService : IElementMoveService
             return ElementMoveOutcome.Duplicated;
         }
 
-        if (deltaStart == MediaTime.Zero && deltaZIndex == 0)
+        if ((deltaStart == MediaTime.Zero && deltaZIndex == 0) || LandsInLock(scene, source, deltaStart, deltaZIndex))
         {
             return ElementMoveOutcome.None;
         }
@@ -112,8 +112,14 @@ internal sealed class ElementMoveService : IElementMoveService
     {
         Element[] editable = FilterUnlocked(scene, elements);
         // A locked destination cancels the whole move.
-        return AnyDestinationLocked(scene, editable, deltaStart, deltaZIndex) ? [] : editable;
+        return AnyDestinationLocked(scene, editable, deltaStart, deltaZIndex)
+               || LandsInLock(scene, editable, deltaStart, deltaZIndex) ? [] : editable;
     }
+
+    // Whether the elements, once they are fitted in beside what is in the way, would be in a locked group.
+    internal static bool LandsInLock(Scene scene, Element[] elements, MediaTime deltaStart, int deltaZIndex)
+        => scene.ResolveGroupMove(elements, deltaZIndex, deltaStart) is { } fitted
+           && AnyDestinationLocked(scene, elements, fitted, deltaZIndex);
 
     private static bool AnyDestinationLocked(Scene scene, IReadOnlyList<Element> elements, MediaTime deltaStart, int deltaZIndex)
     {

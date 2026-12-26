@@ -202,6 +202,11 @@ public class ElementGroupServiceTests
         Assert.That(Make("cube"), Is.Null, "nor outside its own");
         scene3D.Name.Value = "3D";
         Assert.That(Make("3D", "shape"), Is.InstanceOf<DrawableGroup>());
+
+        // The scene uses up a cube of its own element too.
+        scene3D.InsertObject(0, new Cube3D());
+        timeline.History.Commit("Cube");
+        Assert.That(Make("3D", "shape"), Is.InstanceOf<DrawableGroup>());
     }
 
     [Test]
@@ -235,6 +240,31 @@ public class ElementGroupServiceTests
         timeline["a"].IsLocked.Value = true;
         timeline.History.Rollback();
         Assert.That(timeline.History.UndoCount, Is.EqualTo(undoCount));
+    }
+
+    // The new group needs a row between those of the outer one, which would push the last of them out.
+    [Test]
+    public void AGroupWhoseRowsAnExpressionCountsKeepsWhatIsInIt()
+    {
+        using var timeline = new GroupTestTimeline("g@0+2 0-9, a@1 0-5, b@2 0-5");
+        ElementGroupService service = Service(timeline);
+        Assert.That(service.CanGroup(timeline.Scene, [timeline["a"]]), Is.True);
+        timeline["g"].Objects.OfType<PortalObject>().Single().Count.Expression = new StringExpression<int>("2");
+        Assert.That(service.CanGroup(timeline.Scene, [timeline["a"]]), Is.False);
+    }
+
+    // Recovery keeps the file of the matte, so the new row of its source would not be saved.
+    [Test]
+    public void AProtectedElementKeepsTheRowOfItsMatte()
+    {
+        using var timeline = new GroupTestTimeline("a@0 0-4, b@1 0-4, matte@5 0-4");
+        ElementGroupService service = Service(timeline);
+        Element matte = timeline["matte"];
+        matte.SuppressedStorageSource = new SuppressedStorageSource([], new Uri("file:///matte.belm"), HasNonFallbackIncidents: true);
+        Assert.That(service.CanGroup(timeline.Scene, timeline["a", "b"]), Is.True);
+        matte.MatteSourceKind.Value = MatteSourceKind.Layer;
+        matte.MatteSourceZIndex.Value = 0;
+        Assert.That(service.CanGroup(timeline.Scene, timeline["a", "b"]), Is.False);
     }
 
     [Test]

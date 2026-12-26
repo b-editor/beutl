@@ -47,7 +47,7 @@ public sealed class GroupTestTimeline : IDisposable
         .OrderBy(element => element.ZIndex.Value)
         .ThenBy(element => element.Start.Value)
         .Select(element => $"{element.Name.Value}@{element.ZIndex.Value}{Rows(element)} "
-                           + $"{element.Start.Value.ToSeconds():0.##}-{element.Range.End.ToSeconds():0.##}"));
+                           + FormattableString.Invariant($"{element.Start.Value.ToSeconds():0.##}-{element.Range.End.ToSeconds():0.##}")));
 
     private static string Rows(Element element)
         => element.Objects.OfType<PortalObject>().FirstOrDefault() is { } portal ? $"+{portal.Count.Value}" : "";

@@ -53,17 +53,14 @@ internal sealed class ElementStructureService : IElementStructureService
         _historyManager.ExecuteInTransaction(() =>
         {
             GroupElement[] fitting =
-            [
-                .. scene.GroupElements.Where(group => group.CanResize && targets.Contains(group.Element)
-                                                      && group.Fits(group.GetMembers(scene)))
-            ];
+                [.. scene.GroupElements.Where(group => group.CanResize && group.Fits(group.GetMembers(scene)))];
             IReadOnlyList<Element> added = SplitCore(
                 scene, targets, at, _decoders, autoAdjustDuration: _configuration.AutoAdjustSceneDuration.Value);
             FitSplitGroups(scene, fitting, added);
         }, CommandNames.SplitElement);
     }
 
-    // Each half of a group that ended with its content ends with what is left in it.
+    // A group that ended with its content still does, and so do both halves of one that is split.
     private static void FitSplitGroups(Scene scene, GroupElement[] fitting, IReadOnlyList<Element> added)
     {
         foreach (GroupElement group in scene.GroupElements.OrderByDescending(group => group.Layer))
