@@ -6,7 +6,6 @@ using Beutl.Media;
 using FFmpeg.AutoGen.Abstractions;
 using FFmpegSharp;
 using Microsoft.Extensions.Logging;
-using SkiaSharp;
 
 namespace Beutl.FFmpegWorker.Encoding;
 
@@ -28,10 +27,6 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     private MediaFilterContext? _bufferSinkCtx;
     private MediaFrame? _videoFilterOutputFrame;
     private MediaPacket? _encodePacket;
-    private bool _directSurfaceConvertUnsupported;
-    private Bitmap? _directInstallTarget;
-    private SKCanvas? _directInstallCanvas;
-    private SKPaint? _conversionPaint;
 
     private class EncodeState
     {
@@ -580,7 +575,6 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             AudioResampler? swr = null;
             var outFormat = muxer.Format;
             _encodePacket = new MediaPacket();
-            _directSurfaceConvertUnsupported = false;
 
             var encoders = new List<(MediaEncoder, MediaStream)>();
             (MediaEncoder Encoder, MediaStream Stream)? audioRef = null;
@@ -711,17 +705,10 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         DisposeQuietly(swr, nameof(AudioResampler));
         DisposeQuietly(_videoFilterOutputFrame, nameof(MediaFrame));
         DisposeQuietly(_encodePacket, nameof(MediaPacket));
-        DisposeQuietly(_directInstallCanvas, nameof(SKCanvas));
-        DisposeQuietly(_directInstallTarget, nameof(Bitmap));
-        DisposeQuietly(_conversionPaint, nameof(SKPaint));
         DisposeQuietly(_filterGraph, nameof(MediaFilterGraph));
 
         _videoFilterOutputFrame = null;
         _encodePacket = null;
-        _directInstallCanvas = null;
-        _directInstallTarget = null;
-        _conversionPaint = null;
-        _directSurfaceConvertUnsupported = false;
         _filterGraph = null;
         _bufferSrcCtx = null;
         _bufferSinkCtx = null;
@@ -816,32 +803,28 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         }
         else
         {
-            bool convertedDirectly = false;
-            if (!_directSurfaceConvertUnsupported)
+            bool convertedDirectly;
+            unsafe
             {
-                unsafe
-                {
-                    // Convert directly into FFmpeg's AVFrame buffer without allocating an intermediate Bitmap.
-                    convertedDirectly = bitmap.TryConvertInto(
-                        (IntPtr)srcFrame.Data[0],
-                        srcFrame.Linesize[0],
-                        targetColorType,
-                        targetAlphaType,
-                        targetColorSpace);
-                }
-
-                if (!convertedDirectly)
-                {
-                    _directSurfaceConvertUnsupported = true;
-                }
+                // Convert directly into FFmpeg's AVFrame buffer without allocating an intermediate Bitmap.
+                convertedDirectly = bitmap.TryConvertInto(
+                    (IntPtr)srcFrame.Data[0],
+                    srcFrame.Linesize[0],
+                    targetColorType,
+                    targetAlphaType,
+                    targetColorSpace);
             }
 
             if (!convertedDirectly)
             {
-                // Skia's SKSurface.Create rejects unpremultiplied targets (such as HDR Rgba16161616 Unpremul).
-                // Wrap srcFrame.Data[0] via InstallPixels once and draw directly into it with a reused SKCanvas,
-                // avoiding both per-frame full-frame Bitmap allocation and an extra plane copy.
-                ConvertViaInstalledTarget(bitmap, srcFrame, targetColorType, targetAlphaType, targetColorSpace);
+                using var converted = bitmap.Convert(targetColorType, targetAlphaType, targetColorSpace);
+                unsafe
+                {
+                    // FFmpeg aligns each row independently, so its stride can exceed the bitmap's row size.
+                    FFmpegUtil.CopyPlane(converted.Data, converted.RowBytes,
+                        (IntPtr)srcFrame.Data[0], srcFrame.Linesize[0],
+                        converted.Width * converted.BytesPerPixel, converted.Height);
+                }
             }
         }
 
@@ -861,38 +844,6 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         _videoFilterOutputFrame.Pts = state.NextPts;
         state.NextPts += 1;
         return _videoFilterOutputFrame;
-    }
-
-    private unsafe void ConvertViaInstalledTarget(
-        Bitmap bitmap,
-        MediaFrame srcFrame,
-        BitmapColorType targetColorType,
-        BitmapAlphaType targetAlphaType,
-        BitmapColorSpace targetColorSpace)
-    {
-        IntPtr destData = (IntPtr)srcFrame.Data[0];
-        int destRowBytes = srcFrame.Linesize[0];
-
-        if (_directInstallTarget is null
-            || _directInstallCanvas is null
-            || _directInstallTarget.Data != destData
-            || _directInstallTarget.RowBytes != destRowBytes
-            || _directInstallTarget.Width != bitmap.Width
-            || _directInstallTarget.Height != bitmap.Height
-            || _directInstallTarget.ColorType != targetColorType
-            || _directInstallTarget.AlphaType != targetAlphaType
-            || !_directInstallTarget.ColorSpace.Equals(targetColorSpace))
-        {
-            _directInstallCanvas?.Dispose();
-            _directInstallTarget?.Dispose();
-            _directInstallTarget = new Bitmap(
-                destData, bitmap.Width, bitmap.Height, destRowBytes,
-                targetColorType, targetAlphaType, targetColorSpace);
-            _directInstallCanvas = new SKCanvas(_directInstallTarget.SKBitmap);
-        }
-
-        _conversionPaint ??= new SKPaint { BlendMode = SKBlendMode.Src, IsDither = true };
-        _directInstallCanvas.DrawBitmap(bitmap.SKBitmap, SKPoint.Empty, SKSamplingOptions.Default, _conversionPaint);
     }
 
     private async ValueTask<bool> WriteVideoFrame(
