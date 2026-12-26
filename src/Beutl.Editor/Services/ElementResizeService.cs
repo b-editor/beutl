@@ -102,8 +102,6 @@ internal sealed partial class ElementResizeService : IElementResizeService
         if (prepared.Length == 0) return false;
 
         GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, prepared.Select(request => request.Element));
-        var leftEdges = prepared.Where(IsLeftEdgeResize)
-            .Select(req => (req.Element, Start: req.Element.Start.Value)).ToArray();
         if (rippleRanges != null)
         {
             ResizeWithRipple(scene, prepared, rippleRanges);
@@ -116,16 +114,13 @@ internal sealed partial class ElementResizeService : IElementResizeService
             }
         }
 
-        foreach (var (element, start) in leftEdges)
-            ShortenHistory(element, element.Start.Value - start);
         boxes?.Apply();
         return true;
     }
 
-    // Extending the left edge makes part of the pre-cut history visible inside the element again.
-    private static void ShortenHistory(Element element, MediaTime delta)
+    // Roll and slide move the cut while keeping the source in place. A resize moves the source with the edge.
+    private static void AdjustHistoryAtCut(Element element, MediaTime delta)
     {
-        if (delta >= MediaTime.Zero) return;
         foreach (var effect in ElementStructureService.OwnedSplittables(element).OfType<IContinuedInput>())
         {
             var duration = effect.ContinuedDuration;

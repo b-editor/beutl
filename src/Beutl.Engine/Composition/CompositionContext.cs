@@ -41,8 +41,10 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
 
     internal IReadOnlyList<FilterEffectInputBoundary> InputBoundaries { get; set; } = [];
 
-    // Set while a time controller evaluates its target at a remapped clock, which the target's authored
-    // TimeRange no longer bounds.
+    // Keep the controller target when a nested effect stops continuing its input before the cut.
+    internal Drawable? ControllerTarget { get; set; }
+
+    // The active controller or effect target, which the authored TimeRange no longer bounds.
     internal Drawable? TimeRemappedTarget { get; set; }
 
     // Set while an effect or a time controller reads its drawable at a time before its start that the uncut clip showed.

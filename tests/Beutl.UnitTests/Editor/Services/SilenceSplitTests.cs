@@ -965,7 +965,7 @@ public class SilenceSplitTests
             .ApplyAsync(h.Scene, element, [Range(7, 8)], SilenceSplitMode.SplitOnly, false);
         Assert.That(h.Scene.Children, Has.Count.EqualTo(3));
         Assert.That(Read(), Is.EqualTo(expected));
-        Assert.That(additions, Is.EqualTo(1), "The batch adds both pieces together.");
+        Assert.That(additions, Is.EqualTo(1), "Publishing the result raises one collection add event.");
 
         MediaTime?[][] Read()
         {

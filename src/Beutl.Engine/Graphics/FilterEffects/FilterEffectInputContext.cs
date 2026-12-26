@@ -64,10 +64,7 @@ public sealed class FilterEffectInputContext
     internal FilterEffectInputSample Evaluate(MediaTime time, MediaTime continuedDuration)
     {
         if (continuedDuration <= MediaTime.Zero || time >= InputStart) return Evaluate(time);
-        // A remapped clock can truncate speed by a couple of flicks at the original start.
-        MediaTime first = InputStart - continuedDuration;
-        if (EvaluationContext.ContinuesBeforeStart && time == EvaluationContext.Time) first -= new MediaTime(2);
-        return EvaluateCore(time, time >= first);
+        return EvaluateCore(time, time >= InputStart - continuedDuration);
     }
 
     // continuesBeforeStart shows a time before the drawable's start as the clip it was split from showed it.
@@ -94,7 +91,7 @@ public sealed class FilterEffectInputContext
             if (continuesBeforeStart is { } continues)
             {
                 context.ContinuesBeforeStart = continues;
-                if (continues) context.TimeRemappedTarget = context.SampledDrawable;
+                context.TimeRemappedTarget = continues ? context.SampledDrawable : context.ControllerTarget;
             }
             context.InputBoundaries = [.. EvaluationContext.InputBoundaries, _boundary];
             bool visible = _flow.IsVisibleAt(context);
