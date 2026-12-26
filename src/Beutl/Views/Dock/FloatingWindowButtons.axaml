@@ -1,0 +1,53 @@
+<UserControl x:Class="Beutl.Views.Dock.FloatingWindowButtons"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Views.Dock"
+             Width="{x:Static local:FloatingWindowButtons.RoomWidth}"
+             Height="32">
+    <UserControl.Styles>
+        <!--  As the add button of the tabs, which is in the same row.  -->
+        <Style Selector="StackPanel > Button">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="{DynamicResource DockDocumentTabCreateButtonCornerRadius}" />
+            <!--  The tool keeps the keyboard, as with the buttons of any title bar.  -->
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <Style Selector="StackPanel > Button:pointerover">
+            <Setter Property="Background" Value="{DynamicResource DockChromeButtonHoverBackgroundBrush}" />
+        </Style>
+        <Style Selector="StackPanel > Button:pressed">
+            <Setter Property="Background" Value="{DynamicResource DockChromeButtonPressedBackgroundBrush}" />
+        </Style>
+        <Style Selector="StackPanel > Button#CloseButton:pointerover">
+            <Setter Property="Background" Value="{DynamicResource DockChromeButtonDangerHoverBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Margin="4,0"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal"
+                Spacing="4">
+        <Button x:Name="DockButton"
+                AutomationProperties.Name="{x:Static lang:Strings.ReturnToDock}"
+                Click="OnDockClick"
+                ToolTip.Tip="{x:Static lang:Strings.ReturnToDock}">
+            <icons:FluentIcon FontSize="16" Icon="PictureInPictureExit" />
+        </Button>
+        <Button x:Name="MaximizeButton" Click="OnMaximizeClick">
+            <icons:FluentIcon x:Name="MaximizeIcon" FontSize="14" />
+        </Button>
+        <Button x:Name="CloseButton"
+                AutomationProperties.Name="{x:Static lang:Strings.CloseWindow}"
+                Click="OnCloseClick"
+                ToolTip.Tip="{x:Static lang:Strings.CloseWindow}">
+            <icons:FluentIcon FontSize="14" Icon="Dismiss" />
+        </Button>
+    </StackPanel>
+</UserControl>
