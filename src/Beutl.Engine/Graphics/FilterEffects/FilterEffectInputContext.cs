@@ -64,7 +64,10 @@ public sealed class FilterEffectInputContext
     internal FilterEffectInputSample Evaluate(MediaTime time, MediaTime continuedDuration)
     {
         if (continuedDuration <= MediaTime.Zero || time >= InputStart) return Evaluate(time);
-        return EvaluateCore(time, time >= InputStart - continuedDuration);
+        // Each cut rounds the duration, so after a few cuts it can be a flick or two short of the controller's clock.
+        MediaTime first = InputStart - continuedDuration;
+        if (EvaluationContext.ContinuesBeforeStart && time == EvaluationContext.Time) first -= new MediaTime(2);
+        return EvaluateCore(time, time >= first);
     }
 
     // continuesBeforeStart shows a time before the drawable's start as the clip it was split from showed it.

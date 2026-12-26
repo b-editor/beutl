@@ -985,6 +985,7 @@ public sealed class ElementSplitSpeedTests
     [TestCase("roll")]
     [TestCase("rollBack")]
     [TestCase("rollIn")]
+    [TestCase("slide")]
     public void Split_TrailAfterLeftEdgeEdit_MatchesSourcePictures(string edit)
     {
         var video = CreateGroupedVideo();
@@ -996,12 +997,16 @@ public sealed class ElementSplitSpeedTests
         var firstFrame = start + MediaTime.FromFrames(1, new Rational(30));
         var early = start + MediaTime.FromSeconds(0.1);
         var later = early + MediaTime.FromSeconds(1);
+        var slideCut = start + MediaTime.FromSeconds(1.6);
+        var slideStart = start + MediaTime.FromFrames(4, new Rational(30));
         var front = AddElement(start, duration, video);
         _harness.History.Commit("Setup");
         var atCut = Read(cut);
         var atFirstFrame = Read(firstFrame);
         var atEarly = Read(early);
         var atLater = Read(later);
+        var atSlideCut = Read(slideCut);
+        var atSlideStart = Read(slideStart);
         _service.Split(scene, [front], cut);
         Element back = Back();
         var resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders);
@@ -1025,6 +1030,14 @@ public sealed class ElementSplitSpeedTests
                 expectedStart = later;
                 expected = atLater;
                 break;
+            case "slide":
+                Element middle = back;
+                _service.Split(scene, [middle], slideCut);
+                back = Back();
+                Assert.That(resize.Slide(scene, [new ElementSlideLane(front, [middle], back)], slideStart - slideCut), Is.True);
+                expectedStart = slideStart;
+                expected = atSlideStart;
+                break;
             default:
                 if (edit != "ripple")
                 {
@@ -1043,9 +1056,10 @@ public sealed class ElementSplitSpeedTests
         Assert.That(back.Start.Value, Is.EqualTo(expectedStart));
         Assert.That(Read(expectedStart), Is.EqualTo(expected));
         _harness.History.Undo();
-        var undoStart = edit switch { "rollBack" => early, "dragBack" => start, _ => cut };
+        var undoStart = edit switch { "rollBack" => early, "dragBack" => start, "slide" => slideCut, _ => cut };
         Assert.That(back.Start.Value, Is.EqualTo(undoStart));
-        Assert.That(Read(undoStart), Is.EqualTo(edit == "rollBack" ? atEarly : atCut));
+        MediaTime?[] undoExpected = edit switch { "rollBack" => atEarly, "slide" => atSlideCut, _ => atCut };
+        Assert.That(Read(undoStart), Is.EqualTo(undoExpected));
 
         void RollTo(MediaTime time)
             => Assert.That(resize.Roll(scene, [new(front, back)], time - back.Start.Value), Is.True);
@@ -1058,6 +1072,31 @@ public sealed class ElementSplitSpeedTests
                 x.Sample.IsVisible && x.Sample.Resource is SourceVideo.Resource sample
                     ? sample.RequestedPosition + sample.OffsetPosition : (MediaTime?)null).ToArray();
         }
+    }
+
+    // Each cut rounds the duration, so two cuts in the wait can leave it a flick short of the controller's clock.
+    [TestCase(2, 5)]
+    [TestCase(10, 15)]
+    public void Split_TrailUnderAController_BeginsOnItsFrameAfterTwoCutsInTheWait(int first, int second)
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        video.FilterEffect.Value = new Echo();
+        var controller = new DrawableTimeController
+        {
+            Speed = { Value = 66.7f },
+            OffsetPosition = { Value = MediaTime.FromSeconds(-1) }
+        };
+        var fps = new Rational(30, 1);
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video, controller);
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(first, fps));
+        _service.Split(_harness.Scene, [Back()], MediaTime.FromFrames(second, fps));
+
+        using var compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        var root = compositor.EvaluateGraphics(MediaTime.FromSeconds(1), fps).Objects.OfType<DrawableTimeController.Resource>().Single();
+        var echo = (Echo.Resource)SingleResource<SourceVideo.Resource>(root).FilterEffect!;
+        var current = SingleResource<SourceVideo.Resource>(echo.TimeSamples[0].Sample.Resource!);
+        Assert.That((current.RequestedPosition + current.OffsetPosition).Flicks, Is.EqualTo(0).Within(2));
     }
 
     [Test]
