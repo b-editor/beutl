@@ -18,6 +18,20 @@ public class PropertyLookup(ICoreObject root)
         return _anchor is null ? _root.FindById(id) : ReferenceScope.Find(_anchor, id, _root);
     }
 
+    // Whether target lives in the same ProjectItem as this lookup's anchor (so no local same-ID object can shadow it).
+    internal bool IsInLocalScope(ICoreObject target)
+    {
+        if (_anchor is null)
+            return true;
+
+        ProjectItem? anchorItem = _anchor.FindHierarchicalParent<ProjectItem>(includeSelf: true);
+        if (anchorItem is null)
+            return true;
+
+        ProjectItem? targetItem = (target as IHierarchical)?.FindHierarchicalParent<ProjectItem>(includeSelf: true);
+        return ReferenceEquals(anchorItem, targetItem);
+    }
+
     // Splits a path as expressions write it: the object's Id, a dot and the property's name.
     internal static bool TryParsePath(string path, out Guid objectId, [NotNullWhen(true)] out string? propertyName)
     {

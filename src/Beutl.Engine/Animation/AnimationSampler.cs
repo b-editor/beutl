@@ -101,6 +101,9 @@ public sealed class AnimationSampler
         }
 
         bool isCustomInterpolator = animation.HierarchicalParent is IComponentInterpolator<T>;
+        bool isBuiltinFloatAnimator = !isCustomInterpolator
+            && typeof(T) == typeof(float)
+            && KeyFrame<T>.s_animator is Animators.FloatAnimator;
         int bracketIdx = -1;
         MediaTime prevTime = default;
         MediaTime nextTime = default;
@@ -144,7 +147,7 @@ public sealed class AnimationSampler
                     invDuration = spanFlicks != 0 ? 1.0 / spanFlicks : 0;
                     easing = next.Easing.Value;
                     isConstantSegment = spanFlicks == 0
-                        || (!isCustomInterpolator && EqualityComparer<T>.Default.Equals(prevValue, nextValue));
+                        || (isBuiltinFloatAnimator && EqualityComparer<T>.Default.Equals(prevValue, nextValue));
                 }
                 else
                 {
@@ -180,7 +183,7 @@ public sealed class AnimationSampler
 
             float progress = (float)((localTime - prevTime).Flicks * invDuration);
             float ease = easing!.Ease(progress);
-            if (!isCustomInterpolator && typeof(T) == typeof(float))
+            if (isBuiltinFloatAnimator)
             {
                 float p = Unsafe.As<T, float>(ref prevValue);
                 float n = Unsafe.As<T, float>(ref nextValue);

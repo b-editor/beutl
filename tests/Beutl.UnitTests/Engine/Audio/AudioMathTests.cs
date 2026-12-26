@@ -1,4 +1,4 @@
-using Beutl.Audio.Graph;
+﻿using Beutl.Audio.Graph;
 
 namespace Beutl.UnitTests.Engine.Audio;
 
@@ -83,5 +83,17 @@ public class AudioMathTests
         {
             Assert.That(samples[i], Is.EqualTo(expected[i]).Within(1e-6f), $"index {i}");
         }
+    }
+
+    [Test]
+    public void FindPeak_PreservesFinitePeakWhenLaterLaneContainsNaN()
+    {
+        float[] samples = new float[32];
+        samples[0] = 1.0f;
+        samples[4] = float.NaN;
+        samples[8] = float.NaN;
+        samples[16] = float.NaN;
+
+        Assert.That(AudioMath.FindPeak(samples), Is.EqualTo(1.0f));
     }
 }

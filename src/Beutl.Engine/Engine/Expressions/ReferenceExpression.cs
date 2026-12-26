@@ -6,6 +6,8 @@ public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReference
 {
     private ICoreObject? _cachedObject;
     private IProperty? _cachedProperty;
+    private PropertyLookup? _cachedLookup;
+    private bool _cachedInLocalScope;
 
     public ReferenceExpression(Guid objectId)
     {
@@ -41,6 +43,8 @@ public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReference
     {
         _cachedObject = null;
         _cachedProperty = null;
+        _cachedLookup = null;
+        _cachedInLocalScope = false;
     }
 
     public string ExpressionString =>
@@ -49,17 +53,28 @@ public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReference
     public T Evaluate(ExpressionContext context)
     {
         // キャッシュの有効性チェック
-        // HierarchicalRootがnullになった場合（オブジェクトがシーンから削除された場合など）は再検索
-        if (_cachedObject is IHierarchical hierarchical && hierarchical.HierarchicalRoot == null)
+        // HierarchicalRootがnullになった場合（オブジェクトがシーンから削除された場合など）、
+        // または別シーンのオブジェクトを参照している場合（自シーンに同一IDのオブジェクトが追加され得る）や
+        // PropertyLookupスコープが変わった場合は再検索する。
+        if (_cachedObject is not null)
         {
-            _cachedObject = null;
-            _cachedProperty = null;
+            if ((_cachedObject is IHierarchical hierarchical && hierarchical.HierarchicalRoot == null)
+                || !_cachedInLocalScope
+                || !ReferenceEquals(_cachedLookup, context.PropertyLookup))
+            {
+                _cachedObject = null;
+                _cachedProperty = null;
+                _cachedLookup = null;
+                _cachedInLocalScope = false;
+            }
         }
 
         if (_cachedObject == null)
         {
             _cachedObject = context.PropertyLookup.FindById(ObjectId);
             _cachedProperty = null;
+            _cachedLookup = context.PropertyLookup;
+            _cachedInLocalScope = _cachedObject is not null && context.PropertyLookup.IsInLocalScope(_cachedObject);
         }
 
         if (_cachedObject == null)

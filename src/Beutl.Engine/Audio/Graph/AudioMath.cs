@@ -418,7 +418,9 @@ public static class AudioMath
         for (; i <= limit; i += vectorSize)
         {
             var vector = new Vector<float>(samples.Slice(i, vectorSize));
-            vPeak = Vector.Max(vPeak, Vector.Abs(vector));
+            var abs = Vector.Abs(vector);
+            // GreaterThan returns false when abs is NaN, preserving any prior finite peak across platforms.
+            vPeak = Vector.ConditionalSelect(Vector.GreaterThan(abs, vPeak), abs, vPeak);
         }
 
         float peak = 0f;

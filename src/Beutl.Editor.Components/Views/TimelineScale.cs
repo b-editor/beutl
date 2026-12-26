@@ -165,6 +165,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
         _tickLabels.Clear();
         _markerLabels.Clear();
         _noteLabels.Clear();
+        _markerBrushes.Clear();
     }
 
     private void AttachMarkers(IEnumerable? markers)
@@ -419,6 +420,8 @@ public sealed partial class TimelineScale : TimelineBarsControl
             Avalonia.Media.Color markerColor = marker.Color.Value.ToAvaColor();
             if (!_markerBrushes.TryGetValue(markerColor, out ImmutableSolidColorBrush? fillBrush))
             {
+                if (_markerBrushes.Count >= 64)
+                    _markerBrushes.Clear();
                 fillBrush = new ImmutableSolidColorBrush(markerColor);
                 _markerBrushes.Add(markerColor, fillBrush);
             }
