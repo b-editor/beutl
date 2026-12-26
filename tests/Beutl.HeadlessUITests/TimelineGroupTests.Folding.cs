@@ -460,24 +460,37 @@ public sealed partial class TimelineGroupTests
         Assert.That(Select(6.5, 5, 5, 60), Is.EqualTo("second"));
     }
 
+    private static InlineAnimationLayer OpenAnimation(TimelineTestHost host, string name)
+    {
+        Drawable content = Find(host, name).Objects.OfType<Drawable>().Single();
+        content.Opacity.SetKeyFrameAnimation(new KeyFrameAnimation<float> { KeyFrames = { new KeyFrame<float> { Value = { Value = 100 } } } });
+        host.Model.AttachInline(new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)content.Opacity, content), Find(host, name));
+        HeadlessTestHelpers.Settle();
+        FrameClock.SkipMotion(host.Window);
+        HeadlessTestHelpers.Render(4);
+        return host.View.GetVisualDescendants().OfType<InlineAnimationLayer>()
+            .Single(layer => ((InlineAnimationLayerViewModel)layer.DataContext!).Element.Model == Find(host, name));
+    }
+
+    [AvaloniaTest]
+    public async Task The_animation_row_of_a_part_beside_the_bar_stays_on_the_row_of_its_element()
+    {
+        using TimelineTestHost host = await CreateAsync();
+        Find(host, "first").Length.Value = MediaTime.FromSeconds(5);
+        // This one keeps the row there.
+        Add(host, "later", 2, 8, 9);
+        InlineAnimationLayer row = OpenAnimation(host, "first");
+        ToggleFold(host);
+        Assert.That(View(host, "first").Margin.Top, Is.EqualTo((2 * RowHeight) - 2));
+        Assert.That(row.Bounds.Top, Is.EqualTo(host.Model.CalculateLayerTop(2) + RowHeight));
+    }
+
     [AvaloniaTest]
     public async Task The_animation_rows_go_with_their_row()
     {
         using TimelineTestHost host = await CreateAsync();
-        InlineAnimationLayer Open(string name)
-        {
-            Drawable content = Find(host, name).Objects.OfType<Drawable>().Single();
-            content.Opacity.SetKeyFrameAnimation(new KeyFrameAnimation<float> { KeyFrames = { new KeyFrame<float> { Value = { Value = 100 } } } });
-            host.Model.AttachInline(new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)content.Opacity, content), Find(host, name));
-            HeadlessTestHelpers.Settle();
-            FrameClock.SkipMotion(host.Window);
-            HeadlessTestHelpers.Render(4);
-            return host.View.GetVisualDescendants().OfType<InlineAnimationLayer>()
-                .Single(layer => ((InlineAnimationLayerViewModel)layer.DataContext!).Element.Model == Find(host, name));
-        }
-
-        InlineAnimationLayer ofGroup = Open("group");
-        InlineAnimationLayer ofFirst = Open("first");
+        InlineAnimationLayer ofGroup = OpenAnimation(host, "group");
+        InlineAnimationLayer ofFirst = OpenAnimation(host, "first");
         Assert.That(Heights(host), Is.EqualTo(new[] { RowHeight, 2 * RowHeight, 2 * RowHeight, RowHeight, RowHeight, RowHeight }));
         Assert.That((ofGroup.Bounds.Top, ofFirst.Bounds.Top), Is.EqualTo((2 * RowHeight, 4 * RowHeight)));
 

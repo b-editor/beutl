@@ -72,6 +72,16 @@ public class GroupFoldingTests
         });
     }
 
+    // What an inner group holds can lie before the outer one, or after it.
+    [Test]
+    public void ContentThatNeverMeetsTheFoldedGroupShowsAsLongAsItIs()
+    {
+        using var timeline = new GroupTestTimeline("out@0+3 4-8, in@1+2 2-10, before@2 2-3, after@3 9-10");
+        GroupFolding folding = Fold(timeline, "out");
+        Assert.That(Tail(folding, timeline["before"]), Does.EndWith(": 0-1"));
+        Assert.That(Tail(folding, timeline["after"]), Does.EndWith(": 0-1"));
+    }
+
     [Test]
     public void AFoldedGroupInAFoldedOneIsContentOfIt()
     {
