@@ -250,7 +250,7 @@ public sealed partial class PropertyEditorMenu : UserControl
     private FAMenuFlyout MenuFlyout => (FAMenuFlyout)menuButton.ContextFlyout!;
 
     // What the windows that the menu opens are placed at. The button of a field is hidden while it has nothing to say, and
-    // nothing opens at a hidden control.
+    // no window opens at it then.
     private Control WindowAnchor => _field ?? menuButton;
 
     internal void EnsureMenuInitialized()

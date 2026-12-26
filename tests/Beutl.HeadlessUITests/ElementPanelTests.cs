@@ -569,18 +569,31 @@ public sealed partial class ElementPanelTests
             => panel.Window.MouseMove(line.TranslatePoint(new Point(line.Bounds.Width * part, 5), panel.Window)!.Value);
     }
 
-    // A text has no button while it has nothing to say, and nothing opens at a hidden control.
     [AvaloniaTest]
-    public async Task The_menu_of_a_field_without_a_button_opens_the_expression_editor()
+    public async Task The_menu_of_a_text_opens_the_expression_editor_below_the_field()
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new TextBlock { Text = { Value = "words" } });
-        PropertyEditor field = panel.Field(((TextBlock)panel.Object).Text);
+        AssertOpensBelow(panel, panel.Field(((TextBlock)panel.Object).Text), "editExpressionItem");
+    }
+
+    [AvaloniaTest]
+    public async Task A_text_variable_of_a_page_is_renamed_below_its_field()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new HtmlClip { Variables = { new HtmlTextVariable { Name = { Value = "words" } } } });
+        await panel.RestAsync();
+        AssertOpensBelow(panel, panel.View.GetVisualDescendants().OfType<PropertyEditor>().Single(field => field.Header == "words"), "renameHtmlVariableItem");
+    }
+
+    // The button of a field is hidden while it has nothing to say, and no window opens at it then.
+    private static void AssertOpensBelow(Panel_ panel, PropertyEditor field, string command)
+    {
         PropertyEditorMenu menu = field.GetVisualDescendants().OfType<PropertyEditorMenu>().Single();
         Assert.That(menu.IsVisible, Is.False);
 
-        menu.FindMenuItem("editExpressionItem")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+        menu.FindMenuItem(command)!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         HeadlessTestHelpers.Render(2);
-        Assert.That(panel.Window.OpenedPopups.Count(popup => popup.Child is ExpressionEditorFlyoutPresenter), Is.EqualTo(1));
+        Control window = panel.Window.OpenedPopups.Single().Child!;
+        Assert.That(window.PointToScreen(default).Y, Is.GreaterThanOrEqualTo(field.PointToScreen(new Point(0, field.Bounds.Height)).Y));
     }
 
     [AvaloniaTest]
