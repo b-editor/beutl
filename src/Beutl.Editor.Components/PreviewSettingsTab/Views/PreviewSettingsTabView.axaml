@@ -126,6 +126,7 @@
                                                    x:TypeArguments="x:Double"
                                                    EditorStyle="Field"
                                                    Header="{x:Static lang:Strings.PreviewGuide_Opacity}"
+                                                   Theme="{StaticResource NumberSliderFieldEditorTheme}"
                                                    UnitSymbol="%" />
                         </pev:PropertyFieldsPanel>
                         <ItemsControl Classes="fields"

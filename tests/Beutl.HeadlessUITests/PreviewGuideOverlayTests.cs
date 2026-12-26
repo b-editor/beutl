@@ -277,9 +277,11 @@ public class PreviewGuideOverlayTests
         Config.PreviewGuideOpacity.Value = 0.8f;
         Config.IsPreviewGuideEnabled.Value = true;
 
+        using PointerLockScope pointerLock = PointerLockScope.Off(Config);
         using var vm = new PreviewSettingsTabViewModel(editor);
         var view = new PreviewSettingsTabView { DataContext = vm };
         var window = new Window { Content = view, Width = 360, Height = 900 };
+        ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
         window.Show();
         try
         {
