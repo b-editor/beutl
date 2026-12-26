@@ -36,7 +36,7 @@ public sealed class FilterEffectInputContext
     private readonly FlowNode _flow;
     private readonly FilterEffectInputBoundary _boundary;
     private readonly FilterEffectInputChain _suffix;
-    private readonly Dictionary<(MediaTime Time, bool? Continue), FilterEffectInputSample> _samples = [];
+    private readonly Dictionary<(MediaTime Time, bool? Continue, bool ContinuedInput), FilterEffectInputSample> _samples = [];
     // The previous reconciliation's sessions and sources. Reusing them keeps each sample's media readers
     // and caches open across frames instead of reopening them for every sample of every frame.
     private readonly List<FilterEffectInputSlot>? _recycled;
@@ -78,7 +78,7 @@ public sealed class FilterEffectInputContext
         // Each cut rounds the duration, so after a few cuts it can be a flick or two short of the controller's clock.
         MediaTime first = InputStart - continuedDuration;
         if (EvaluationContext.ContinuesBeforeStart && time == EvaluationContext.Time) first -= new MediaTime(2);
-        return EvaluateCore(time, time >= first);
+        return EvaluateCore(time, time >= first, continuedInput: true);
     }
 
     // continuesBeforeStart shows a time before the drawable's start as the clip it was split from showed it.
@@ -86,11 +86,11 @@ public sealed class FilterEffectInputContext
         => EvaluateCore(time, continuesBeforeStart ? true : null);
 
     // null inherits the enclosing controller's answer. An earlier sample can need to clear it.
-    private FilterEffectInputSample EvaluateCore(MediaTime time, bool? continuesBeforeStart)
+    private FilterEffectInputSample EvaluateCore(MediaTime time, bool? continuesBeforeStart, bool continuedInput = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EvaluationContext.CancellationToken.ThrowIfCancellationRequested();
-        if (_samples.TryGetValue((time, continuesBeforeStart), out var ready) && !ready.IsDisposed) return ready;
+        if (_samples.TryGetValue((time, continuesBeforeStart, continuedInput), out var ready) && !ready.IsDisposed) return ready;
 
         MediaTime offset = time - EvaluationContext.Time;
         FilterEffectInputSlot slot = ClaimSlot(offset)
@@ -102,6 +102,7 @@ public sealed class FilterEffectInputContext
             slot.Session.Update(EvaluationContext, time);
             CompositionContext context = slot.Session.Context;
             context.SampledDrawable = (Drawable)_flow.Object;
+            context.IsContinuedInputSample = continuedInput && continuesBeforeStart == true;
             if (continuesBeforeStart is { } continues)
             {
                 context.ContinuesBeforeStart = continues;
@@ -124,7 +125,7 @@ public sealed class FilterEffectInputContext
             }
             slot.Session.CompleteEvaluation();
             context.CancellationToken.ThrowIfCancellationRequested();
-            _samples[(time, continuesBeforeStart)] = sample;
+            _samples[(time, continuesBeforeStart, continuedInput)] = sample;
             EvaluationContext.ContainsScene3D |= context.ContainsScene3D;
             return sample;
         }

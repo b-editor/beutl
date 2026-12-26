@@ -117,11 +117,11 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     private MediaTime CalculateVideoTime(MediaTime timeSpan, Resource resource, MediaTime from = default)
         => SpeedAdjustedTime.Map(Speed, resource.Speed, resource._speedIntegrator, from, timeSpan);
 
-    private MediaTime CalculateRequestedPosition(MediaTime time, Resource resource, MediaTime start, bool continuesBeforeStart = false)
+    private MediaTime CalculateRequestedPosition(MediaTime time, Resource resource, MediaTime start, bool integrateBeforeStart = false)
     {
         if (Speed.GetKeyFrameAnimation() is KeyFrameAnimation<float> animation)
         {
-            if (continuesBeforeStart && time < start && !animation.UseGlobalClock.Value && animation.KeyFrames.Count > 0)
+            if (integrateBeforeStart && time < start && !animation.UseGlobalClock.Value && animation.KeyFrames.Count > 0)
             {
                 // The split shifted the local keys along with the pictures before the cut.
                 resource._speedIntegrator.EnsureCache(animation);
@@ -299,16 +299,19 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
             }
 
             MediaTime start = context.GetPreviewTimeRange(video)?.Start ?? video.TimeRange.Value.Start;
-            UpdatePosition(video, context.Time, start, context.ContinuesBefore(video, start));
+            UpdatePosition(video, context, start);
             if (GetType() == typeof(Resource))
                 CompleteReconciliation(context);
         }
 
-        private void UpdatePosition(SourceVideo obj, MediaTime time, MediaTime start, bool continuesBeforeStart)
+        private void UpdatePosition(SourceVideo obj, CompositionContext context, MediaTime start)
         {
+            MediaTime time = context.Time;
+            bool continuesBeforeStart = context.ContinuesBefore(obj, start);
+            bool integrateBeforeStart = continuesBeforeStart && context.IsContinuedInputSample && !context.HasControllerWait;
             // A time before the start that the uncut element showed is read from the offset; every other negative time
             // is read back from the end of the file.
-            RequestedPosition = NormalizeRequestedPosition(this, obj.CalculateRequestedPosition(time, this, start, continuesBeforeStart),
+            RequestedPosition = NormalizeRequestedPosition(this, obj.CalculateRequestedPosition(time, this, start, integrateBeforeStart),
                 OffsetPosition, normalizeReverse: !continuesBeforeStart || time >= start);
 
             if (RequestedPosition != RenderedPosition)

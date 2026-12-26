@@ -50,6 +50,11 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
     // Set while an effect or a time controller reads its drawable at a time before its start that the uncut clip showed.
     internal bool ContinuesBeforeStart { get; set; }
 
+    // A split inside a controller wait measured the video offset with negative local time clamped.
+    internal bool HasControllerWait { get; set; }
+
+    internal bool IsContinuedInputSample { get; set; }
+
     // Whether a controller or effect reads obj before its start, as the uncut element did. That holds for the drawable
     // it maps and for what moved with it at the cut. A child anchored in time keeps its own start, even one at the cut,
     // and what another element holds, such as what a presenter shows, did not move with it.

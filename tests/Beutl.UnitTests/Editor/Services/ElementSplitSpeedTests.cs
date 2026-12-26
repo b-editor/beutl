@@ -988,6 +988,128 @@ public sealed class ElementSplitSpeedTests
         });
     }
 
+    [Test]
+    public void Split_KeyedVideoInControllerWait(
+        [Values("plain", "echo", "blur", "step")] string effect, [Values] bool ramp, [Values(15, 45)] int frame)
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        var keys = TrimTestMedia.CreateSpeedRamp(false);
+        if (!ramp) ((KeyFrame<float>)keys.KeyFrames[1]).Value.Value = 100;
+        video.Speed.SetKeyFrameAnimation(keys);
+        video.FilterEffect.Value = effect switch
+        {
+            "echo" => new Echo(),
+            "blur" => new MotionBlur(),
+            "step" => new SteppedMotion(),
+            _ => null
+        };
+        var wait = MediaTime.FromSeconds(1);
+        var controller = new DrawableTimeController { OffsetPosition = { Value = -wait } };
+        var element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video, controller);
+        var fps = new Rational(30);
+        var times = FramesFrom(MediaTime.Zero, frame, 120, fps);
+        var cut = times[0];
+        var uncut = Read();
+        _service.Split(_harness.Scene, [element], cut);
+        var back = BackObject<SourceVideo>(Back());
+        var shifted = (KeyFrameAnimation<float>)back.Speed.GetKeyFrameAnimation()!;
+        using var integral = new SpeedIntegrator();
+        // The split measures the offset with negative local times clamped to zero.
+        // Until the controller reaches the new start, playback used to hold this picture.
+        var offset = integral.Integrate(cut - wait, keys);
+        Assert.That(back.OffsetPosition.Value, Is.EqualTo(offset));
+        var actual = Read();
+        for (int i = 0; i < times.Length; i++)
+        {
+            for (int j = 0; j < actual[i].Length; j++)
+            {
+                var (time, position) = actual[i][j];
+                var baseline = offset + integral.Integrate(time - cut, shifted);
+                var original = uncut[i][j].Position;
+                if (effect is "plain" or "step" || baseline == original)
+                    Assert.That(position, Is.EqualTo(baseline), $"Frame {frame + i}, sample {j}");
+                else
+                    Assert.That(Math.Abs((position - original).Flicks), Is.LessThanOrEqualTo(Math.Abs((baseline - original).Flicks)),
+                        $"Frame {frame + i}, sample {j}, position {position}, uncut {original}");
+            }
+        }
+
+        (MediaTime Time, MediaTime Position)[][] Read()
+        {
+            using var compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+            return times.Select(time =>
+            {
+                var root = compositor.EvaluateGraphics(time, fps).Objects.OfType<DrawableTimeController.Resource>().Single();
+                var source = SingleResource<SourceVideo.Resource>(root);
+                if (source.FilterEffect == null)
+                    return new[] { (time - wait, source.RequestedPosition + source.OffsetPosition) };
+                IEnumerable<FilterEffectInputSample> samples = source.FilterEffect switch
+                {
+                    Echo.Resource echo => echo.TimeSamples.Select(x => x.Sample),
+                    MotionBlur.Resource blur => blur.TimeSamples,
+                    SteppedMotion.Resource step => [step.Sample!],
+                    _ => throw new InvalidOperationException()
+                };
+                return samples.Select(sample =>
+                {
+                    var picture = (SourceVideo.Resource)sample.Resource!;
+                    return (sample.Time, picture.RequestedPosition + picture.OffsetPosition);
+                }).ToArray();
+            }).ToArray();
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_PortalTrailUsesItsOwnLaneAfterAllElementsMove(bool slide)
+    {
+        PutSceneInAProject();
+        var scene = _harness.Scene;
+        var start = MediaTime.FromSeconds(5);
+        var cut = MediaTime.FromSeconds(6.5);
+        var video = CreateGroupedVideo(offset: slide ? 3 : 2);
+        video.FilterEffect.Value = new Echo();
+        var portal = new PortalObject { Count = { Value = 1 }, Clear = { Value = !slide } };
+        var controller = new DrawableTimeController
+        {
+            Speed = { Value = slide ? 200 : 100 },
+            OffsetPosition = { Value = MediaTime.FromSeconds(0.5) }
+        };
+        var upper = AddElement(start, MediaTime.FromSeconds(4), slide ? [portal, video, controller] : [portal, controller]);
+        var lower = _harness.AddElement(start, MediaTime.FromSeconds(4), 1);
+        lower.AddObject(slide ? new SourceSound { OffsetPosition = { Value = MediaTime.FromSeconds(3) } } : video);
+        _harness.History.Commit("Setup");
+        var resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders);
+        if (slide) _service.Split(scene, [upper, lower], MediaTime.FromSeconds(6));
+        _service.Split(scene, [Last(0), Last(1)], cut);
+        var first = Last(0);
+        var second = Last(1);
+        var echo = (Echo)BackObject<SourceVideo>(slide ? first : second).FilterEffect.Value!;
+        var before = MediaTime.FromSeconds(slide ? 3 : 1.5);
+        Assert.That(echo.ContinuedDuration.Value, Is.EqualTo(before));
+        var delta = MediaTime.FromSeconds(slide ? -0.2 : 0.2);
+        if (slide)
+        {
+            Element Middle(int layer) => scene.Children.Single(e => e.Start.Value == MediaTime.FromSeconds(6) && e.ZIndex.Value == layer);
+            Assert.That(resize.Slide(scene, [new ElementSlideLane(upper, [Middle(0)], first),
+                new ElementSlideLane(lower, [Middle(1)], second)], delta), Is.True);
+        }
+        else
+        {
+            Assert.That(resize.Roll(scene, [new(upper, first), new(lower, second)], delta), Is.True);
+        }
+
+        Assert.That(first.Start.Value, Is.EqualTo(cut + delta));
+        Assert.That(echo.ContinuedDuration.Value, Is.EqualTo(MediaTime.FromSeconds(slide ? 2.6 : 1.7)));
+        _harness.History.Undo();
+        Assert.That(first.Start.Value, Is.EqualTo(cut));
+        Assert.That(second.Start.Value, Is.EqualTo(cut));
+        Assert.That(echo.ContinuedDuration.Value, Is.EqualTo(before));
+
+        Element Last(int layer) => scene.Children.Where(e => e.ZIndex.Value == layer).MaxBy(e => e.Start.Value)!;
+    }
+
     // Zero selects a plain video rolled to or past its original start. The keyed controller ramps from 160%.
     [TestCase(0, 0)]
     [TestCase(0, -0.5)]
