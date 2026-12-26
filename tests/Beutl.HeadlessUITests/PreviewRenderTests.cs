@@ -250,6 +250,56 @@ public class PreviewRenderTests
             }
         }));
 
+    [AvaloniaTest]
+    public Task PlaybackKeepsRenderedFramesWhenToneMappingStarts()
+        => WithCachedPreview(UIToneMappingOperator.Auto, async (editor, config) =>
+        {
+            config.IsFrameCacheEnabled.Value = false;
+            using var playing = new ReactivePropertySlim<bool>(true);
+            using var player = new BufferedPlayer(editor, playing, editor.Player.GetFrameRate(), CancellationToken.None);
+            player.Start(new PlaybackRange(0, ReadAheadFrames));
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => player.QueuedFrames == ReadAheadFrames, TimeSpan.FromSeconds(60), pump: false);
+
+            // Keep the producer from replacing dropped frames before we count them.
+            using var release = new CancellationTokenSource();
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task job = RenderThread.Dispatcher.InvokeAsync(() =>
+            {
+                entered.TrySetResult();
+                release.Token.WaitHandle.WaitOne(TimeSpan.FromSeconds(60));
+            });
+            try
+            {
+                await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                config.ToneMappingMode.Value = UIToneMappingOperator.Reinhard;
+                Assert.That(player.QueuedFrames, Is.EqualTo(ReadAheadFrames));
+            }
+            finally
+            {
+                release.Cancel();
+                await job;
+            }
+        });
+
+    [AvaloniaTest]
+    public Task PlaybackRejectsStaleCacheRead([Values] bool queued)
+        => WithCachedPreview(UIToneMappingOperator.Auto, (editor, config) =>
+        {
+            using var playing = new ReactivePropertySlim<bool>(true);
+            using var player = new BufferedPlayer(editor, playing, editor.Player.GetFrameRate(), CancellationToken.None);
+            if (queued)
+                player.TryQueue(new BufferedPlayer.Frame(CacheMarker(), 0));
+
+            // Split the cache hit at the point where the producer would hand it to the queue.
+            using var stale = ReadCache(editor.FrameCacheManager.Value);
+            config.ToneMappingMode.Value = UIToneMappingOperator.Reinhard;
+            var result = player.TryQueue(new BufferedPlayer.Frame(stale.Clone(), 1));
+            Assert.That(result, Is.EqualTo(BufferedPlayer.EnqueueResult.Dropped));
+            Assert.That(player.QueuedFrames, Is.EqualTo(queued ? 1 : 0));
+            return Task.CompletedTask;
+        });
+
     // Linear frames draw right with another operator or with none, so playback keeps them.
     [AvaloniaTest]
     public Task PlaybackKeepsLinearReadAheadFrames(
