@@ -23,6 +23,13 @@ public partial class PreviewSettingsTabView : UserControl
         PropertyFieldsPanel.SetSharedRow(sourceField, new SharedRowField(Strings.PreviewSource, ChoiceWidth));
         PropertyFieldsPanel.SetSharedRow(AspectRatiosBox, new SharedRowField(Strings.PreviewGuide_AspectRatios, RatiosWidth));
         PropertyFieldsPanel.SetSharedRow(presetField, new SharedRowField(Strings.PreviewGuide_Preset, RatiosWidth));
+        // A setting that is at the end of its range already does not change, and then the binding does not take back what
+        // was typed or dragged beyond it.
+        guideOpacityEditor.ValueChanged += (_, _) =>
+        {
+            if (DataContext is PreviewSettingsTabViewModel viewModel)
+                guideOpacityEditor.Value = viewModel.Guides.OpacityPercent.Value;
+        };
     }
 
     protected override void OnDataContextChanged(EventArgs e)
