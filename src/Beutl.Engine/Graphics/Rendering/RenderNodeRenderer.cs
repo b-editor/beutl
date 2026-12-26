@@ -428,6 +428,7 @@ public sealed class RenderNodeRenderer : IDisposable
                 void FinalizeExternalResources()
                     => DisposeExecutionResources(TakeExternalResources());
 
+                bool snapshotCompleted = false;
                 try
                 {
                     var executor = new RenderRequestExecutor(targets, _programCaches);
@@ -445,6 +446,7 @@ public sealed class RenderNodeRenderer : IDisposable
                                 selectedDeviceBounds.Width,
                                 selectedDeviceBounds.Height);
                             Bitmap complete = rootLease.Target.Snapshot();
+                            snapshotCompleted = true;
                             bitmap = TakeRasterizationBitmap(complete, selectedSubset);
                         },
                         request.ExecutionTargetBounds,
@@ -454,6 +456,8 @@ public sealed class RenderNodeRenderer : IDisposable
                 finally
                 {
                     FinalizeExternalResources();
+                    if (snapshotCompleted)
+                        targets.ReleaseRetainedGpuSamplingLeasesAfterSync();
                 }
             }
             else

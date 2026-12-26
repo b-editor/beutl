@@ -1,4 +1,5 @@
 ﻿using Beutl.Animation;
+using Beutl.Graphics.Backend;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Requests;
@@ -24,6 +25,7 @@ public readonly struct BrushConstructor(
     private readonly RenderTargetLeaseSession? _renderTargetLeaseSession;
     private readonly float _svgCanvasDensity = scale;
     private readonly SKMatrix? _canvasTotalMatrix;
+    private readonly GRRecordingContext? _destinationContext;
 
     /// <summary>
     /// Binds the constructor to the render pass's lease session so a tile-brush intermediate is allocated
@@ -39,12 +41,14 @@ public readonly struct BrushConstructor(
         DrawableBrushMaterializer? drawableBrushMaterializer,
         RenderTargetLeaseSession? renderTargetLeaseSession,
         float? svgCanvasDensity = null,
-        SKMatrix? canvasTotalMatrix = null)
+        SKMatrix? canvasTotalMatrix = null,
+        GRRecordingContext? destinationContext = null)
         : this(bounds, brush, blendMode, intent, drawableBrushMaterializer, scale, maxWorkingScale)
     {
         _renderTargetLeaseSession = renderTargetLeaseSession;
         _svgCanvasDensity = svgCanvasDensity ?? scale;
         _canvasTotalMatrix = canvasTotalMatrix;
+        _destinationContext = destinationContext;
     }
 
     public Rect Bounds { get; } = bounds;
@@ -364,39 +368,68 @@ public readonly struct BrushConstructor(
                 tileTransform = tileTransform.PostConcat(transform.ToSKMatrix());
             }
 
-            // Fast path for immutable ImageBrush sources when no cropping/tiling-padding intermediate is needed:
-            // build the SKShader directly over the cached SKImage, avoiding intermediate target allocation,
-            // rasterization, and GPU->CPU ToRasterImage() readback.
+            // Fast path for immutable ImageBrush cached images and materialized DrawableBrush images
+            // when no cropping/tiling-padding intermediate is needed: build the SKShader directly
+            // over the SKImage, avoiding intermediate target allocation, a second rasterization pass,
+            // and GPU->CPU ToRasterImage() readbacks.
+            bool canUseImageDirectly = tileBrush is DrawableBrush.Resource || !ownsImage;
             if (skImage is not null
-                && !ownsImage
+                && canUseImageDirectly
                 && _renderTargetLeaseSession is not { HasTargetFactory: true }
-                && CanUseDirectImageShader(tileBrush, in calc, contentSize))
+                && CanUseDirectImageShader(tileBrush, in calc, contentSize, skImage, contentDensity, s))
             {
-                SKMatrix directTransform = tileTransform
-                    .PreConcat(calc.IntermediateTransform.ToSKMatrix())
-                    .PreConcat(SKMatrix.CreateScale(1f / contentDensity, 1f / contentDensity));
-                bool isUnscaledPixelAligned = false;
-                if (_canvasTotalMatrix is { } canvasTotalMatrix)
+                SKImage shaderImage = skImage;
+                SKImage? rasterFallback = null;
+                try
                 {
-                    SKMatrix imageToDevice = canvasTotalMatrix.PreConcat(directTransform);
-                    isUnscaledPixelAligned =
-                        MathF.Abs(imageToDevice.ScaleX - 1f) < 1e-4f
-                        && MathF.Abs(imageToDevice.ScaleY - 1f) < 1e-4f
-                        && MathF.Abs(imageToDevice.SkewX) < 1e-4f
-                        && MathF.Abs(imageToDevice.SkewY) < 1e-4f
-                        && imageToDevice.Persp0 == 0f
-                        && imageToDevice.Persp1 == 0f
-                        && imageToDevice.Persp2 == 1f
-                        && MathF.Abs(imageToDevice.TransX - MathF.Round(imageToDevice.TransX)) < 1e-4f
-                        && MathF.Abs(imageToDevice.TransY - MathF.Round(imageToDevice.TransY)) < 1e-4f;
+                    if (skImage.IsTextureBacked && !CanReturnGpuShader())
+                    {
+                        rasterFallback = skImage.ToRasterImage()
+                            ?? throw new InvalidOperationException(
+                                "The GPU brush image could not be converted to a raster image for the target canvas.");
+                        shaderImage = rasterFallback;
+                    }
+
+                    SKMatrix directTransform = tileTransform
+                        .PreConcat(calc.IntermediateTransform.ToSKMatrix())
+                        .PreConcat(SKMatrix.CreateScale(1f / contentDensity, 1f / contentDensity));
+                    bool useDefaultSampling = false;
+                    if (_canvasTotalMatrix is { } canvasTotalMatrix)
+                    {
+                        SKMatrix imageToDevice = canvasTotalMatrix.PreConcat(directTransform);
+                        if (tileBrush is DrawableBrush.Resource)
+                        {
+                            // Match the intermediate path's nearest shader sampling when the brush-local
+                            // mapping is already pixel-aligned; applying cubic/linear resampling across a
+                            // sub-pixel canvas translation would blend the Decal border with geometry AA.
+                            SKMatrix imageToIntermediate = SKMatrix.CreateScale(s, s)
+                                .PreConcat(calc.IntermediateTransform.ToSKMatrix())
+                                .PreConcat(SKMatrix.CreateScale(1f / contentDensity, 1f / contentDensity));
+                            useDefaultSampling = IsUnscaledAxisAligned(imageToDevice)
+                                && IsUnscaledAxisAligned(imageToIntermediate)
+                                && HasWholePixelTranslation(imageToIntermediate);
+                        }
+                        else
+                        {
+                            // An image keeps its filter at a sub-pixel position, or it would snap from pixel to
+                            // pixel during a slow pan.
+                            useDefaultSampling = IsUnscaledAxisAligned(imageToDevice)
+                                && HasWholePixelTranslation(imageToDevice);
+                        }
+                    }
+
+                    return useDefaultSampling
+                        ? shaderImage.ToShader(tileX, tileY, directTransform)
+                        : shaderImage.ToShader(
+                            tileX,
+                            tileY,
+                            tileBrush.BitmapInterpolationMode.ToSKSamplingOptions(),
+                            directTransform);
                 }
-                return isUnscaledPixelAligned
-                    ? skImage.ToShader(tileX, tileY, directTransform)
-                    : skImage.ToShader(
-                        tileX,
-                        tileY,
-                        tileBrush.BitmapInterpolationMode.ToSKSamplingOptions(),
-                        directTransform);
+                finally
+                {
+                    rasterFallback?.Dispose();
+                }
             }
 
             if (skPicture != null)
@@ -425,6 +458,22 @@ public readonly struct BrushConstructor(
             // Compensate the dense intermediate: Scale(1/s) un-densifies texture coords to logical.
             tileTransform = tileTransform.PreConcat(SKMatrix.CreateScale(1f / s, 1f / s));
 
+            if (intermediateLease is not null
+                && _renderTargetLeaseSession is { } leaseSession
+                && CanUseGpuShaderFromTarget(intermediate))
+            {
+                intermediate.PrepareBackendForSkiaSampling();
+                using SKImage gpuSnapshot = intermediate.Value.Snapshot();
+                SKShader? gpuShader = gpuSnapshot.ToShader(tileX, tileY, tileTransform);
+                if (gpuShader is not null)
+                {
+                    leaseSession.RetainForSessionGpuSampling(intermediateLease);
+                    intermediateLease = null;
+                    intermediate = null;
+                    return gpuShader;
+                }
+            }
+
             using (SKImage snapshot = intermediate.Value.Snapshot())
             using (SKImage raster = snapshot.ToRasterImage())
             {
@@ -443,16 +492,55 @@ public readonly struct BrushConstructor(
         }
     }
 
+    private bool CanReturnGpuShader()
+        => _destinationContext is GRContext destContext
+           && RenderThread.Dispatcher.CheckAccess()
+           && GraphicsContextFactory.SharedContext is { } shared
+           && ReferenceEquals(destContext, shared.SkiaContext);
+
+    private bool CanUseGpuShaderFromTarget(RenderTarget intermediate)
+        => intermediate.RawValue.Context is GRContext intermediateContext
+           && _destinationContext is GRContext destContext
+           && destContext.Handle == intermediateContext.Handle
+           && RenderThread.Dispatcher.CheckAccess()
+           && GraphicsContextFactory.SharedContext is { } shared
+           && ReferenceEquals(intermediateContext, shared.SkiaContext);
+
+    private static bool IsUnscaledAxisAligned(in SKMatrix matrix)
+        => MathF.Abs(matrix.ScaleX - 1f) < 1e-4f
+           && MathF.Abs(matrix.ScaleY - 1f) < 1e-4f
+           && MathF.Abs(matrix.SkewX) < 1e-4f
+           && MathF.Abs(matrix.SkewY) < 1e-4f
+           && matrix.Persp0 == 0f
+           && matrix.Persp1 == 0f
+           && matrix.Persp2 == 1f;
+
+    private static bool HasWholePixelTranslation(in SKMatrix matrix)
+        => MathF.Abs(matrix.TransX - MathF.Round(matrix.TransX)) < 1e-4f
+           && MathF.Abs(matrix.TransY - MathF.Round(matrix.TransY)) < 1e-4f;
+
     private static bool CanUseDirectImageShader(
         TileBrush.Resource tileBrush,
         in TileBrushCalculator calc,
-        Size contentSize)
+        Size contentSize,
+        SKImage skImage,
+        float contentDensity,
+        float canvasDensity)
     {
-        if (tileBrush is not ImageBrush.Resource)
+        if (tileBrush is not (ImageBrush.Resource or DrawableBrush.Resource))
             return false;
 
-        Rect source = tileBrush.SourceRect.ToPixels(contentSize);
+        if (!float.IsFinite(contentDensity) || contentDensity <= 0f)
+            return false;
+
         const float eps = 1e-3f;
+        if (skImage.Width + eps < contentSize.Width * contentDensity
+            || skImage.Height + eps < contentSize.Height * contentDensity)
+        {
+            return false;
+        }
+
+        Rect source = tileBrush.SourceRect.ToPixels(contentSize);
         if (MathF.Abs(source.X) > eps
             || MathF.Abs(source.Y) > eps
             || MathF.Abs(source.Width - contentSize.Width) > eps
@@ -461,21 +549,38 @@ public readonly struct BrushConstructor(
             return false;
         }
 
+        var imageLogicalSize = new Size(skImage.Width / contentDensity, skImage.Height / contentDensity);
         Rect transformed = new Rect(contentSize).TransformToAABB(calc.IntermediateTransform);
+        Rect imageTransformed = new Rect(imageLogicalSize).TransformToAABB(calc.IntermediateTransform);
         Rect intermediateRect = new Rect(calc.IntermediateSize);
         if (tileBrush.TileMode == TileMode.None)
         {
-            return calc.IntermediateClip.X <= transformed.X + eps
-                && calc.IntermediateClip.Y <= transformed.Y + eps
-                && calc.IntermediateClip.Right >= transformed.Right - eps
-                && calc.IntermediateClip.Bottom >= transformed.Bottom - eps
-                && transformed.X >= -eps
-                && transformed.Y >= -eps
-                && transformed.Right <= intermediateRect.Width + eps
-                && transformed.Bottom <= intermediateRect.Height + eps;
+            if (!FitsWithinClipAndBounds(transformed, calc.IntermediateClip, intermediateRect, eps)
+                || !FitsWithinClipAndBounds(imageTransformed, calc.IntermediateClip, intermediateRect, eps))
+            {
+                return false;
+            }
+
+            // SKShaderTileMode.Decal with cubic/linear resampling bleeds filter taps past the image quad
+            // when upscaling into a letterboxed margin, whereas DrawImage clamps within the quad.
+            bool fillsIntermediate = MathF.Abs(transformed.X) <= eps
+                && MathF.Abs(transformed.Y) <= eps
+                && MathF.Abs(transformed.Width - intermediateRect.Width) <= eps
+                && MathF.Abs(transformed.Height - intermediateRect.Height) <= eps;
+            if (!fillsIntermediate)
+            {
+                float scaleX = MathF.Abs(calc.IntermediateTransform.M11) * canvasDensity / contentDensity;
+                float scaleY = MathF.Abs(calc.IntermediateTransform.M22) * canvasDensity / contentDensity;
+                if (scaleX > 1f + eps || scaleY > 1f + eps)
+                    return false;
+            }
+
+            return true;
         }
 
-        return MathF.Abs(transformed.X) <= eps
+        return MathF.Abs(imageLogicalSize.Width - contentSize.Width) <= eps
+            && MathF.Abs(imageLogicalSize.Height - contentSize.Height) <= eps
+            && MathF.Abs(transformed.X) <= eps
             && MathF.Abs(transformed.Y) <= eps
             && MathF.Abs(transformed.Width - intermediateRect.Width) <= eps
             && MathF.Abs(transformed.Height - intermediateRect.Height) <= eps
@@ -483,6 +588,16 @@ public readonly struct BrushConstructor(
             && calc.IntermediateClip.Y <= eps
             && calc.IntermediateClip.Right >= intermediateRect.Width - eps
             && calc.IntermediateClip.Bottom >= intermediateRect.Height - eps;
+
+        static bool FitsWithinClipAndBounds(Rect rect, Rect clip, Rect bounds, float tolerance)
+            => clip.X <= rect.X + tolerance
+               && clip.Y <= rect.Y + tolerance
+               && clip.Right >= rect.Right - tolerance
+               && clip.Bottom >= rect.Bottom - tolerance
+               && rect.X >= -tolerance
+               && rect.Y >= -tolerance
+               && rect.Right <= bounds.Width + tolerance
+               && rect.Bottom <= bounds.Height + tolerance;
     }
 
     /// <summary>
@@ -650,8 +765,18 @@ public readonly struct BrushConstructor(
                 draw = draw.PreConcat(SKMatrix.CreateScale(1f / contentDensity, 1f / contentDensity));
                 canvas.Canvas.SetMatrix(draw);
                 using var paintTmp = new SKPaint();
-                canvas.Canvas.DrawImage(skImage!, 0, 0, tileBrush.BitmapInterpolationMode.ToSKSamplingOptions(),
-                    paintTmp);
+                SKSamplingOptions sampling = tileBrush.BitmapInterpolationMode.ToSKSamplingOptions();
+                if (skImage!.IsTextureBacked && intermediate.RawValue.Context is null)
+                {
+                    using SKImage raster = skImage.ToRasterImage()
+                        ?? throw new InvalidOperationException(
+                            "The GPU brush image could not be converted to a raster image for the CPU tile intermediate.");
+                    canvas.Canvas.DrawImage(raster, 0, 0, sampling, paintTmp);
+                }
+                else
+                {
+                    canvas.Canvas.DrawImage(skImage, 0, 0, sampling, paintTmp);
+                }
             }
 
             canvas.Canvas.Restore();

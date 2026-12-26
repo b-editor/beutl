@@ -160,7 +160,8 @@ public class CustomFilterEffectContext
             MaxWorkingScale,
             Intent,
             _settings.DrawableBrushMaterializer,
-            RenderTargetLeaseSession);
+            RenderTargetLeaseSession,
+            destinationContext: RenderTargetLeaseSession?.GraphicsContext);
 
     /// <summary>Visits every target in place.</summary>
     /// <remarks>

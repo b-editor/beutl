@@ -164,7 +164,8 @@ internal sealed partial class RenderRequestExecutor
                         _options.MaxWorkingScale,
                         rasterBounds.Size,
                         _options.Intent);
-                    canvas.Clear();
+                    if (!lease.Target.HasTransparentContents)
+                        canvas.Clear();
 
                     var executor = new RenderRequestExecutor(
                         _targets,
@@ -181,16 +182,26 @@ internal sealed partial class RenderRequestExecutor
                     canvas.CloseWithoutFlush();
                     canvas = null;
 
-                    lease.Target.PrepareForSampling(
-                        RenderTargetSamplingIntent.SameContextTextureSampling(
-                            _targets.ExternalTarget?.RawValue.Context));
-                    image = CreateIndependentImage(
-                        lease.Target.Value,
-                        new PixelRect(
-                            contentDevice.X - deviceBounds.X,
-                            contentDevice.Y - deviceBounds.Y,
-                            contentDevice.Width,
-                            contentDevice.Height));
+                    var subset = new PixelRect(
+                        contentDevice.X - deviceBounds.X,
+                        contentDevice.Y - deviceBounds.Y,
+                        contentDevice.Width,
+                        contentDevice.Height);
+                    if (_targets.CanSampleOnSharedGpuContext(lease.Target))
+                    {
+                        lease.Target.PrepareBackendForSkiaSampling();
+                        image = CreateGpuSnapshot(lease.Target.Value, lease.Target.Width, lease.Target.Height, subset);
+                        _targets.RetainForSessionGpuSampling(lease);
+                        lease = null;
+                    }
+                    else
+                    {
+                        lease.Target.PrepareForSampling(
+                            RenderTargetSamplingIntent.SameContextTextureSampling(
+                                _targets.ExternalTarget?.RawValue.Context));
+                        image = CreateIndependentImage(lease.Target.Value, subset);
+                    }
+
                     contentBounds = compiled.SelectedOutputBounds;
                 }
             }
@@ -235,6 +246,23 @@ internal sealed partial class RenderRequestExecutor
 
             active.Add(identity);
             return new DrawableBrushCycleScope(active, identity);
+        }
+
+        private static SKImage CreateGpuSnapshot(SKSurface surface, int surfaceWidth, int surfaceHeight, PixelRect subset)
+        {
+            if (subset.X == 0
+                && subset.Y == 0
+                && subset.Width == surfaceWidth
+                && subset.Height == surfaceHeight)
+            {
+                return surface.Snapshot()
+                       ?? throw new InvalidOperationException(
+                           "The drawable-brush GPU surface could not be snapshotted.");
+            }
+
+            return surface.Snapshot(new SKRectI(subset.X, subset.Y, subset.Right, subset.Bottom))
+                   ?? throw new InvalidOperationException(
+                       "The drawable-brush GPU surface could not be cropped to its content bounds.");
         }
 
         // Crop the raster copy rather than taking a subset surface snapshot, which would allocate a
