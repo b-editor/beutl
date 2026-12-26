@@ -235,7 +235,7 @@ public sealed class DropHighlightTests
 
     // Dock keeps the size of the window that carries the name.
     [AvaloniaTest]
-    public void What_the_pointer_carries_says_that_the_tab_would_float_and_has_room_for_it_from_the_start()
+    public void What_the_pointer_carries_says_that_the_tab_would_float_or_which_key_floats_it()
     {
         using var scene = new DockMotionScene();
         List<DragPreviewWindow> opened = [];
@@ -243,19 +243,22 @@ public sealed class DropHighlightTests
         Drag(scene, scene.Left.VisibleDockables![1], scene.Center);
         HeadlessTestHelpers.Settle();
         var carried = (DragPreviewControl)opened.Single().Content!;
-        Control says = carried.GetVisualDescendants().OfType<Control>().Single(control => control.Name == "PART_Float");
-        Control surface = carried.GetVisualDescendants().OfType<Control>().Single(control => control.Name == "PART_Surface");
+        Control says = Part("PART_Float");
+        Control key = Part("PART_FloatKey");
+        Control surface = Part("PART_Surface");
         double docked = surface.Bounds.Width;
-        Assert.That((carried.Status, says.Opacity), Is.EqualTo(("Dock", 0d)));
+        Assert.That((carried.Status, says.Opacity, key.Opacity), Is.EqualTo(("Dock", 0d, 1d)));
 
         scene.Window.MouseMove(HeadlessTestHelpers.Center(scene.PaneOf(scene.Left), scene.Window), RawInputModifiers.LeftMouseButton);
         HeadlessTestHelpers.Settle();
         Assert.Multiple(() =>
         {
-            Assert.That((carried.Status, says.Opacity), Is.EqualTo(("Float", 1d)));
-            Assert.That(surface.Bounds.Width, Is.GreaterThan(docked + 20));
+            Assert.That((carried.Status, says.Opacity, key.Opacity), Is.EqualTo(("Float", 1d, 0d)));
+            Assert.That(surface.Bounds.Width, Is.EqualTo(docked));
             Assert.That(TopLevel.GetTopLevel(carried)!.ClientSize.Width, Is.GreaterThanOrEqualTo(surface.Bounds.Width));
         });
+
+        Control Part(string name) => carried.GetVisualDescendants().OfType<Control>().Single(control => control.Name == name);
     }
 
     [AvaloniaTest]

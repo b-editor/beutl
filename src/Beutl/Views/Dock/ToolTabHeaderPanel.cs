@@ -1,11 +1,11 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.ViewModels.Dock;
 using Dock.Avalonia.Controls;
+using Dock.Model.Core;
 
 namespace Beutl.Views.Dock;
 
@@ -13,17 +13,17 @@ namespace Beutl.Views.Dock;
 /// Lays out a tool dock header as [tab strip][add button][free space]. The add button is
 /// measured first so it keeps its width even when the tabs overflow; the strip is then
 /// measured with the remaining width so it clips instead of pushing the button out of view.
+/// In a floating window the free space is the title bar, and the buttons of the window lie over its right end.
 /// </summary>
 public sealed class ToolTabHeaderPanel : Panel
 {
-    // The strip that a drag comes from, if one does.
-    private static WeakReference<ToolTabStrip>? s_pressed;
+    // What stays free of tabs in a floating window, to take hold of the window there.
+    private const double TitleBarMinWidth = 32;
 
-    static ToolTabHeaderPanel()
-    {
-        PointerPressedEvent.AddClassHandler<DockControl>(OnDockPressed, RoutingStrategies.Tunnel);
-        PointerReleasedEvent.AddClassHandler<DockControl>(OnDockReleased, RoutingStrategies.Tunnel);
-    }
+    // Null in the main window.
+    private FloatingToolWindow? _window;
+
+    static ToolTabHeaderPanel() => TabDrag.Watch();
 
     public ToolTabHeaderPanel()
     {
@@ -36,23 +36,32 @@ public sealed class ToolTabHeaderPanel : Panel
         AddHandler(DragDrop.DropEvent, (_, e) => e.DragEffects = DragDropEffects.None);
     }
 
-    private static void OnDockPressed(DockControl dock, PointerPressedEventArgs e)
-        => s_pressed = (e.Source as Visual)?.FindAncestorOfType<ToolTabStrip>(includeSelf: true) is { } strip ? new(strip) : null;
-
-    // A tab that comes back to its own strip stays where it was, as if it had not been dragged. Dock would
-    // float it. An edge of the window can lie over the strip, and then the highlight shows that.
-    private static void OnDockReleased(DockControl dock, PointerReleasedEventArgs e)
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (dock.IsDraggingDock
-            && s_pressed?.TryGetTarget(out ToolTabStrip? strip) == true
-            && TopLevel.GetTopLevel(strip) == TopLevel.GetTopLevel(dock)
-            && new Rect(strip.Bounds.Size).Contains(e.GetPosition(strip))
-            && AdornerLayer.GetAdornerLayer(dock)?.GetVisualDescendants().OfType<DropZone>()
-                .Any(zone => zone is { Opacity: > 0, IsEffectivelyVisible: true }) != true)
+        base.OnAttachedToVisualTree(e);
+        _window = TopLevel.GetTopLevel(this) as FloatingToolWindow;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _window = null;
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (e.Handled
+            || _window is null
+            || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+            || (e.Source as Visual)?.GetSelfAndVisualAncestors().TakeWhile(visual => visual != this)
+                .Any(static visual => visual is ToolTabStrip or Button) == true)
         {
-            // Dock gives a drag up that loses the pointer.
-            e.Pointer.Capture(null);
+            return;
         }
+
+        e.Handled = true;
+        _window.OnTitleBarPressed(e);
     }
 
     private static void OnDragHover(object? sender, DragEventArgs e)
@@ -91,7 +100,7 @@ public sealed class ToolTabHeaderPanel : Panel
         double stripWidth = 0;
         if (strip is not null)
         {
-            strip.Measure(new Size(Math.Max(0, availableSize.Width - buttonWidth), availableSize.Height));
+            strip.Measure(new Size(Math.Max(0, availableSize.Width - buttonWidth - GetTitleBarWidth()), availableSize.Height));
             stripWidth = strip.DesiredSize.Width;
         }
 
@@ -120,7 +129,7 @@ public sealed class ToolTabHeaderPanel : Panel
         double x = 0;
         if (strip is not null)
         {
-            double width = Math.Min(strip.DesiredSize.Width, Math.Max(0, finalSize.Width - buttonWidth));
+            double width = Math.Min(strip.DesiredSize.Width, Math.Max(0, finalSize.Width - buttonWidth - GetTitleBarWidth()));
             strip.Arrange(new Rect(x, 0, width, finalSize.Height));
             x += width;
         }
@@ -134,6 +143,16 @@ public sealed class ToolTabHeaderPanel : Panel
         freeSpace?.Arrange(new Rect(x, 0, Math.Max(0, finalSize.Width - x), finalSize.Height));
 
         return finalSize;
+    }
+
+    // The least that the free space takes at the right end.
+    private double GetTitleBarWidth()
+    {
+        if (_window is null) return 0;
+
+        return DataContext is IDockable pane && FloatingToolWindow.IsAtTopRight(pane)
+            ? TitleBarMinWidth + FloatingWindowButtons.RoomWidth
+            : TitleBarMinWidth;
     }
 
     private (Control? Strip, Control? AddButton, Control? FreeSpace) GetSlots()

@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>최소화</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>최대화</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>이전 크기로 복원</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>확대/축소</value>
   </data>
@@ -582,16 +588,16 @@
     <value>효과 추가</value>
   </data>
   <data name="PropertyPanel_StackTransform" xml:space="preserve">
-    <value>변형 겹치기</value>
+    <value>변형 추가</value>
   </data>
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
-    <value>가로와 세로를 따로 조절</value>
+    <value>가로세로 비율 고정 해제</value>
   </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
-    <value>움직임 추가</value>
+    <value>애니메이션 추가</value>
   </data>
   <data name="Movement_TitleFormat" xml:space="preserve">
-    <value>{0}의 움직임</value>
+    <value>{0} 애니메이션</value>
   </data>
   <data name="Movement_Start" xml:space="preserve">
     <value>시작</value>
@@ -600,37 +606,37 @@
     <value>끝</value>
   </data>
   <data name="Movement_Change" xml:space="preserve">
-    <value>움직이는 방식 바꾸기</value>
+    <value>이징 변경</value>
   </data>
   <data name="Movement_Previous" xml:space="preserve">
-    <value>이전 움직임</value>
+    <value>이전 구간</value>
   </data>
   <data name="Movement_Next" xml:space="preserve">
-    <value>다음 움직임</value>
+    <value>다음 구간</value>
   </data>
   <data name="Movement_Play" xml:space="preserve">
-    <value>움직임 보기</value>
+    <value>재생</value>
   </data>
   <data name="Movement_Remove" xml:space="preserve">
-    <value>움직임 지우기</value>
+    <value>애니메이션 제거</value>
   </data>
   <data name="Movement_Steady" xml:space="preserve">
-    <value>일정하게</value>
+    <value>선형</value>
   </data>
   <data name="Movement_SlowDown" xml:space="preserve">
-    <value>점점 느리게</value>
+    <value>이지 아웃</value>
   </data>
   <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>점점 빠르게</value>
+    <value>이지 인</value>
   </data>
   <data name="Movement_Smooth" xml:space="preserve">
-    <value>부드럽게</value>
+    <value>이지 인아웃</value>
   </data>
   <data name="Movement_Overshoot" xml:space="preserve">
-    <value>지나쳤다 돌아오기</value>
+    <value>오버슈트</value>
   </data>
   <data name="Movement_Bounce" xml:space="preserve">
-    <value>튀기</value>
+    <value>바운스</value>
   </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>혼합</value>
@@ -651,16 +657,16 @@
     <value>잠금 해제</value>
   </data>
   <data name="PropertyPanel_AllProperties" xml:space="preserve">
-    <value>모든 항목</value>
+    <value>모든 속성</value>
   </data>
   <data name="PropertyPanel_ShowAllProperties" xml:space="preserve">
-    <value>모든 항목 보기</value>
+    <value>모든 속성 보기</value>
   </data>
   <data name="PropertyPanel_SearchProperties" xml:space="preserve">
-    <value>항목 검색</value>
+    <value>속성 검색</value>
   </data>
   <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
-    <value>찾은 항목 없음</value>
+    <value>일치하는 속성 없음</value>
   </data>
   <data name="FlipHorizontally" xml:space="preserve">
     <value>좌우로 뒤집기</value>
@@ -3241,7 +3247,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>탐색 시작</value>
   </data>
   <data name="BrowserBookmarksEmpty" xml:space="preserve">
-    <value>즐겨찾는 페이지를 한곳에</value>
+    <value>북마크 없음</value>
   </data>
   <data name="BrowserBookmarksHint" xml:space="preserve">
     <value>북마크를 추가하면 참고 페이지와 미디어 사이트를 빠르게 열 수 있습니다.</value>
@@ -3265,7 +3271,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>웹사이트의 로그인 세션과 설정에 사용되는 쿠키를 삭제합니다.</value>
   </data>
   <data name="BrowserHistoryIntro" xml:space="preserve">
-    <value>저장한 미디어를 바로 사용하세요.</value>
+    <value>다운로드한 미디어의 기록입니다.</value>
   </data>
   <data name="BrowserHistoryEmpty" xml:space="preserve">
     <value>아직 다운로드 기록이 없습니다</value>
@@ -3867,6 +3873,9 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>탭 고정 해제</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>다시 도킹</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>일치하는 글꼴 없음</value>

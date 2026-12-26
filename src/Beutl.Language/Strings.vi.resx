@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Thu nhỏ</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Phóng to tối đa</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Khôi phục</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Phóng to</value>
   </data>
@@ -633,16 +639,16 @@
     <value>Thêm hiệu ứng</value>
   </data>
   <data name="PropertyPanel_StackTransform" xml:space="preserve">
-    <value>Xếp chồng phép biến đổi</value>
+    <value>Thêm phép biến đổi</value>
   </data>
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
-    <value>Đổi tỉ lệ chiều rộng và chiều cao riêng</value>
+    <value>Mở khóa tỉ lệ khung hình</value>
   </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
-    <value>Thêm chuyển động</value>
+    <value>Thêm hoạt ảnh</value>
   </data>
   <data name="Movement_TitleFormat" xml:space="preserve">
-    <value>Chuyển động của {0}</value>
+    <value>Hoạt ảnh của {0}</value>
   </data>
   <data name="Movement_Start" xml:space="preserve">
     <value>Từ</value>
@@ -651,34 +657,34 @@
     <value>Đến</value>
   </data>
   <data name="Movement_Change" xml:space="preserve">
-    <value>Đổi cách chuyển động</value>
+    <value>Đổi easing</value>
   </data>
   <data name="Movement_Previous" xml:space="preserve">
-    <value>Chuyển động trước</value>
+    <value>Đoạn trước</value>
   </data>
   <data name="Movement_Next" xml:space="preserve">
-    <value>Chuyển động tiếp theo</value>
+    <value>Đoạn tiếp theo</value>
   </data>
   <data name="Movement_Play" xml:space="preserve">
-    <value>Xem chuyển động</value>
+    <value>Phát</value>
   </data>
   <data name="Movement_Remove" xml:space="preserve">
-    <value>Xóa chuyển động</value>
+    <value>Xóa hoạt ảnh</value>
   </data>
   <data name="Movement_Steady" xml:space="preserve">
-    <value>Đều</value>
+    <value>Tuyến tính</value>
   </data>
   <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Chậm dần</value>
+    <value>Chậm dần ra</value>
   </data>
   <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Nhanh dần</value>
+    <value>Chậm dần vào</value>
   </data>
   <data name="Movement_Smooth" xml:space="preserve">
-    <value>Mượt</value>
+    <value>Vào-ra</value>
   </data>
   <data name="Movement_Overshoot" xml:space="preserve">
-    <value>Vượt rồi trở lại</value>
+    <value>Vượt quá</value>
   </data>
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Nảy</value>
@@ -3267,7 +3273,7 @@ Hãy giải quyết xung đột bằng một công cụ Git bên ngoài trước
     <value>Bắt đầu duyệt web</value>
   </data>
   <data name="BrowserBookmarksEmpty" xml:space="preserve">
-    <value>Các trang yêu thích của bạn, gom về một chỗ</value>
+    <value>Không có dấu trang</value>
   </data>
   <data name="BrowserBookmarksHint" xml:space="preserve">
     <value>Thêm dấu trang để mở nhanh các trang tham khảo và trang tài nguyên.</value>
@@ -3291,7 +3297,7 @@ Hãy giải quyết xung đột bằng một công cụ Git bên ngoài trước
     <value>Xóa cookie dùng cho phiên làm việc và tùy chọn của trang web.</value>
   </data>
   <data name="BrowserHistoryIntro" xml:space="preserve">
-    <value>Phương tiện đã lưu của bạn, sẵn sàng sử dụng.</value>
+    <value>Lịch sử phương tiện đã tải xuống.</value>
   </data>
   <data name="BrowserHistoryEmpty" xml:space="preserve">
     <value>Chưa có bản tải xuống nào</value>
@@ -3869,6 +3875,9 @@ khi bật ghi lịch sử.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Bỏ ghim tab</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Gắn lại vào dock</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>Không có phông chữ phù hợp</value>

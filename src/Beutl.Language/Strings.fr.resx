@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Réduire</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Agrandir</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Restaurer</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Zoom</value>
   </data>
@@ -633,16 +639,16 @@
     <value>Ajouter un effet</value>
   </data>
   <data name="PropertyPanel_StackTransform" xml:space="preserve">
-    <value>Superposer une transformation</value>
+    <value>Ajouter une transformation</value>
   </data>
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
-    <value>Redimensionner largeur et hauteur séparément</value>
+    <value>Déverrouiller les proportions</value>
   </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
-    <value>Ajouter un mouvement</value>
+    <value>Ajouter une animation</value>
   </data>
   <data name="Movement_TitleFormat" xml:space="preserve">
-    <value>Mouvement de {0}</value>
+    <value>Animation de {0}</value>
   </data>
   <data name="Movement_Start" xml:space="preserve">
     <value>De</value>
@@ -651,37 +657,37 @@
     <value>À</value>
   </data>
   <data name="Movement_Change" xml:space="preserve">
-    <value>Modifier la façon de bouger</value>
+    <value>Changer l'accélération</value>
   </data>
   <data name="Movement_Previous" xml:space="preserve">
-    <value>Mouvement précédent</value>
+    <value>Segment précédent</value>
   </data>
   <data name="Movement_Next" xml:space="preserve">
-    <value>Mouvement suivant</value>
+    <value>Segment suivant</value>
   </data>
   <data name="Movement_Play" xml:space="preserve">
     <value>Lire</value>
   </data>
   <data name="Movement_Remove" xml:space="preserve">
-    <value>Supprimer le mouvement</value>
+    <value>Supprimer l'animation</value>
   </data>
   <data name="Movement_Steady" xml:space="preserve">
-    <value>Constant</value>
+    <value>Linéaire</value>
   </data>
   <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Ralentir</value>
+    <value>Décélération</value>
   </data>
   <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Accélérer</value>
+    <value>Accélération</value>
   </data>
   <data name="Movement_Smooth" xml:space="preserve">
-    <value>Fluide</value>
+    <value>Accél.-décél.</value>
   </data>
   <data name="Movement_Overshoot" xml:space="preserve">
-    <value>Dépasser</value>
+    <value>Dépassement</value>
   </data>
   <data name="Movement_Bounce" xml:space="preserve">
-    <value>Rebondir</value>
+    <value>Rebond</value>
   </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Mixte</value>
@@ -3267,7 +3273,7 @@ Résolvez les conflits avec un outil Git externe avant de modifier. Le projet ri
     <value>Commencer à naviguer</value>
   </data>
   <data name="BrowserBookmarksEmpty" xml:space="preserve">
-    <value>Vos pages favorites, au même endroit</value>
+    <value>Aucun favori</value>
   </data>
   <data name="BrowserBookmarksHint" xml:space="preserve">
     <value>Ajoutez un favori pour ouvrir rapidement des pages de référence et des sites de ressources.</value>
@@ -3291,7 +3297,7 @@ Résolvez les conflits avec un outil Git externe avant de modifier. Le projet ri
     <value>Supprimer les cookies utilisés pour les sessions et préférences des sites web.</value>
   </data>
   <data name="BrowserHistoryIntro" xml:space="preserve">
-    <value>Vos médias enregistrés, prêts à l'emploi.</value>
+    <value>Historique des médias téléchargés.</value>
   </data>
   <data name="BrowserHistoryEmpty" xml:space="preserve">
     <value>Aucun téléchargement pour le moment</value>
@@ -3869,6 +3875,9 @@ lorsque l'enregistrement de l'historique est activé.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Désépingler l'onglet</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Ancrer à nouveau</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>Aucune police correspondante</value>
