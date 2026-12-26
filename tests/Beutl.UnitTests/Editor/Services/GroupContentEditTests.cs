@@ -163,6 +163,14 @@ public class GroupContentEditTests
         timeline.History.Commit("Lock");
         Structure(timeline).Delete(timeline.Scene, [timeline["x"]], ripple: true);
         Assert.That(timeline.ToString(), Is.EqualTo("g@0+1 4-5, y@1 6-7, z@1 8-9"));
+
+        // One that gets longer pushes the next one on, so that they do not overlap.
+        using var growing = new GroupTestTimeline("g@0+1 4-5, x@1 0-1, y@1 1-2");
+        growing["g"].IsLocked.Value = true;
+        growing.History.Commit("Lock");
+        new ElementResizeService(growing.History, s_config, new DecoderRegistry(new()))
+            .Resize(growing.Scene, [new(growing["x"], Seconds(0), Seconds(4), 1)], ripple: true);
+        Assert.That(growing.ToString(), Is.EqualTo("g@0+1 4-5, x@1 0-4, y@1 4-5"));
     }
 
     [Test]
