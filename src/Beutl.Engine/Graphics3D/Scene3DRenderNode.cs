@@ -595,12 +595,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         {
             // This is the one deliberate backend hand-off: both surfaces have the same device
             // footprint, so copy in device space without exposing a raw target to public callbacks.
-            using (canvas.PushDeviceSpace())
-            {
-                canvas.Canvas.DrawSurface(surface, 0, 0);
-            }
-
-            surface.Flush(true, true);
+            canvas.DrawDeviceSurface(surface);
         });
         if (exportDepth && renderer.ExportedDepthTexture is { } exportedDepth)
             session.AttachDepth(output, graphicsContext, exportedDepth, snapshot.DepthMetadata);
@@ -617,15 +612,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             return;
 
         using OpaqueRenderOutput output = session.CreateOutput(snapshot.Bounds);
-        output.Canvas.Use(canvas =>
-        {
-            using (canvas.PushDeviceSpace())
-            {
-                canvas.Canvas.DrawSurface(surface, 0, 0);
-            }
-
-            surface.Flush(true, true);
-        });
+        output.Canvas.Use(canvas => canvas.DrawDeviceSurface(surface));
         session.Publish(output);
     }
 

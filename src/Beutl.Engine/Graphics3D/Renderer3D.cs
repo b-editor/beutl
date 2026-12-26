@@ -3,6 +3,8 @@ using Beutl.Collections.Pooled;
 using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.Backend;
+using Beutl.Graphics.Backend.Composite;
+using Beutl.Graphics.Rendering;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Gizmo;
 using Beutl.Graphics3D.Lighting;
@@ -214,6 +216,8 @@ internal sealed class Renderer3D : IRenderer3D
             Width = 0;
             Height = 0;
             RenderNode3D.DisposeResources([existingViewport]);
+            if (ReferenceEquals(_context, GraphicsContextFactory.SharedContext))
+                GpuResourceReclaimQueue.FlushAndDrain();
             _context.WaitIdle();
         }
 
@@ -1357,8 +1361,35 @@ internal sealed class Renderer3D : IRenderer3D
 
         public void Dispose()
         {
+            IDisposable? gizmoOutput = RetireSkiaOutput(GizmoOutput);
+            IDisposable? output = RetireSkiaOutput(Output);
             RenderNode3D.DisposeResources([Flip, DepthResolve, DepthExport, Gizmo, Transparent, Lighting,
-                _environment, _skybox, _ambientOcclusion, _backgroundCapture, Geometry, GizmoOutput, Output]);
+                _environment, _skybox, _ambientOcclusion, _backgroundCapture, Geometry, gizmoOutput, output]);
+        }
+
+        private IDisposable? RetireSkiaOutput(ITexture2D? texture)
+        {
+            if (texture is null || !texture.RequiresSkiaFlushForBackendInterop)
+                return texture;
+
+            if (ReferenceEquals(context, GraphicsContextFactory.SharedContext))
+            {
+                long approximateBytes = (long)texture.Width * texture.Height * texture.Format.BytesPerTexel();
+                if (GpuResourceReclaimQueue.TryDefer(texture, approximateBytes))
+                    return null;
+
+                return texture;
+            }
+
+            // On a non-shared context, VulkanTexture2D.Dispose already flushes VulkanContext.SkiaContextOrNull;
+            // CompositeContext keeps Skia on MetalContext, so synchronize Skia before releasing the image.
+            if (context is CompositeContext composite)
+            {
+                composite.Metal.SkiaContext.Flush(true, true);
+                ImmediateCanvas.RecordFlush(ImmediateCanvasFlushKind.TextureRelease);
+            }
+
+            return texture;
         }
     }
 }
