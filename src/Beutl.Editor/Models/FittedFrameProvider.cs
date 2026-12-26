@@ -111,7 +111,7 @@ internal sealed class FittedFrameProvider(IFrameProvider source, PixelSize outpu
         // Until it is less than twice as wide as it will show.
         SKImage Halve(SKImage image, float width)
         {
-            while (image.Width >= width * 2 && image.Height > 1) image = Scale(image, image.Width / 2, image.Height / 2);
+            while (image.Width >= width * 2 && image.Width > 1 && image.Height > 1) image = Scale(image, image.Width / 2, image.Height / 2);
             return image;
         }
 
