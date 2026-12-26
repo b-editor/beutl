@@ -71,6 +71,9 @@ internal static class GroupRoom
         if (end + rows >= int.MaxValue) return null;
 
         int row = (int)end + 1;
+        // What goes in can last into a locked group that comes after this one on the same rows.
+        if (times?.Any(time => scene.IsInLockedGroup(row + time.Row, time.Range)) == true) return null;
+
         List<GroupElement> growing = [];
         Collect(group);
         if (!growing.TrueForAll(holder => holder.CanResize)) return null;

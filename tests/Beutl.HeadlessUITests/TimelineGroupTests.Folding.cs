@@ -458,6 +458,13 @@ public sealed partial class TimelineGroupTests
 
         Assert.That(Select(0.5, 3.5, 5, 45), Is.EqualTo("group"), "not what is in its bar");
         Assert.That(Select(6.5, 5, 5, 60), Is.EqualTo("second"));
+        Assert.That(Select(6.5, 5, 5, 45), Is.Empty, "it is lower on the row of the bar");
+
+        // Now "first" shows beside the bar too, above "second".
+        Find(host, "first").Length.Value = MediaTime.FromSeconds(5);
+        HeadlessTestHelpers.Render(4);
+        Assert.That(Select(6.5, 5, 5, 60), Is.EqualTo("first"));
+        Assert.That(Select(6.5, 5, 5, 75), Is.EqualTo("first second"));
     }
 
     private static InlineAnimationLayer OpenAnimation(TimelineTestHost host, string name)
