@@ -57,4 +57,7 @@
   <data name="DragPreviewControlFloatString" xml:space="preserve">
     <value>フロート</value>
   </data>
+  <data name="DragPreviewControlFloatKeyString" xml:space="preserve">
+    <value>Ctrl でフロート</value>
+  </data>
 </root>

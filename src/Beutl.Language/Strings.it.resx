@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Riduci a icona</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Ingrandisci</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Ripristina</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Zoom</value>
   </data>
@@ -633,16 +639,16 @@
     <value>Aggiungi un effetto</value>
   </data>
   <data name="PropertyPanel_StackTransform" xml:space="preserve">
-    <value>Sovrapponi una trasformazione</value>
+    <value>Aggiungi trasformazione</value>
   </data>
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
-    <value>Scala larghezza e altezza separatamente</value>
+    <value>Sblocca proporzioni</value>
   </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
-    <value>Aggiungi movimento</value>
+    <value>Aggiungi animazione</value>
   </data>
   <data name="Movement_TitleFormat" xml:space="preserve">
-    <value>Movimento di {0}</value>
+    <value>Animazione di {0}</value>
   </data>
   <data name="Movement_Start" xml:space="preserve">
     <value>Da</value>
@@ -651,37 +657,37 @@
     <value>A</value>
   </data>
   <data name="Movement_Change" xml:space="preserve">
-    <value>Cambia il modo in cui si muove</value>
+    <value>Cambia easing</value>
   </data>
   <data name="Movement_Previous" xml:space="preserve">
-    <value>Movimento precedente</value>
+    <value>Segmento precedente</value>
   </data>
   <data name="Movement_Next" xml:space="preserve">
-    <value>Movimento successivo</value>
+    <value>Segmento successivo</value>
   </data>
   <data name="Movement_Play" xml:space="preserve">
     <value>Riproduci</value>
   </data>
   <data name="Movement_Remove" xml:space="preserve">
-    <value>Rimuovi movimento</value>
+    <value>Rimuovi tutto</value>
   </data>
   <data name="Movement_Steady" xml:space="preserve">
-    <value>Costante</value>
+    <value>Lineare</value>
   </data>
   <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Rallenta</value>
+    <value>Decelerazione</value>
   </data>
   <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Accelera</value>
+    <value>Accelerazione</value>
   </data>
   <data name="Movement_Smooth" xml:space="preserve">
-    <value>Fluido</value>
+    <value>Accel.-decel.</value>
   </data>
   <data name="Movement_Overshoot" xml:space="preserve">
-    <value>Supera e torna</value>
+    <value>Back</value>
   </data>
   <data name="Movement_Bounce" xml:space="preserve">
-    <value>Rimbalza</value>
+    <value>Rimbalzo</value>
   </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Misto</value>
@@ -3246,7 +3252,7 @@ Risolvere i conflitti con uno strumento Git esterno prima di modificare. Il prog
     <value>Inizia a navigare</value>
   </data>
   <data name="BrowserBookmarksEmpty" xml:space="preserve">
-    <value>Le pagine preferite, tutte in un posto</value>
+    <value>Nessun segnalibro</value>
   </data>
   <data name="BrowserBookmarksHint" xml:space="preserve">
     <value>Aggiungi un segnalibro per aprire rapidamente pagine di riferimento e siti di materiali.</value>
@@ -3270,7 +3276,7 @@ Risolvere i conflitti con uno strumento Git esterno prima di modificare. Il prog
     <value>Elimina i cookie usati per le sessioni e le preferenze dei siti web.</value>
   </data>
   <data name="BrowserHistoryIntro" xml:space="preserve">
-    <value>I contenuti multimediali salvati, pronti all'uso.</value>
+    <value>Cronologia dei contenuti multimediali scaricati.</value>
   </data>
   <data name="BrowserHistoryEmpty" xml:space="preserve">
     <value>Nessun download</value>
@@ -3848,6 +3854,9 @@ quando la registrazione della cronologia è attiva.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Sblocca scheda</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Ancora di nuovo</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>Nessun font corrispondente</value>

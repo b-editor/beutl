@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Minimieren</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Maximieren</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Wiederherstellen</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Zoomen</value>
   </data>
@@ -636,13 +642,13 @@
     <value>Transformation hinzufügen</value>
   </data>
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
-    <value>Breite und Höhe getrennt skalieren</value>
+    <value>Seitenverhältnis entsperren</value>
   </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
-    <value>Bewegung hinzufügen</value>
+    <value>Animation hinzufügen</value>
   </data>
   <data name="Movement_TitleFormat" xml:space="preserve">
-    <value>Bewegung von {0}</value>
+    <value>Animation von {0}</value>
   </data>
   <data name="Movement_Start" xml:space="preserve">
     <value>Von</value>
@@ -651,37 +657,37 @@
     <value>Bis</value>
   </data>
   <data name="Movement_Change" xml:space="preserve">
-    <value>Bewegungsart ändern</value>
+    <value>Easing ändern</value>
   </data>
   <data name="Movement_Previous" xml:space="preserve">
-    <value>Vorherige Bewegung</value>
+    <value>Vorheriger Abschnitt</value>
   </data>
   <data name="Movement_Next" xml:space="preserve">
-    <value>Nächste Bewegung</value>
+    <value>Nächster Abschnitt</value>
   </data>
   <data name="Movement_Play" xml:space="preserve">
     <value>Abspielen</value>
   </data>
   <data name="Movement_Remove" xml:space="preserve">
-    <value>Bewegung entfernen</value>
+    <value>Alle entfernen</value>
   </data>
   <data name="Movement_Steady" xml:space="preserve">
-    <value>Gleichmäßig</value>
+    <value>Linear</value>
   </data>
   <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Langsamer werden</value>
+    <value>Ease out</value>
   </data>
   <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Schneller werden</value>
+    <value>Ease in</value>
   </data>
   <data name="Movement_Smooth" xml:space="preserve">
-    <value>Sanft</value>
+    <value>Ease in-out</value>
   </data>
   <data name="Movement_Overshoot" xml:space="preserve">
     <value>Überschwingen</value>
   </data>
   <data name="Movement_Bounce" xml:space="preserve">
-    <value>Hüpfen</value>
+    <value>Abprallen</value>
   </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Gemischt</value>
@@ -3246,7 +3252,7 @@ Lösen Sie die Konflikte mit einem externen Git-Werkzeug, bevor Sie bearbeiten. 
     <value>Surfen starten</value>
   </data>
   <data name="BrowserBookmarksEmpty" xml:space="preserve">
-    <value>Ihre Lieblingsseiten an einem Ort</value>
+    <value>Keine Lesezeichen</value>
   </data>
   <data name="BrowserBookmarksHint" xml:space="preserve">
     <value>Fügen Sie ein Lesezeichen hinzu, um Referenzseiten und Materialseiten schnell zu öffnen.</value>
@@ -3270,7 +3276,7 @@ Lösen Sie die Konflikte mit einem externen Git-Werkzeug, bevor Sie bearbeiten. 
     <value>Cookies löschen, die für Website-Sitzungen und Einstellungen verwendet werden.</value>
   </data>
   <data name="BrowserHistoryIntro" xml:space="preserve">
-    <value>Ihre gespeicherten Medien, einsatzbereit.</value>
+    <value>Verlauf heruntergeladener Medien.</value>
   </data>
   <data name="BrowserHistoryEmpty" xml:space="preserve">
     <value>Noch keine Downloads</value>
@@ -3848,6 +3854,9 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Tab lösen</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Wieder andocken</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>Keine passenden Schriftarten</value>

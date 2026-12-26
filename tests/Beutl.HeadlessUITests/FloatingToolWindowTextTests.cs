@@ -11,7 +11,6 @@ using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Dock;
 using Beutl.Views;
-using Dock.Avalonia.Controls;
 using Dock.Model.Core;
 
 namespace Beutl.HeadlessUITests;
@@ -31,35 +30,6 @@ public class FloatingToolWindowTextTests
         using FloatedTool floated = await FloatedTool.CreateAsync("floating-tool-text-" + (light ? "light" : "dark"));
 
         Assert.That(Text.Of(floated.View), Is.EqualTo(floated.Docked));
-    }
-
-    // The grip's title took its color from the window while its tool was inactive, so giving the window the
-    // main window's text must not brighten it.
-    [AvaloniaTest]
-    public async Task A_floated_tools_grip_title_stays_dim_while_the_tool_is_inactive()
-    {
-        using ThemeVariantScope theme = ThemeVariantScope.Use(ThemeVariant.Dark);
-        using FloatedTool floated = await FloatedTool.CreateAsync("floating-tool-grip");
-        TextBlock title = floated.Window.GetVisualDescendants()
-            .OfType<ToolChromeControl>()
-            .Single()
-            .GetVisualDescendants()
-            .OfType<TextBlock>()
-            .Single(block => block.Name == "PART_Title");
-        var dock = (IDock)floated.Tool.Owner!;
-
-        dock.IsActive = true;
-        HeadlessTestHelpers.Render();
-        Color active = ((ISolidColorBrush)title.Foreground!).Color;
-        dock.IsActive = false;
-        HeadlessTestHelpers.Render();
-        Color inactive = ((ISolidColorBrush)title.Foreground!).Color;
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(active, Is.EqualTo(((ISolidColorBrush)title.FindResource("DockTabActiveForegroundBrush")!).Color));
-            Assert.That(inactive, Is.EqualTo(((ISolidColorBrush)title.FindResource("DockTabForegroundBrush")!).Color));
-        });
     }
 
     private static Control ViewOf(Visual root, BeutlToolDockable tool)

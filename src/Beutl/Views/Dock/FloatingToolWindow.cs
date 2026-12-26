@@ -9,7 +9,10 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Helpers;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels;
+using Beutl.ViewModels.Dock;
 using Dock.Avalonia.Controls;
+using Dock.Model.Controls;
+using Dock.Model.Core;
 
 namespace Beutl.Views.Dock;
 
@@ -18,6 +21,9 @@ namespace Beutl.Views.Dock;
 // which AppKit otherwise replaces with the application menu alone while this window has the keyboard. The main window is the
 // one that shows the editor, also while the user is in another one: the window of its scene, while it has one, which then
 // owns this one too.
+//
+// It has no title bar of its own: the tabs are where that would be, with the buttons of the window beside them, and the free
+// part between them moves the window (see ToolTabHeaderPanel).
 internal sealed class FloatingToolWindow : HostWindow
 {
     private readonly EditViewModel _editor;
@@ -26,6 +32,7 @@ internal sealed class FloatingToolWindow : HostWindow
     private IDisposable? _hostSubscription;
     private Window? _menuHost;
     private Window? _ownerBeforeHide;
+    private bool _hasPlace;
 
     public FloatingToolWindow(EditViewModel editor)
     {
@@ -41,6 +48,14 @@ internal sealed class FloatingToolWindow : HostWindow
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        if (!_hasPlace)
+        {
+            // It is as large as the tool was in the dock and opens at the pointer, so it can reach over an edge of the screen,
+            // with its buttons.
+            _hasPlace = true;
+            WindowPlacement.MoveIntoWorkingArea(this);
+        }
+
         _selectionSubscription ??= _editor.EditorService.IsSelectedEditor(_editor)
             .Subscribe(UpdateSceneVisibility);
         _hostSubscription ??= _editor.EditorService.DetachedScenesChanged.Subscribe(_ => FollowEditorWindow());
@@ -90,6 +105,83 @@ internal sealed class FloatingToolWindow : HostWindow
 
         if (!ReferenceEquals(_menuHost, host))
             BuildNativeMenu();
+    }
+
+    // Whether the pane is the one that reaches into the top right corner of its window, where the buttons of the window are.
+    internal static bool IsAtTopRight(IDockable pane)
+    {
+        for (IDockable node = pane; node.Owner is IDock owner; node = owner)
+        {
+            if (owner is not IProportionalDock { VisibleDockables: { } panes } split) continue;
+
+            IEnumerable<IDockable> shown = panes.Where(static other => other is not IProportionalDockSplitter and not { IsEmpty: true });
+            IDockable? corner = split.Orientation == Orientation.Horizontal ? shown.LastOrDefault() : shown.FirstOrDefault();
+            if (!ReferenceEquals(corner, node)) return false;
+        }
+
+        return true;
+    }
+
+    // Moves the window as the title bar of any other one does. Dock's own title bar also docks the tools where the window is let
+    // go, so that it could not be left over the main window. A tab is what goes back to the dock.
+    internal void OnTitleBarPressed(PointerPressedEventArgs e)
+    {
+        if (e.ClickCount == 2)
+            WindowCommandHandlers.ToggleZoom(this);
+        else if (e.Pointer.IsPrimary)
+            BeginMoveDrag(e);
+    }
+
+    // As a tab is dropped that has the window to itself, with its corner at the place on the screen. The frame around it, which the
+    // position is of, can be wider than what is seen of it.
+    internal void MoveTo(PixelPoint place)
+    {
+        WindowState = WindowState.Normal;
+        Position = place - (this.PointToScreen(default) - Position);
+        WindowPlacement.MoveIntoWorkingArea(this);
+    }
+
+    // Puts the tools back into the dock. The window goes with the last one.
+    internal void DockBack()
+    {
+        if (Window is not { Layout: { } layout, Factory: BeutlDockFactory factory } window) return;
+
+        IDockable? front = layout.FocusedDockable;
+        IDockable[] tabs = BeutlDockFactory.TabsOf(window);
+        foreach (IDockable tab in tabs)
+            factory.DockBack(tab);
+
+        if (front is not null && tabs.Contains(front)) factory.SetActiveDockable(front);
+    }
+
+    // Closes the tools. One that cannot be closed, such as the preview, goes back into the dock.
+    internal void CloseTabs()
+    {
+        if (Window is not { Factory: BeutlDockFactory factory } window) return;
+
+        foreach (IDockable tab in BeutlDockFactory.TabsOf(window))
+        {
+            if (tab.CanClose)
+                factory.CloseDockable(tab);
+            else
+                factory.DockBack(tab);
+        }
+    }
+
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        // Closed by the user, by a key or from the taskbar. When the editor or the main window goes, the layout keeps the window.
+        if (IsTracked
+            && e.CloseReason == WindowCloseReason.WindowClosing
+            && Window is { } window
+            && BeutlDockFactory.TabsOf(window).Any(static tab => !tab.CanClose))
+        {
+            // It would take the tool with it.
+            e.Cancel = true;
+            Dispatcher.UIThread.Post(CloseTabs);
+        }
+
+        base.OnClosing(e);
     }
 
     protected override void OnClosed(EventArgs e)

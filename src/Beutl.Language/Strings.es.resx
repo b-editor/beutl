@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Minimizar</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Maximizar</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Restaurar</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Zoom</value>
   </data>
@@ -582,16 +588,16 @@
     <value>Añadir un efecto</value>
   </data>
   <data name="PropertyPanel_StackTransform" xml:space="preserve">
-    <value>Superponer una transformación</value>
+    <value>Añadir transformación</value>
   </data>
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
-    <value>Escalar ancho y alto por separado</value>
+    <value>Desbloquear relación de aspecto</value>
   </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
-    <value>Añadir movimiento</value>
+    <value>Añadir animación</value>
   </data>
   <data name="Movement_TitleFormat" xml:space="preserve">
-    <value>Movimiento de {0}</value>
+    <value>Animación de {0}</value>
   </data>
   <data name="Movement_Start" xml:space="preserve">
     <value>Desde</value>
@@ -600,37 +606,37 @@
     <value>Hasta</value>
   </data>
   <data name="Movement_Change" xml:space="preserve">
-    <value>Cambiar cómo se mueve</value>
+    <value>Cambiar suavizado</value>
   </data>
   <data name="Movement_Previous" xml:space="preserve">
-    <value>Movimiento anterior</value>
+    <value>Segmento anterior</value>
   </data>
   <data name="Movement_Next" xml:space="preserve">
-    <value>Movimiento siguiente</value>
+    <value>Segmento siguiente</value>
   </data>
   <data name="Movement_Play" xml:space="preserve">
     <value>Reproducir</value>
   </data>
   <data name="Movement_Remove" xml:space="preserve">
-    <value>Quitar movimiento</value>
+    <value>Eliminar todo</value>
   </data>
   <data name="Movement_Steady" xml:space="preserve">
-    <value>Constante</value>
+    <value>Lineal</value>
   </data>
   <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Frenar</value>
+    <value>Salida</value>
   </data>
   <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Acelerar</value>
+    <value>Entrada</value>
   </data>
   <data name="Movement_Smooth" xml:space="preserve">
-    <value>Suave</value>
+    <value>Entrada-salida</value>
   </data>
   <data name="Movement_Overshoot" xml:space="preserve">
-    <value>Rebasar</value>
+    <value>Retroceso</value>
   </data>
   <data name="Movement_Bounce" xml:space="preserve">
-    <value>Rebotar</value>
+    <value>Rebote</value>
   </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Mixto</value>
@@ -3220,7 +3226,7 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
     <value>Empezar a navegar</value>
   </data>
   <data name="BrowserBookmarksEmpty" xml:space="preserve">
-    <value>Tus páginas favoritas, en un solo lugar</value>
+    <value>No hay marcadores</value>
   </data>
   <data name="BrowserBookmarksHint" xml:space="preserve">
     <value>Añade un marcador para abrir rápidamente páginas de referencia y sitios de recursos.</value>
@@ -3244,7 +3250,7 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
     <value>Elimina las cookies que mantienen las sesiones y preferencias de los sitios web.</value>
   </data>
   <data name="BrowserHistoryIntro" xml:space="preserve">
-    <value>Tus archivos multimedia guardados, listos para usar.</value>
+    <value>Historial de archivos multimedia descargados.</value>
   </data>
   <data name="BrowserHistoryEmpty" xml:space="preserve">
     <value>Aún no hay descargas</value>
@@ -3846,6 +3852,9 @@ cuando el registro del historial está activado.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Desfijar pestaña</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Volver a acoplar</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>No hay fuentes coincidentes</value>

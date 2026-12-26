@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Küçült</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Ekranı kapla</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Geri yükle</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Yakınlaştır</value>
   </data>
@@ -636,13 +642,13 @@
     <value>Dönüşüm ekle</value>
   </data>
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
-    <value>Genişlik ve yüksekliği ayrı ölçekle</value>
+    <value>En boy oranı kilidini aç</value>
   </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
-    <value>Hareket ekle</value>
+    <value>Animasyon ekle</value>
   </data>
   <data name="Movement_TitleFormat" xml:space="preserve">
-    <value>{0} hareketi</value>
+    <value>{0} animasyonu</value>
   </data>
   <data name="Movement_Start" xml:space="preserve">
     <value>Baş</value>
@@ -651,37 +657,37 @@
     <value>Son</value>
   </data>
   <data name="Movement_Change" xml:space="preserve">
-    <value>Hareket biçimini değiştir</value>
+    <value>Yumuşatmayı değiştir</value>
   </data>
   <data name="Movement_Previous" xml:space="preserve">
-    <value>Önceki hareket</value>
+    <value>Önceki bölüm</value>
   </data>
   <data name="Movement_Next" xml:space="preserve">
-    <value>Sonraki hareket</value>
+    <value>Sonraki bölüm</value>
   </data>
   <data name="Movement_Play" xml:space="preserve">
     <value>Oynat</value>
   </data>
   <data name="Movement_Remove" xml:space="preserve">
-    <value>Hareketi kaldır</value>
+    <value>Animasyonu kaldır</value>
   </data>
   <data name="Movement_Steady" xml:space="preserve">
-    <value>Sabit</value>
+    <value>Doğrusal</value>
   </data>
   <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Yavaşla</value>
+    <value>Yumuşak çıkış</value>
   </data>
   <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Hızlan</value>
+    <value>Yumuşak giriş</value>
   </data>
   <data name="Movement_Smooth" xml:space="preserve">
-    <value>Yumuşak</value>
+    <value>Giriş-çıkış</value>
   </data>
   <data name="Movement_Overshoot" xml:space="preserve">
-    <value>Taşıp dön</value>
+    <value>Taşma</value>
   </data>
   <data name="Movement_Bounce" xml:space="preserve">
-    <value>Sek</value>
+    <value>Sekme</value>
   </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Karışık</value>
@@ -3246,7 +3252,7 @@ Düzenlemeden önce çakışmaları harici bir Git aracıyla çözün. Proje do�
     <value>Gezinmeye başla</value>
   </data>
   <data name="BrowserBookmarksEmpty" xml:space="preserve">
-    <value>Sık kullandığınız sayfalar tek bir yerde</value>
+    <value>Yer imi yok</value>
   </data>
   <data name="BrowserBookmarksHint" xml:space="preserve">
     <value>Referans sayfalarını ve malzeme sitelerini hızla açmak için bir yer imi ekleyin.</value>
@@ -3270,7 +3276,7 @@ Düzenlemeden önce çakışmaları harici bir Git aracıyla çözün. Proje do�
     <value>Web sitesi oturumları ve tercihleri için kullanılan çerezleri silin.</value>
   </data>
   <data name="BrowserHistoryIntro" xml:space="preserve">
-    <value>Kaydettiğiniz medya, kullanıma hazır.</value>
+    <value>İndirilen medyanın geçmişi.</value>
   </data>
   <data name="BrowserHistoryEmpty" xml:space="preserve">
     <value>Henüz indirme yok</value>
@@ -3848,6 +3854,9 @@ indirilen medya burada görünür.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Sekmenin sabitlemesini kaldır</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Yeniden yerleştir</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>Eşleşen yazı tipi yok</value>

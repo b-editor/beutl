@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Minimize</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Maximize</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Restore</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Zoom</value>
   </data>
@@ -633,16 +639,16 @@
     <value>Add an effect</value>
   </data>
   <data name="PropertyPanel_StackTransform" xml:space="preserve">
-    <value>Stack a transform</value>
+    <value>Add transform</value>
   </data>
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
-    <value>Scale width and height separately</value>
+    <value>Unlock aspect ratio</value>
   </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
-    <value>Add movement</value>
+    <value>Add animation</value>
   </data>
   <data name="Movement_TitleFormat" xml:space="preserve">
-    <value>Movement of {0}</value>
+    <value>{0} animation</value>
   </data>
   <data name="Movement_Start" xml:space="preserve">
     <value>From</value>
@@ -651,31 +657,31 @@
     <value>To</value>
   </data>
   <data name="Movement_Change" xml:space="preserve">
-    <value>Change how it moves</value>
+    <value>Change easing</value>
   </data>
   <data name="Movement_Previous" xml:space="preserve">
-    <value>Previous movement</value>
+    <value>Previous segment</value>
   </data>
   <data name="Movement_Next" xml:space="preserve">
-    <value>Next movement</value>
+    <value>Next segment</value>
   </data>
   <data name="Movement_Play" xml:space="preserve">
     <value>Play</value>
   </data>
   <data name="Movement_Remove" xml:space="preserve">
-    <value>Remove movement</value>
+    <value>Remove animation</value>
   </data>
   <data name="Movement_Steady" xml:space="preserve">
-    <value>Steady</value>
+    <value>Linear</value>
   </data>
   <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Slow down</value>
+    <value>Ease out</value>
   </data>
   <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Speed up</value>
+    <value>Ease in</value>
   </data>
   <data name="Movement_Smooth" xml:space="preserve">
-    <value>Smooth</value>
+    <value>Ease in-out</value>
   </data>
   <data name="Movement_Overshoot" xml:space="preserve">
     <value>Overshoot</value>
@@ -3247,7 +3253,7 @@ Resolve the conflicts with an external Git tool before editing. The project may 
     <value>Start browsing</value>
   </data>
   <data name="BrowserBookmarksEmpty" xml:space="preserve">
-    <value>Your favorite pages, in one place</value>
+    <value>No bookmarks</value>
   </data>
   <data name="BrowserBookmarksHint" xml:space="preserve">
     <value>Add a bookmark to open reference pages and material sites quickly.</value>
@@ -3271,7 +3277,7 @@ Resolve the conflicts with an external Git tool before editing. The project may 
     <value>Delete cookies used for website sessions and preferences.</value>
   </data>
   <data name="BrowserHistoryIntro" xml:space="preserve">
-    <value>Your saved media, ready to use.</value>
+    <value>History of downloaded media.</value>
   </data>
   <data name="BrowserHistoryEmpty" xml:space="preserve">
     <value>No downloads yet</value>
@@ -3849,6 +3855,9 @@ when history recording is enabled.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Unpin Tab</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Return to Dock</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>No matching fonts</value>
