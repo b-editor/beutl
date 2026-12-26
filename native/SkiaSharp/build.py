@@ -88,6 +88,16 @@ def build_slice(source, args, target_os, arch):
         clang = llvm / "bin" / "clang-cl.exe"
         if not clang.is_file():
             sys.exit(f"Missing {clang}. Install LLVM or set LLVM_HOME to its installation directory.")
+        # New MSVC headers can require a newer Clang than the standalone LLVM on Windows runners.
+        if not os.environ.get("LLVM_HOME") and "VCINSTALLDIR" in os.environ:
+            probe = subprocess.run([clang, "/Zs", "/TP", "-"], input="#include <yvals_core.h>\n",
+                                   text=True, capture_output=True)
+            if "STL1000" in probe.stderr:
+                print(probe.stderr, flush=True)
+                llvm = Path(os.environ["VCINSTALLDIR"]) / "Tools/Llvm/x64"
+                clang = llvm / "bin" / "clang-cl.exe"
+                if not clang.is_file():
+                    sys.exit(f"Missing {clang}. Set LLVM_HOME to a version compatible with the MSVC headers.")
         run(clang, "--version")
         settings["clang_win"] = llvm.as_posix()
         if "VCINSTALLDIR" in os.environ:

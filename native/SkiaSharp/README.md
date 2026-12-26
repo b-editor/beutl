@@ -43,7 +43,8 @@ To rebuild locally on Linux, install `clang`, `lld`, `ninja-build`, `libfontconf
 `libgl1-mesa-dev` and `libegl1-mesa-dev`, then run `python3 native/SkiaSharp/build.py --rid linux-x64`
 (or `linux-arm64` on ARM). On Windows, use `--rid win-x64` or `win-arm64` from the matching Visual
 Studio C++ developer shell, with Python 3, Ninja and LLVM installed. Set `LLVM_HOME` if LLVM is outside
-`C:/Program Files/LLVM`. Clang enables Skia's vectorized CPU raster pipeline and color conversions.
-The script updates the matching committed
-runtime by default; `--output-dir` selects a separate directory. Builds can use such a directory via an
+`C:/Program Files/LLVM`. If the MSVC headers reject the default LLVM version, the build uses Visual
+Studio's Clang to keep Skia's CPU raster pipeline and color conversions vectorized.
+The script updates the matching committed runtime by default; `--output-dir` selects a separate directory.
+Builds can use such a directory via an
 absolute `BeutlSkiaSharpNativeRoot` ending in a directory separator.
