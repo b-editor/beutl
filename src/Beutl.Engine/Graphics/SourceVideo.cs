@@ -292,14 +292,15 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
             }
 
             MediaTime start = context.GetPreviewTimeRange(video)?.Start ?? video.TimeRange.Value.Start;
-            UpdatePosition(video, context.Time, start, context.ContinuesBeforeStart);
+            UpdatePosition(video, context.Time, start, context.ContinuesBefore(video, start));
             if (GetType() == typeof(Resource))
                 CompleteReconciliation(context);
         }
 
         private void UpdatePosition(SourceVideo obj, MediaTime time, MediaTime start, bool continuesBeforeStart)
         {
-            // A time before the start that the clip this one was split from showed reads back from the offset, not the end.
+            // A time before the start that the clip this one was split from showed reads back from the end only when the
+            // uncut clip had not begun; a preview start moves the boundary the same way it moves the source start.
             RequestedPosition = NormalizeRequestedPosition(this, obj.CalculateRequestedPosition(time, this, start),
                 OffsetPosition, normalizeReverse: !continuesBeforeStart || time >= start);
 

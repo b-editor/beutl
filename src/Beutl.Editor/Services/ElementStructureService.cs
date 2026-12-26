@@ -462,7 +462,8 @@ internal sealed class ElementStructureService : IElementStructureService
         }
     }
 
-    // A controller that counts frames goes on counting them where the uncut clip did, before the offsets are measured (#3894).
+    // The back piece's controller keeps the uncut clip's place: frame-counting controllers keep counting its frames,
+    // and one whose back piece begins before its target keeps whether the uncut clip had begun (#3894, #6296).
     private static bool ContinueControllerFrames(IReadOnlyList<ISplittable> copies, IReadOnlyList<SplitSource> sources,
         Dictionary<ISplittable, SlippableMedia.Target> backTargets, MediaTime forwardDuration)
     {

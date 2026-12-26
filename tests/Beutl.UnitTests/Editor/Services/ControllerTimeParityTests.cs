@@ -55,6 +55,7 @@ public class ControllerTimeParityTests
     [TestCase("hold last frame")]
     [TestCase("frame rate")]
     [TestCase("frame rate on a split grid")]
+    [TestCase("negative offset on a split grid")]
     [TestCase("offset, reverse and loop")]
     public void TheEditorMapsAControllersTimeAsTheEngineDoes(string rule)
     {
@@ -104,6 +105,10 @@ public class ControllerTimeParityTests
                 controller.FrameRate.Value = 4;
                 controller.GridOffset.Value = Seconds(0.1);
                 break;
+            case "negative offset on a split grid":
+                controller.OffsetPosition.Value = Seconds(-1);
+                controller.GridOffset.Value = Seconds(1.5);
+                break;
             case "offset, reverse and loop":
                 controller.OffsetPosition.Value = Seconds(1.5);
                 controller.Reverse.Value = true;
@@ -111,17 +116,40 @@ public class ControllerTimeParityTests
                 break;
         }
 
-        var mapping = new MediaTimeMapping(element, video, video.Speed, [new(controller, video)], sampleRate: 60);
+        var mapping = new MediaTimeMapping(element, video, video.Speed, [new(controller, video)], sampleRate: 60, sourceDuration: Seconds(20));
 
         foreach (double local in new[] { 0, 0.3, 2.25, 4.9, 5.75 })
         {
             var context = new CompositionContext(element.Start.Value + Seconds(local)) { Decoders = _decoders };
             using var resource = (DrawableTimeController.Resource)controller.ToResource(context);
             // At 100% with no offset, the video asks for the time the controller gave it, from its own start.
-            MediaTime played = ((SourceVideo.Resource)resource.Target!).RequestedPosition;
+            var source = (SourceVideo.Resource)resource.Target!;
+            MediaTime played = source.RequestedPosition + source.OffsetPosition;
 
             Assert.That(mapping.MapControllerTime(Seconds(local)).Flicks, Is.EqualTo(played.Flicks).Within(1),
                 $"{rule} at {local}s");
+            if (rule == "negative offset on a split grid")
+            {
+                MediaTime mappedSource = mapping.Range(Seconds(local), Seconds(local),
+                    extrapolate: false, conservative: false).Min;
+                Assert.That(mappedSource.Flicks, Is.EqualTo(played.Flicks).Within(1), $"{rule} source at {local}s");
+            }
+        }
+
+        if (rule == "negative offset on a split grid")
+        {
+            // Before the target's start, the uncut clip continues where result + GridOffset >= 0 and reads back from
+            // the source's end where it does not.
+            foreach (double local in new[] { -0.75, 0.75 })
+            {
+                var context = new CompositionContext(element.Start.Value + Seconds(local)) { Decoders = _decoders };
+                using var resource = (DrawableTimeController.Resource)controller.ToResource(context);
+                var source = (SourceVideo.Resource)resource.Target!;
+                MediaTime played = source.RequestedPosition + source.OffsetPosition;
+                MediaTime mapped = mapping.Range(Seconds(local), Seconds(local),
+                    extrapolate: false, conservative: false).Min;
+                Assert.That(mapped.Flicks, Is.EqualTo(played.Flicks).Within(1), $"{rule} source at {local}s");
+            }
         }
     }
 
