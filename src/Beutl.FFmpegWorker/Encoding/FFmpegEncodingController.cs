@@ -25,6 +25,8 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     private MediaFilterGraph? _filterGraph;
     private MediaFilterContext? _bufferSrcCtx;
     private MediaFilterContext? _bufferSinkCtx;
+    private MediaFrame? _videoFilterOutputFrame;
+    private MediaPacket? _encodePacket;
 
     private class EncodeState
     {
@@ -141,7 +143,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
     private unsafe void ConfigureAudioStream(
         OutputFormat outFormat, MediaMuxer muxer,
-        MediaFrame audioFrame, ISampleProvider sampleProvider, out MediaEncoder encoder, out MediaStream stream, out SampleConverter swr)
+        MediaFrame audioFrame, ISampleProvider sampleProvider, out MediaEncoder encoder, out MediaStream stream, out AudioResampler swr)
     {
         var codec = AudioSettings.Codec.Value.Equals(CodecRecord.Default)
             ? MediaCodec.FindEncoder(outFormat.AudioCodec)
@@ -222,16 +224,19 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             ? 10000
             : encoder.FrameSize;
 
-        // dst: the encoder's format, which resolves Auto (AV_SAMPLE_FMT_NONE) to one the codec supports
-        swr = new SampleConverter();
-        swr.SetOpts(encoder.ChLayout, encoder.SampleRate, encoder.SampleFmt, nbsamples);
-
         // Packed input also supports more than AVFrame.data's eight planes.
-        audioFrame.ChLayout = ToNativeLayout(sampleProvider.ChannelLayout);
+        AVChannelLayout srcLayout = ToNativeLayout(sampleProvider.ChannelLayout);
+        audioFrame.ChLayout = srcLayout;
         audioFrame.NbSamples = nbsamples;
         audioFrame.Format = (int)AVSampleFormat.AV_SAMPLE_FMT_FLT;
         audioFrame.SampleRate = encoder.SampleRate;
         audioFrame.AllocateBuffer();
+
+        // dst: the encoder's format, which resolves Auto (AV_SAMPLE_FMT_NONE) to one the codec supports
+        swr = new AudioResampler(
+            srcLayout, encoder.SampleRate, AVSampleFormat.AV_SAMPLE_FMT_FLT,
+            encoder.ChLayout, encoder.SampleRate, encoder.SampleFmt,
+            nbsamples);
     }
 
     internal static AVChannelLayout SelectChannelLayout(AVChannelLayout[] layouts, AudioChannelLayout requested)
@@ -567,8 +572,9 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         using (var videoFrame = new MediaFrame())
         using (var audioFrame = new MediaFrame())
         {
-            SampleConverter? swr = null;
+            AudioResampler? swr = null;
             var outFormat = muxer.Format;
+            _encodePacket = new MediaPacket();
 
             var encoders = new List<(MediaEncoder, MediaStream)>();
             (MediaEncoder Encoder, MediaStream Stream)? audioRef = null;
@@ -666,7 +672,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         {
             try
             {
-                WriteFrame(muxer, encoder, stream, null);
+                WriteFrame(muxer, encoder, stream, null, _encodePacket!);
             }
             catch (Exception ex)
             {
@@ -690,15 +696,19 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         return error;
     }
 
-    private void ReleaseEncodingResources(List<(MediaEncoder, MediaStream)> encoders, SampleConverter? swr)
+    private void ReleaseEncodingResources(List<(MediaEncoder, MediaStream)> encoders, AudioResampler? swr)
     {
         foreach (var (encoder, _) in encoders)
         {
             DisposeQuietly(encoder, nameof(MediaEncoder));
         }
-        DisposeQuietly(swr, nameof(SampleConverter));
+        DisposeQuietly(swr, nameof(AudioResampler));
+        DisposeQuietly(_videoFilterOutputFrame, nameof(MediaFrame));
+        DisposeQuietly(_encodePacket, nameof(MediaPacket));
         DisposeQuietly(_filterGraph, nameof(MediaFilterGraph));
 
+        _videoFilterOutputFrame = null;
+        _encodePacket = null;
         _filterGraph = null;
         _bufferSrcCtx = null;
         _bufferSinkCtx = null;
@@ -730,7 +740,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         return outputFormat;
     }
 
-    private static async ValueTask<MediaFrame?> GetAudioFrame(MediaFrame frame, SampleConverter swr, EncodeState state,
+    private static async ValueTask<MediaFrame?> GetAudioFrame(MediaFrame frame, AudioResampler swr, EncodeState state,
         ISampleProvider sampleProvider)
     {
         int remaining = (int)Math.Min(frame.NbSamples, sampleProvider.SampleCount - state.NextPts);
@@ -750,7 +760,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
                 checked(frame.NbSamples * sampleProvider.ChannelLayout.ChannelCount)));
         }
 
-        var converted = swr.ConvertFrame(frame, out _, out _);
+        MediaFrame converted = swr.Convert(frame);
         // The provider pads its last block; only real samples belong to the exported duration.
         converted.NbSamples = Math.Min(converted.NbSamples, remaining);
         converted.Pts = state.NextPts;
@@ -759,20 +769,13 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         return converted;
     }
 
-    private static async ValueTask<bool> WriteAudioFrame(
-        MediaMuxer muxer, SampleConverter swr, MediaEncoder encoder, MediaStream stream,
+    private async ValueTask<bool> WriteAudioFrame(
+        MediaMuxer muxer, AudioResampler swr, MediaEncoder encoder, MediaStream stream,
         MediaFrame src, EncodeState state,
         ISampleProvider sampleProvider)
     {
-        var f = await GetAudioFrame(src, swr, state, sampleProvider);
-        try
-        {
-            return WriteFrame(muxer, encoder, stream, f);
-        }
-        finally
-        {
-            f?.Dispose();
-        }
+        MediaFrame? f = await GetAudioFrame(src, swr, state, sampleProvider);
+        return WriteFrame(muxer, encoder, stream, f, _encodePacket!);
     }
 
     private async ValueTask<MediaFrame?> GetVideoFrame(
@@ -829,17 +832,18 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         const int AV_BUFFERSRC_FLAG_KEEP_REF = 8;
         _bufferSrcCtx!.WriteFrame(srcFrame, AV_BUFFERSRC_FLAG_KEEP_REF);
 
-        var filterOutput = new MediaFrame();
-        int ret = _bufferSinkCtx!.GetFrame(filterOutput);
+        _videoFilterOutputFrame ??= new MediaFrame();
+        _videoFilterOutputFrame.Unref();
+        int ret = _bufferSinkCtx!.GetFrame(_videoFilterOutputFrame);
         if (ret < 0)
         {
-            filterOutput.Dispose();
+            _videoFilterOutputFrame.Unref();
             return null;
         }
 
-        filterOutput.Pts = state.NextPts;
+        _videoFilterOutputFrame.Pts = state.NextPts;
         state.NextPts += 1;
-        return filterOutput;
+        return _videoFilterOutputFrame;
     }
 
     private async ValueTask<bool> WriteVideoFrame(
@@ -847,33 +851,167 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         MediaStream stream, MediaFrame srcFrame,
         EncodeState state, IFrameProvider frameProvider)
     {
-        var f = await GetVideoFrame(srcFrame, state, frameProvider);
+        MediaFrame? f = await GetVideoFrame(srcFrame, state, frameProvider);
         try
         {
-            return WriteFrame(muxer, encoder, stream, f);
+            return WriteFrame(muxer, encoder, stream, f, _encodePacket!);
         }
         finally
         {
-            f?.Dispose();
+            f?.Unref();
         }
     }
 
     private static unsafe bool WriteFrame(MediaMuxer muxer, MediaEncoder encoder, MediaStream stream,
-        MediaFrame? frame)
+        MediaFrame? frame, MediaPacket packet)
     {
-        foreach (var pkt in encoder.EncodeFrame(frame))
+        int ret = encoder.SendFrame(frame);
+        if (ret == ffmpeg.AVERROR(ffmpeg.EAGAIN) || ret == ffmpeg.AVERROR_EOF)
+            return frame != null;
+        ret.ThrowIfError();
+
+        while (true)
         {
-            pkt.StreamIndex = stream.Index;
-            // Encoders such as libx264 leave a video packet's duration unset, and the muxer needs it for the last
-            // sample, which has no next timestamp to take its length from: a one-frame video would otherwise last
-            // zero seconds. Each packet holds one frame, so give it one frame interval in the encoder's time base.
-            if (pkt.Duration == 0 && encoder.CodecType == AVMediaType.AVMEDIA_TYPE_VIDEO)
-                pkt.Duration = ffmpeg.av_rescale_q(1, ffmpeg.av_inv_q(encoder.Framerate), encoder.TimeBase);
-            ffmpeg.av_packet_rescale_ts(pkt, encoder.TimeBase, stream.TimeBase);
-            muxer.WritePacket(pkt).ThrowIfError();
+            ret = encoder.ReceivePacket(packet);
+            if (ret == ffmpeg.AVERROR(ffmpeg.EAGAIN) || ret == ffmpeg.AVERROR_EOF)
+                break;
+
+            try
+            {
+                ret.ThrowIfError();
+                packet.StreamIndex = stream.Index;
+                // Encoders such as libx264 leave a video packet's duration unset, and the muxer needs it for the last
+                // sample, which has no next timestamp to take its length from: a one-frame video would otherwise last
+                // zero seconds. Each packet holds one frame, so give it one frame interval in the encoder's time base.
+                if (packet.Duration == 0 && encoder.CodecType == AVMediaType.AVMEDIA_TYPE_VIDEO)
+                    packet.Duration = ffmpeg.av_rescale_q(1, ffmpeg.av_inv_q(encoder.Framerate), encoder.TimeBase);
+                ffmpeg.av_packet_rescale_ts(packet, encoder.TimeBase, stream.TimeBase);
+                muxer.WritePacket(packet).ThrowIfError();
+            }
+            finally
+            {
+                packet.Unref();
+            }
         }
 
         return frame != null;
+    }
+
+    private sealed unsafe class AudioResampler : IDisposable
+    {
+        private readonly AVChannelLayout _dstChLayout;
+        private readonly AVSampleFormat _dstFormat;
+        private readonly int _dstSampleRate;
+        private readonly int _maxSamples;
+        private SwrContext* _swrContext;
+        private MediaFrame? _outputFrame;
+        private bool _disposed;
+
+        public AudioResampler(
+            AVChannelLayout srcChLayout, int srcSampleRate, AVSampleFormat srcFormat,
+            AVChannelLayout dstChLayout, int dstSampleRate, AVSampleFormat dstFormat,
+            int maxSamples)
+        {
+            _dstSampleRate = dstSampleRate;
+            _dstFormat = dstFormat;
+            _maxSamples = maxSamples;
+
+            fixed (AVChannelLayout* dst = &_dstChLayout)
+            {
+                ffmpeg.av_channel_layout_copy(dst, &dstChLayout).ThrowIfError();
+            }
+
+            try
+            {
+                fixed (SwrContext** ctx = &_swrContext)
+                {
+                    ffmpeg.swr_alloc_set_opts2(
+                        ctx,
+                        &dstChLayout, dstFormat, dstSampleRate,
+                        &srcChLayout, srcFormat, srcSampleRate,
+                        0, null).ThrowIfError();
+                }
+
+                ffmpeg.swr_init(_swrContext).ThrowIfError();
+                _outputFrame = new MediaFrame();
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        public MediaFrame Convert(MediaFrame srcFrame)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            MediaFrame output = _outputFrame!;
+            AVFrame* dst = output;
+
+            // Reuse the native buffer whenever the encoder did not retain a reference to it.
+            if (dst->buf[0] == null || ffmpeg.av_frame_is_writable(dst) == 0)
+            {
+                output.Unref();
+                fixed (AVChannelLayout* dstLayout = &_dstChLayout)
+                {
+                    ffmpeg.av_channel_layout_copy(&dst->ch_layout, dstLayout).ThrowIfError();
+                }
+
+                dst->format = (int)_dstFormat;
+                dst->sample_rate = _dstSampleRate;
+                dst->nb_samples = _maxSamples;
+                output.AllocateBuffer();
+            }
+            else
+            {
+                dst->nb_samples = _maxSamples;
+            }
+
+            AVFrame* src = srcFrame;
+            int convertedSamples = ffmpeg.swr_convert(
+                _swrContext,
+                dst->extended_data,
+                _maxSamples,
+                src->extended_data,
+                src->nb_samples).ThrowIfError();
+
+            dst->nb_samples = convertedSamples;
+            return output;
+        }
+
+        public void Dispose()
+        {
+            Dispose(disposing: true);
+            GC.SuppressFinalize(this);
+        }
+
+        ~AudioResampler()
+        {
+            Dispose(disposing: false);
+        }
+
+        private void Dispose(bool disposing)
+        {
+            if (_disposed)
+                return;
+            _disposed = true;
+
+            if (disposing)
+            {
+                _outputFrame?.Dispose();
+                _outputFrame = null;
+            }
+
+            fixed (AVChannelLayout* dst = &_dstChLayout)
+            {
+                ffmpeg.av_channel_layout_uninit(dst);
+            }
+
+            fixed (SwrContext** ctx = &_swrContext)
+            {
+                ffmpeg.swr_free(ctx);
+            }
+        }
     }
 
     // The encoding settings' ThreadCount, read as the decoder reads its own: 0 lets FFmpeg choose, a positive

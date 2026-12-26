@@ -1,11 +1,17 @@
-﻿using System.Text.Json;
+﻿using System.Buffers;
+using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Beutl.FFmpegIpc.Protocol.Messages;
 
 namespace Beutl.FFmpegIpc.Protocol;
 
 public sealed class IpcMessage
 {
+    private JsonElement? _payload;
+    private object? _typedPayload;
+    private Action<Utf8JsonWriter, object>? _payloadWriter;
+
     [JsonPropertyName("id")]
     public int Id { get; set; }
 
@@ -13,7 +19,26 @@ public sealed class IpcMessage
     public MessageType Type { get; set; }
 
     [JsonPropertyName("payload")]
-    public JsonElement? Payload { get; set; }
+    public JsonElement? Payload
+    {
+        get
+        {
+            if (_payload.HasValue)
+                return _payload;
+            if (_typedPayload is not null && _payloadWriter is not null)
+            {
+                _payload = SerializeTypedPayloadToElement(_typedPayload, _payloadWriter);
+                return _payload;
+            }
+            return null;
+        }
+        set
+        {
+            _payload = value;
+            _typedPayload = null;
+            _payloadWriter = null;
+        }
+    }
 
     [JsonPropertyName("error")]
     public string? Error { get; set; }
@@ -27,23 +52,104 @@ public sealed class IpcMessage
 
     public T? GetPayload<T>()
     {
+        if (_typedPayload is T typed)
+            return typed;
         if (Payload is not { } element)
             return default;
-        return JsonSerializer.Deserialize<T>(element, IpcJsonContext.Default.Options);
+        return PayloadTypeCache<T>.Deserialize(element);
     }
 
     internal T RequirePayload<T>(MessageType expected)
         where T : class
         => GetPayload<T>() ?? throw new InvalidOperationException($"Missing payload for {expected}");
 
+    internal void WriteTo(Utf8JsonWriter writer)
+    {
+        writer.WriteStartObject();
+        writer.WriteNumber("id"u8, Id);
+        writer.WriteNumber("type"u8, (int)Type);
+        if (_typedPayload is not null && _payloadWriter is not null)
+        {
+            writer.WritePropertyName("payload"u8);
+            _payloadWriter(writer, _typedPayload);
+        }
+        else if (_payload is { } payload)
+        {
+            writer.WritePropertyName("payload"u8);
+            payload.WriteTo(writer);
+        }
+
+        if (Error is not null)
+            writer.WriteString("error"u8, Error);
+        if (ErrorStackTrace is not null)
+            writer.WriteString("errorStack"u8, ErrorStackTrace);
+        if (ErrorCode is { } errorCode)
+            writer.WriteNumber("errorCode"u8, errorCode);
+        writer.WriteEndObject();
+    }
+
     public static IpcMessage Create<T>(int id, MessageType type, T payload)
     {
+        if (payload is null)
+        {
+            return new IpcMessage
+            {
+                Id = id,
+                Type = type,
+                _payload = JsonSerializer.SerializeToElement(payload, IpcJsonContext.Default.Options),
+            };
+        }
+
+        if (payload is JsonElement element)
+        {
+            return new IpcMessage
+            {
+                Id = id,
+                Type = type,
+                _payload = element,
+            };
+        }
+
         return new IpcMessage
         {
             Id = id,
             Type = type,
-            Payload = JsonSerializer.SerializeToElement(payload, IpcJsonContext.Default.Options),
+            _typedPayload = payload,
+            _payloadWriter = PayloadTypeCache<T>.Write,
         };
+    }
+
+    private static JsonElement SerializeTypedPayloadToElement(object payload, Action<Utf8JsonWriter, object> payloadWriter)
+    {
+        var buffer = new ArrayBufferWriter<byte>(256);
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            payloadWriter(writer, payload);
+        }
+
+        using JsonDocument doc = JsonDocument.Parse(buffer.WrittenMemory);
+        return doc.RootElement.Clone();
+    }
+
+    private static class PayloadTypeCache<T>
+    {
+        private static readonly JsonTypeInfo<T>? s_typeInfo =
+            IpcJsonContext.Default.GetTypeInfo(typeof(T)) as JsonTypeInfo<T>;
+
+        public static readonly Action<Utf8JsonWriter, object> Write = static (writer, value) =>
+        {
+            if (s_typeInfo is not null)
+                JsonSerializer.Serialize(writer, (T)value, s_typeInfo);
+            else
+                JsonSerializer.Serialize(writer, (T)value, IpcJsonContext.Default.Options);
+        };
+
+        public static T? Deserialize(JsonElement element)
+        {
+            return s_typeInfo is not null
+                ? JsonSerializer.Deserialize(element, s_typeInfo)
+                : JsonSerializer.Deserialize<T>(element, IpcJsonContext.Default.Options);
+        }
     }
 
     public static IpcMessage CreateError(

@@ -59,6 +59,7 @@ public sealed partial class FFmpegReader : MediaReader
     private MediaFrame? _shownVideoFrame;
     private long _shownFrameNumber = long.MinValue;
     private int _samplesReturn;
+    private bool _currentAudioFrameConverted;
     private bool _audioSeek;
     // The target of a seek whose next frame starts after it; reads from there up to that frame are silence.
     private long _audioSilenceStart = long.MaxValue;
@@ -190,6 +191,10 @@ public sealed partial class FFmpegReader : MediaReader
 
     internal bool IsThumbnailReader => _thumbnailHeight > 0;
 
+    internal int AudioConversionCountForTest => _sampleConverter?.ConversionCount ?? 0;
+
+    internal int AudioReconfigureCountForTest => _sampleConverter?.ReconfigureCount ?? 0;
+
     internal PixelSize GetVideoOutputSize(PixelSize input)
     {
         if (!IsThumbnailReader || input.Height <= _thumbnailHeight)
@@ -264,16 +269,6 @@ public sealed partial class FFmpegReader : MediaReader
 
         while ((!needGrab || GrabAudio()) && _currentAudioFrame.NbSamples > 0)
         {
-            // 変換
-            using var convertedFrame = _sampleConverter.ConvertFrame(_currentAudioFrame);
-            _samplesReturn = convertedFrame.NbSamples;
-
-            if (_samplesReturn < 0)
-            {
-                Debug.WriteLine("swr_convert error.");
-                return false;
-            }
-
             // The stream has no audio before this frame, either before it starts or in a gap of its timestamps.
             long position = (long)start + decoded;
             if (_audioNowTimestamp > position)
@@ -289,6 +284,18 @@ public sealed partial class FFmpegReader : MediaReader
                 }
             }
 
+            // Convert each decoded audio frame at most once; consecutive sub-slice reads reuse the buffer.
+            if (!_currentAudioFrameConverted)
+            {
+                _samplesReturn = _sampleConverter.ConvertToBuffer(_currentAudioFrame);
+                if (_samplesReturn < 0)
+                {
+                    Debug.WriteLine("swr_convert error.");
+                    return false;
+                }
+                _currentAudioFrameConverted = true;
+            }
+
             int skip = OffsetInFrame(position, _audioNowTimestamp, _samplesReturn);
             if (skip < 0)
             {
@@ -297,7 +304,7 @@ public sealed partial class FFmpegReader : MediaReader
             }
 
             int len = Math.Min(_samplesReturn - skip, length - decoded);
-            new ReadOnlySpan<byte>(convertedFrame.Data[0] + ((long)skip * sampleSize), checked(len * sampleSize))
+            _sampleConverter.GetConvertedBytes(skip, len)
                 .CopyTo(destination.Slice(checked(decoded * sampleSize)));
             decoded += len;
 
@@ -382,41 +389,93 @@ public sealed partial class FFmpegReader : MediaReader
             : AudioChannelLayout.Discrete(layout.nb_channels);
     }
 
-    internal sealed class AudioFrameConverter : SampleConverter
+    internal sealed unsafe class AudioFrameConverter : IDisposable
     {
+        private readonly AVChannelLayout _dstChLayout;
+        private readonly int _dstSampleRate;
+        private readonly int _bytesPerSample;
+        private SwrContext* _swrContext;
+        private bool _inputConfigured;
+        private AVChannelLayout _lastInputLayout;
+        private int _lastInputSampleRate;
+        private int _lastInputFormat;
+        private byte* _buffer;
+        private int _bufferCapacityBytes;
+        private int _convertedSamples;
+        private bool _disposed;
+
         // outputLayout is the pointer-free NATIVE or UNSPEC layout fixed by GetOutputLayout at open.
         public AudioFrameConverter(int sampleRate, AVChannelLayout outputLayout)
         {
-            SetOpts(outputLayout, sampleRate, AVSampleFormat.AV_SAMPLE_FMT_FLT, 0);
+            _dstChLayout = outputLayout;
+            _dstSampleRate = sampleRate;
+            _bytesPerSample = checked(outputLayout.nb_channels * sizeof(float));
+            _swrContext = ffmpeg.swr_alloc();
+            if (_swrContext == null)
+                throw new OutOfMemoryException("Failed to allocate SwrContext.");
         }
 
-        public unsafe MediaFrame ConvertFrame(MediaFrame frame)
+        internal int ConversionCount { get; private set; }
+
+        internal int ReconfigureCount { get; private set; }
+
+        public int ConvertToBuffer(MediaFrame frame)
         {
-            // SampleConverter compares CUSTOM map pointers and leaks the layouts it queries. Compare
-            // their contents and release the copies, while keeping the existing per-frame FIFO behavior.
+            ObjectDisposedException.ThrowIf(_disposed, this);
             ConfigureInput(frame);
-            AudioFifo.Reset();
+            ConversionCount++;
+
+            if (frame.NbSamples <= 0)
+            {
+                _convertedSamples = 0;
+                return 0;
+            }
+
+            int maxOutSamples = frame.SampleRate == _dstSampleRate
+                ? frame.NbSamples
+                : ffmpeg.swr_get_out_samples(_swrContext, frame.NbSamples).ThrowIfError();
+            int capacitySamples = Math.Max(frame.NbSamples, maxOutSamples);
+            EnsureBufferCapacity(checked(capacitySamples * _bytesPerSample));
+
+            AVFrame* source = frame;
+            byte* outPlane = _buffer;
+            int count = ffmpeg.swr_convert(_swrContext, &outPlane, capacitySamples,
+                source->extended_data, frame.NbSamples).ThrowIfError();
+            _convertedSamples = count;
+            return count;
+        }
+
+        public ReadOnlySpan<byte> GetConvertedBytes(int skipSamples, int sampleCount)
+        {
+            if (sampleCount == 0)
+                return ReadOnlySpan<byte>.Empty;
+
+            if (skipSamples < 0 || sampleCount < 0 || skipSamples + sampleCount > _convertedSamples)
+                throw new ArgumentOutOfRangeException(nameof(skipSamples));
+
+            return new ReadOnlySpan<byte>(_buffer + ((long)skipSamples * _bytesPerSample),
+                checked(sampleCount * _bytesPerSample));
+        }
+
+        public MediaFrame ConvertFrame(MediaFrame frame)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            int count = ConvertToBuffer(frame);
             var output = new MediaFrame
             {
-                ChLayout = dstChLayout,
-                SampleRate = dstSampleRate,
-                Format = (int)dstFormat,
-                NbSamples = frame.NbSamples
+                ChLayout = _dstChLayout,
+                SampleRate = _dstSampleRate,
+                Format = (int)AVSampleFormat.AV_SAMPLE_FMT_FLT,
+                NbSamples = count
             };
             try
             {
-                output.AllocateBuffer();
-                AVFrame* source = frame;
-                AVFrame* destination = output;
-                int count = ffmpeg.swr_convert(pSwrContext, destination->extended_data, output.NbSamples,
-                    source->extended_data, frame.NbSamples).ThrowIfError();
-                AudioFifo.Add((void**)destination->extended_data, count);
-                while (count == output.NbSamples)
+                if (count > 0)
                 {
-                    count = ffmpeg.swr_convert(pSwrContext, destination->extended_data, output.NbSamples, null, 0).ThrowIfError();
-                    AudioFifo.Add((void**)destination->extended_data, count);
+                    output.AllocateBuffer();
+                    int byteCount = checked(count * _bytesPerSample);
+                    Buffer.MemoryCopy(_buffer, output.Data[0], byteCount, byteCount);
                 }
-                output.NbSamples = AudioFifo.Read((void**)destination->extended_data, output.NbSamples);
                 return output;
             }
             catch
@@ -426,38 +485,115 @@ public sealed partial class FFmpegReader : MediaReader
             }
         }
 
-        private unsafe void ConfigureInput(MediaFrame frame)
+        private void EnsureBufferCapacity(int requiredBytes)
+        {
+            if (requiredBytes <= _bufferCapacityBytes)
+                return;
+
+            // 32-byte alignment lets libswresample take its aligned AVX2/NEON SIMD paths.
+            int newCapacity = Math.Max(requiredBytes, (int)Math.Min((long)_bufferCapacityBytes * 2, int.MaxValue));
+            byte* newBuffer = (byte*)NativeMemory.AlignedAlloc((nuint)newCapacity, 32);
+            if (_buffer != null)
+                NativeMemory.AlignedFree(_buffer);
+            _buffer = newBuffer;
+            _bufferCapacityBytes = newCapacity;
+        }
+
+        private void ConfigureInput(MediaFrame frame)
         {
             var inputLayout = frame.ChLayout;
-            if (dstChLayout.order == AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC)
+            if (_dstChLayout.order == AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC)
             {
                 // A discrete output has no positions to rematrix into. Preserve input channel indices.
-                inputLayout = new AVChannelLayout { order = AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC, nb_channels = inputLayout.nb_channels };
+                inputLayout = new AVChannelLayout
+                {
+                    order = AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC,
+                    nb_channels = inputLayout.nb_channels
+                };
             }
 
-            AVChannelLayout previousLayout = default;
-            try
+            int inputRate = frame.SampleRate;
+            int inputFormat = frame.Format;
+            if (_inputConfigured
+                && _lastInputSampleRate == inputRate
+                && _lastInputFormat == inputFormat
+                && ChannelLayoutsEqual(in _lastInputLayout, in inputLayout))
             {
-                ffmpeg.av_opt_get_chlayout(pSwrContext, "ichl", 0, &previousLayout).ThrowIfError();
-                long rate;
-                AVSampleFormat format;
-                ffmpeg.av_opt_get_int(pSwrContext, "isr", 0, &rate).ThrowIfError();
-                ffmpeg.av_opt_get_sample_fmt(pSwrContext, "isf", 0, &format).ThrowIfError();
-                if (ffmpeg.av_channel_layout_compare(&previousLayout, &inputLayout) != 0
-                    || rate != frame.SampleRate || (int)format != frame.Format)
-                {
-                    var outputLayout = dstChLayout;
-                    fixed (SwrContext** context = &pSwrContext)
-                    {
-                        ffmpeg.swr_alloc_set_opts2(context, &outputLayout, dstFormat, dstSampleRate,
-                            &inputLayout, (AVSampleFormat)frame.Format, frame.SampleRate, 0, null).ThrowIfError();
-                    }
-                    ffmpeg.swr_init(pSwrContext).ThrowIfError();
-                }
+                return;
             }
-            finally
+
+            // Invalidate before reconfiguring so a failed init never leaves a stale match cached.
+            _inputConfigured = false;
+            var outputLayout = _dstChLayout;
+            fixed (SwrContext** context = &_swrContext)
             {
-                ffmpeg.av_channel_layout_uninit(&previousLayout);
+                ffmpeg.swr_alloc_set_opts2(context, &outputLayout, AVSampleFormat.AV_SAMPLE_FMT_FLT, _dstSampleRate,
+                    &inputLayout, (AVSampleFormat)inputFormat, inputRate, 0, null).ThrowIfError();
+            }
+            ffmpeg.swr_init(_swrContext).ThrowIfError();
+
+            // Deep-copy CUSTOM layouts so _lastInputLayout never holds a dangling map pointer after frame disposal.
+            fixed (AVChannelLayout* lastLayout = &_lastInputLayout)
+            {
+                ffmpeg.av_channel_layout_uninit(lastLayout);
+                ffmpeg.av_channel_layout_copy(lastLayout, &inputLayout).ThrowIfError();
+            }
+
+            _lastInputSampleRate = inputRate;
+            _lastInputFormat = inputFormat;
+            _inputConfigured = true;
+            ReconfigureCount++;
+        }
+
+        private static bool ChannelLayoutsEqual(in AVChannelLayout a, in AVChannelLayout b)
+        {
+            if (a.order == b.order)
+            {
+                if (a.order == AVChannelOrder.AV_CHANNEL_ORDER_NATIVE)
+                    return a.nb_channels == b.nb_channels && a.u.mask == b.u.mask;
+                if (a.order == AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC)
+                    return a.nb_channels == b.nb_channels;
+            }
+
+            AVChannelLayout left = a;
+            AVChannelLayout right = b;
+            return ffmpeg.av_channel_layout_compare(&left, &right) == 0;
+        }
+
+        public void Dispose()
+        {
+            Dispose(disposing: true);
+            GC.SuppressFinalize(this);
+        }
+
+        ~AudioFrameConverter()
+        {
+            Dispose(disposing: false);
+        }
+
+        private void Dispose(bool disposing)
+        {
+            if (_disposed)
+                return;
+            _disposed = true;
+            _inputConfigured = false;
+            _convertedSamples = 0;
+
+            fixed (AVChannelLayout* lastLayout = &_lastInputLayout)
+            {
+                ffmpeg.av_channel_layout_uninit(lastLayout);
+            }
+
+            fixed (SwrContext** context = &_swrContext)
+            {
+                ffmpeg.swr_free(context);
+            }
+
+            if (_buffer != null)
+            {
+                NativeMemory.AlignedFree(_buffer);
+                _buffer = null;
+                _bufferCapacityBytes = 0;
             }
         }
     }
@@ -760,6 +896,7 @@ public sealed partial class FFmpegReader : MediaReader
             _bufferSrcCtx = null;
             _bufferSinkCtx = null;
 
+            _currentAudioFrameConverted = false;
             _sampleConverter?.Dispose();
             _sampleConverter = null;
 
@@ -800,6 +937,7 @@ public sealed partial class FFmpegReader : MediaReader
             _currentAudioFrame == null)
             return false;
 
+        _currentAudioFrameConverted = false;
         _currentAudioFrame.Unref();
 
         foreach (var packet in (_deinterlaceAudioDemuxer ?? _demuxer).ReadPackets(_packet))

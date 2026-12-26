@@ -370,11 +370,11 @@ public sealed class IpcConnection : IDisposable
             // SendAsync 前にキャンセルを購読する。送信中・受信待機中いずれの局面でも
             // ct 発火を tcs に伝播させる必要がある。Register は ObjectDisposedException
             // を投げうるため try 内に置き、失敗時も finally で pending を撤去する。
-            using var registration = ct.Register(static state =>
-            {
-                var (innerTcs, token) = ((TaskCompletionSource<IpcMessage> Tcs, CancellationToken Token))state!;
-                innerTcs.TrySetCanceled(token);
-            }, (tcs, ct));
+            using CancellationTokenRegistration registration = ct.CanBeCanceled
+                ? ct.Register(
+                    static (state, token) => ((TaskCompletionSource<IpcMessage>)state!).TrySetCanceled(token),
+                    tcs)
+                : default;
 
             await SendAsync(request, ct).ConfigureAwait(false);
             var response = await tcs.Task.ConfigureAwait(false);
