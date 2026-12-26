@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Minimizar</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Maximizar</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Restaurar</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Zoom</value>
   </data>
@@ -633,16 +639,16 @@
     <value>Adicionar um efeito</value>
   </data>
   <data name="PropertyPanel_StackTransform" xml:space="preserve">
-    <value>Empilhar uma transformação</value>
+    <value>Adicionar transformação</value>
   </data>
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
-    <value>Dimensionar largura e altura separadamente</value>
+    <value>Desbloquear proporção</value>
   </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
-    <value>Adicionar movimento</value>
+    <value>Adicionar animação</value>
   </data>
   <data name="Movement_TitleFormat" xml:space="preserve">
-    <value>Movimento de {0}</value>
+    <value>Animação de {0}</value>
   </data>
   <data name="Movement_Start" xml:space="preserve">
     <value>De</value>
@@ -651,37 +657,37 @@
     <value>Até</value>
   </data>
   <data name="Movement_Change" xml:space="preserve">
-    <value>Alterar como se move</value>
+    <value>Alterar suavização</value>
   </data>
   <data name="Movement_Previous" xml:space="preserve">
-    <value>Movimento anterior</value>
+    <value>Segmento anterior</value>
   </data>
   <data name="Movement_Next" xml:space="preserve">
-    <value>Próximo movimento</value>
+    <value>Próximo segmento</value>
   </data>
   <data name="Movement_Play" xml:space="preserve">
     <value>Reproduzir</value>
   </data>
   <data name="Movement_Remove" xml:space="preserve">
-    <value>Remover movimento</value>
+    <value>Remover tudo</value>
   </data>
   <data name="Movement_Steady" xml:space="preserve">
-    <value>Constante</value>
+    <value>Linear</value>
   </data>
   <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Desacelerar</value>
+    <value>Saída suave</value>
   </data>
   <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Acelerar</value>
+    <value>Entrada suave</value>
   </data>
   <data name="Movement_Smooth" xml:space="preserve">
-    <value>Suave</value>
+    <value>Entrada e saída</value>
   </data>
   <data name="Movement_Overshoot" xml:space="preserve">
-    <value>Ultrapassar</value>
+    <value>Retorno</value>
   </data>
   <data name="Movement_Bounce" xml:space="preserve">
-    <value>Quicar</value>
+    <value>Quique</value>
   </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Misto</value>
@@ -3297,7 +3303,7 @@ Resolva os conflitos com uma ferramenta Git externa antes de editar. O projeto p
     <value>Começar a navegar</value>
   </data>
   <data name="BrowserBookmarksEmpty" xml:space="preserve">
-    <value>Suas páginas favoritas, em um só lugar</value>
+    <value>Nenhum favorito</value>
   </data>
   <data name="BrowserBookmarksHint" xml:space="preserve">
     <value>Adicione um favorito para abrir rapidamente páginas de referência e sites de materiais.</value>
@@ -3321,7 +3327,7 @@ Resolva os conflitos com uma ferramenta Git externa antes de editar. O projeto p
     <value>Exclua os cookies usados para sessões e preferências de sites.</value>
   </data>
   <data name="BrowserHistoryIntro" xml:space="preserve">
-    <value>Suas mídias salvas, prontas para uso.</value>
+    <value>Histórico de mídias baixadas.</value>
   </data>
   <data name="BrowserHistoryEmpty" xml:space="preserve">
     <value>Nenhum download ainda</value>
@@ -3899,6 +3905,9 @@ quando o registro do histórico está ativado.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Desafixar aba</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Ancorar novamente</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>Nenhuma fonte correspondente</value>

@@ -91,7 +91,7 @@
     <value>テキストからデータ</value>
   </data>
   <data name="ShaderPackNode" xml:space="preserve">
-    <value>値をまとめる</value>
+    <value>値をパック</value>
   </data>
   <data name="ShaderClearImageNode" xml:space="preserve">
     <value>画像をクリア</value>
@@ -382,7 +382,7 @@
     <value>パッチ制御点数</value>
   </data>
   <data name="ShaderPort_Rate" xml:space="preserve">
-    <value>読み進める単位</value>
+    <value>読み取り単位</value>
   </data>
   <data name="ShaderPort_Reference" xml:space="preserve">
     <value>参照値</value>
