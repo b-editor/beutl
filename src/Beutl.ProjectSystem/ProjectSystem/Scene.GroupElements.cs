@@ -76,6 +76,12 @@ public partial class Scene
         return false;
     }
 
+    // Whether the row is one of a locked group for a part of that time, whatever is to go there.
+    internal bool IsInLockedGroup(int layer, TimeRange range)
+        => _hasLockedGroup && Array.Exists(_groupElements, group =>
+            layer > group.Layer && layer <= group.LastLayer && group.Element.Range.Intersects(range)
+            && (group.Element.IsLocked.Value || IsInLockedGroup(group.Element)));
+
     // The elements and everything in the groups among them.
     internal HashSet<Element> IncludeGroupContents(IEnumerable<Element> elements)
     {

@@ -2,6 +2,7 @@
 using Beutl.Collections.Pooled;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Engine;
+using Beutl.Media;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings.Extensions;
@@ -52,17 +53,15 @@ public sealed partial class TimelineTabViewModel
             index.Query(start, end, found, layer);
         }
 
+        // What shows beside the bar of a folded group follows the element's view model. Its own row can be far below.
+        foreach (Element element in _folding.FindTails(TimeRange.FromRange(start, end), firstLayer, lastLayer)) GetViewModelFor(element);
+
         bool leftOut = false;
         foreach (Element element in found)
         {
-            if (_elementsByModel.ContainsKey(element)) continue;
+            if (_folding.Hides(element) || _elementsByModel.ContainsKey(element)) continue;
 
-            if (_folding.Hides(element))
-            {
-                // What shows of it beside the bar of its group follows the element's view model.
-                if (_folding.Tails.ContainsKey(element)) GetViewModelFor(element);
-            }
-            else if (element.Length.Value.TimeToPixel(scale) >= ElementViewModel.MinimumThumbnailWidth)
+            if (element.Length.Value.TimeToPixel(scale) >= ElementViewModel.MinimumThumbnailWidth)
                 GetViewModelFor(element);
             else
                 leftOut = true;

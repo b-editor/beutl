@@ -7,6 +7,7 @@ using Beutl.Graphics.Shapes;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Primitives;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.UnitTests.TestInfrastructure;
 
 namespace Beutl.UnitTests.Editor.Services;
@@ -307,6 +308,10 @@ public class ElementGroupServiceTests
     [TestCase("g@0+1 0-4, a@1 0-4, h@3+3 0-4, b@4 0-4, c@6 0-4, x@8 5-9", "h b c", 0, "g@0+5 0-4, a@1 0-4, h@2+3 0-4, b@3 0-4, c@5 0-4, x@8 5-9")]
     [TestCase("g@0+1 0-4, a@1 0-4, other@2 0-9, h@3+9 0-4, b@4 0-4", "h b", 0, "g@0+3 0-4, a@1 0-4, h@2+1 0-4, b@3 0-4, other@4 0-9")]
     [TestCase("g@0+1 0-4, a@1 0-4, x@3 1-3", "x", -5, "g@0+2 0-4, a@1 0-4, x@2 0-2")]
+    // One that lasts longer than the group needs the row for all of its time.
+    [TestCase("g@0+1 0-4, a@1 0-4, other@2 5-9, x@4 1-8", "x", 0, "g@0+2 0-4, a@1 0-4, x@2 1-8, other@3 5-9")]
+    [TestCase("g@0+1 0-4, a@1 0-4, other@2 5-9, x@4 1-8", "x", -3, "g@0+2 0-4, a@1 0-4, x@2 0-7, other@3 5-9")]
+    [TestCase("g@0+1 0-4, a@1 0-4, other@2 8-9, x@4 1-8", "x", 0, "g@0+2 0-4, a@1 0-4, x@2 1-8, other@2 8-9")]
     public void ElementsGoIntoAGroupBelowItsContent(string before, string names, double seconds, string after)
     {
         using var timeline = new GroupTestTimeline(before);
@@ -366,6 +371,32 @@ public class ElementGroupServiceTests
         timeline.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsLocked = { Value = true } });
         Assert.That(Service(timeline).FindTakenRows(timeline.Scene, [x], x, MediaTime.Zero, -2), Is.Null);
         Assert.That(Service(timeline).FindTakenRows(timeline.Scene, [x], x, MediaTime.Zero, -3), Is.Not.Null);
+    }
+
+    [Test]
+    public void AMatteThatGoesIntoAGroupWithItsSourceKeepsIt()
+    {
+        using var timeline = new GroupTestTimeline("g@0+1 0-4, a@1 0-4, other@2 0-9, source@4 0-4, matte@6 0-4");
+        timeline["matte"].MatteMode.Value = MatteMode.Alpha;
+        timeline["matte"].MatteSourceKind.Value = MatteSourceKind.Layer;
+        timeline["matte"].MatteSourceZIndex.Value = 4;
+
+        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], timeline["source", "matte"], MediaTime.Zero), Is.True);
+        Assert.That(timeline.ToString(), Is.EqualTo("g@0+3 0-4, a@1 0-4, source@2 0-4, matte@3 0-4, other@4 0-9"));
+        Assert.That(timeline["matte"].MatteSourceZIndex.Value, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void AGroupWithoutRoomForAllOfThemTakesNone()
+    {
+        const string Elements = "g@0+1 0-4, a@1 0-4, kept@3 0-4, x@5 0-4, y@6 0-4";
+        using var timeline = new GroupTestTimeline(Elements);
+        // Recovery keeps its file, so it cannot make room.
+        timeline["kept"].SuppressedStorageSource = new SuppressedStorageSource([], new Uri("file:///kept.belm"), HasNonFallbackIncidents: true);
+
+        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], timeline["x", "y"], MediaTime.Zero), Is.False);
+        Assert.That(timeline.ToString(), Is.EqualTo(Elements));
+        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.Zero), Is.True, "there is one free row");
     }
 
     [Test]

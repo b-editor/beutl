@@ -50,6 +50,8 @@ internal sealed class ElementAlignmentService : IElementAlignmentService
         MediaTime end = blocks.Max(block => block.End);
         MediaTime next = start;
         var moves = new List<(Block Block, MediaTime Delta)>();
+        // Where the blocks before this one end up.
+        var placed = new List<(int Layer, TimeRange Range)>();
         foreach (Block block in blocks)
         {
             MediaTime target = alignment switch
@@ -59,8 +61,9 @@ internal sealed class ElementAlignmentService : IElementAlignmentService
                 ElementAlignment.Sequence => next,
                 _ => start,
             };
-            MediaTime delta = FindRoom(scene, block.Moving, target - block.Start, all, goesOn: isSequence);
+            MediaTime delta = FindRoom(scene, block.Moving, target - block.Start, all, placed, goesOn: isSequence);
             next = block.End + delta;
+            placed.AddRange(block.Moving.Select(element => (element.ZIndex.Value, element.Range.AddStart(delta))));
             if (delta != MediaTime.Zero) moves.Add((block, delta));
         }
 
@@ -112,10 +115,11 @@ internal sealed class ElementAlignmentService : IElementAlignmentService
                    .Intersect(other.Moving.Select(element => element.ZIndex.Value)).Any());
     }
 
-    // The move closest to delta that puts none of the elements on one that stays. It comes back toward where they are, or
-    // goes on past what is in the way.
+    // The move closest to delta that puts none of the elements on one that stays, or on one that has its place already.
+    // It comes back toward where they are, or goes on past what is in the way.
     private static MediaTime FindRoom(
-        Scene scene, IReadOnlyCollection<Element> elements, MediaTime delta, IReadOnlySet<Element> moving, bool goesOn)
+        Scene scene, IReadOnlyCollection<Element> elements, MediaTime delta, IReadOnlySet<Element> moving,
+        IReadOnlyCollection<(int Layer, TimeRange Range)> placed, bool goesOn)
     {
         bool later = goesOn || delta < MediaTime.Zero;
         using var found = new PooledList<Element>();
@@ -129,10 +133,12 @@ internal sealed class ElementAlignmentService : IElementAlignmentService
 
                 found.Clear();
                 scene.ElementIndex.Query(range.Start, range.End, found, element.ZIndex.Value);
-                foreach (Element other in found)
+                IEnumerable<TimeRange> taken = found.Where(other => !moving.Contains(other)).Select(other => other.Range)
+                    .Concat(placed.Where(other => other.Layer == element.ZIndex.Value).Select(other => other.Range));
+                foreach (TimeRange other in taken)
                 {
-                    if (!moving.Contains(other) && other.Range.Intersects(range))
-                        Take(later ? other.Range.End - element.Start.Value : other.Start.Value - element.Range.End);
+                    if (other.Intersects(range))
+                        Take(later ? other.End - element.Start.Value : other.Start - element.Range.End);
                 }
 
                 // Nothing goes into a locked group.

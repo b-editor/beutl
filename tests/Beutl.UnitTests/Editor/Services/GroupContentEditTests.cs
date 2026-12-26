@@ -125,6 +125,11 @@ public class GroupContentEditTests
         Assert.That(Moves(timeline).Move(timeline.Scene, [timeline["x"]], Seconds(1), 1), Is.EqualTo(ElementMoveOutcome.Moved));
         Assert.That(Moves(timeline).Move(timeline.Scene, [timeline["x"]], MediaTime.Zero, -1), Is.EqualTo(ElementMoveOutcome.Moved));
         Assert.That(timeline.ToString(), Is.EqualTo("g@0+2 0-9, a@1 0-9, b@2 0-3, x@3 5-7"));
+
+        // A copy finds its place outside the box, too.
+        Assert.That(new ElementDuplicateService(timeline.History, s_config)
+            .DuplicateAtClickedPosition(timeline.Scene, [timeline["x"]], Seconds(5), 2, null).Success, Is.True);
+        Assert.That(timeline.Scene.GroupElements.Single().GetMembers(timeline.Scene), Is.EquivalentTo(new[] { timeline["a"], timeline["b"] }));
     }
 
     [Test]
@@ -281,6 +286,33 @@ public class GroupContentEditTests
             marker.Time.Value = Seconds(5);
             timeline.History.Commit("Marker");
         }), Is.EqualTo("g@0+2 5-9, a@1 5-7, b@2 6-12, out@3 2-6"));
+    }
+
+    [Test]
+    public void WhatIsInAGroupThatFollowsTheMarkerItselfMovesOnce()
+    {
+        using var timeline = new GroupTestTimeline("outer@0+2 2-8, inner@1+1 2-6, a@2 2-4");
+        var marker = new SceneMarker(Seconds(2), "hit");
+        timeline.Scene.Markers.Add(marker);
+        timeline["outer"].FollowMarker.Value = "hit";
+        timeline["inner"].FollowMarker.Value = "hit";
+
+        marker.Time.Value = Seconds(5);
+        Assert.That(timeline.ToString(), Is.EqualTo("outer@0+2 5-11, inner@1+1 5-9, a@2 5-7"));
+    }
+
+    [Test]
+    public void AGroupThatFollowsAMarkerStopsWhereItsContentWouldStartBeforeZero()
+    {
+        using var timeline = new GroupTestTimeline("g@0+1 5-10, a@1 4-6");
+        var marker = new SceneMarker(Seconds(5), "hit");
+        timeline.Scene.Markers.Add(marker);
+        timeline["g"].FollowMarker.Value = "hit";
+
+        marker.Time.Value = Seconds(0);
+        Assert.That(timeline.ToString(), Is.EqualTo("g@0+1 1-6, a@1 0-2"));
+        marker.Time.Value = Seconds(5);
+        Assert.That((timeline["g"].Start.Value, timeline["a"].Start.Value), Is.EqualTo((Seconds(5), Seconds(4))), "it comes back with the marker");
     }
 
     [TestCase(0, 5, "x@0 0-9, y@1 0-9, g@2+2 0-5, a@3 0-5, b@4 0-5")]

@@ -106,22 +106,20 @@ public sealed partial class TimelineTabViewModel
             FoldedGroups.Add(element.Id.Value);
     }
 
-    // The folded group whose bar is there and that the elements, or a new one when there are none, could go into: what is
-    // dropped on the bar goes in it.
+    // What is dropped on the bar of a folded group goes in it. This is the group on whose bar the elements are, if it can
+    // take them.
     internal Element? FindFoldedTarget(int layer, TimeRange range, IReadOnlyCollection<Element> elements)
-    {
-        foreach (Element group in _folding.Groups.Keys)
-        {
-            if (group.ZIndex.Value == layer && group.Range.Intersects(range) && !elements.Contains(group)
-                && (elements.Count == 0 || !elements.All(_folding.IsIn(group)))
-                && GroupElement.Of(group) is { } target && GroupRoom.CanMake(Scene, target))
-            {
-                return group;
-            }
-        }
+        => FindFoldedTarget(
+            layer, group => group.Range.Intersects(range) && !elements.Contains(group) && !elements.All(_folding.IsIn(group)),
+            group => GroupRoom.CanMake(Scene, group, GroupRoom.GetRows(Scene, elements).Length, elements.ToHashSet()));
 
-        return null;
-    }
+    // The same for something new, with the time where the pointer is.
+    internal Element? FindFoldedTarget(int layer, MediaTime time)
+        => FindFoldedTarget(layer, group => group.Range.Contains(time), group => GroupRoom.CanMake(Scene, group));
+
+    private Element? FindFoldedTarget(int layer, Func<Element, bool> isThere, Func<GroupElement, bool> hasRoom)
+        => _folding.Groups.Keys.FirstOrDefault(group =>
+            group.ZIndex.Value == layer && isThere(group) && GroupElement.Of(group) is { } target && hasRoom(target));
 
     private double GetFoldedHeight(int row) => _folding.GetLines(row) is > 0 and int lines ? (lines * FoldedLineHeight) - 2 : 0;
 

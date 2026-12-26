@@ -141,11 +141,14 @@ public sealed partial class ElementViewModel
         => tail is not null ? TailHeight : row + (fold is null ? 0 : GetFoldedHeight(fold));
 
     // The row where a drag has the element. One beside a folded group is on the row of the bar, which is not its own: it goes
-    // to another row only once it leaves that one.
+    // to another row only once it leaves that one, as low as it is there.
     internal int GetShownLayer(bool addHeaders = true)
     {
+        if (Tail.Value?.Group.ZIndex.Value is not { } bar) return Timeline.ToLayerNumber(Margin.Value, addHeaders);
+        if (Timeline.ToLayerNumber(Margin.Value.Top + (TailHeight / 2), addHeaders: false) == bar) return Model.ZIndex.Value;
+
         int layer = Timeline.ToLayerNumber(Margin.Value, addHeaders);
-        return Tail.Value is { } tail && layer == tail.Group.ZIndex.Value ? Model.ZIndex.Value : layer;
+        return layer == bar ? Model.ZIndex.Value : layer;
     }
 
     private IObservable<double> ObserveTop(int layer, FoldedTail? tail) => tail is null

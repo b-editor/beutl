@@ -429,8 +429,14 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                 }
 
                 boxes?.Apply();
-                foreach (Element element in itemResults.Where((_, i) => plans[i].Description.TakesInNextLayer).SelectMany(item => item.Elements))
-                    GroupBoxKeeper.TakeInNextRow(scene, element);
+                Element[] takingIn = [.. itemResults.Where((_, i) => plans[i].Description.TakesInNextLayer).SelectMany(item => item.Elements)];
+                if (takingIn.Length > 0)
+                {
+                    // The groups around them grow with them.
+                    GroupBoxKeeper? around = GroupBoxKeeper.Capture(scene, takingIn);
+                    foreach (Element element in takingIn) GroupBoxKeeper.TakeInNextRow(scene, element);
+                    around?.Apply();
+                }
 
                 if (groups.Count > 0)
                 {
@@ -463,9 +469,10 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
     {
         int first = elements.Min(element => element.ZIndex.Value);
         int rows = elements.Max(element => element.ZIndex.Value) - first + 1;
+        (int Row, TimeRange Range)[] times = [.. elements.Select(element => (element.ZIndex.Value - first, element.Range))];
         if (scene.Children.FirstOrDefault(element => element.Id.Value == group) is not { } holder
             || GroupElement.Of(holder) is not { } found
-            || GroupRoom.Make(scene, found, rows) is not { } row)
+            || GroupRoom.Make(scene, found, rows, times: times) is not { } row)
         {
             throw new InvalidOperationException("The group that the elements are for is gone or cannot hold them.");
         }

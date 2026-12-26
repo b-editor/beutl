@@ -349,17 +349,22 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         MediaTime delta = start - element.Start.Value;
         if (delta == MediaTime.Zero) return;
 
-        // What is in a group goes along, but for what follows a marker or a beat itself.
-        Element[] contents =
-        [
-            .. IncludeGroupContents([element])
-                .Where(item => item != element && item.FollowMarker.Value is null && item.FollowBeat.Value is null)
-        ];
+        // What is in a group goes along, but for what follows a marker or a beat itself, with all that is in that.
+        HashSet<Element> contents = IncludeGroupContents([element]);
+        contents.Remove(element);
+        contents.ExceptWith(IncludeGroupContents(
+            [.. contents.Where(item => item.FollowMarker.Value is not null || item.FollowBeat.Value is not null)]));
+        // The group stops where the first of it would start before zero.
+        foreach (Element item in contents)
+        {
+            if (delta < -item.Start.Value) delta = -item.Start.Value;
+        }
+
         Element? previous = _updatingFollowStart;
         _updatingFollowStart = element;
         try
         {
-            element.Start.Value = start;
+            element.Start.Value += delta;
         }
         finally
         {

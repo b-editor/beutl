@@ -39,11 +39,11 @@ internal sealed class GroupLayout
     public IReadOnlyDictionary<Element, (double Start, double End)[]> TimeOutside { get; }
 
     /// <summary>
-    /// Whether an edit that the scene reports can change its groups: an element that moves, or comes or goes, or what the
-    /// object of a group holds itself. Other edits of what an element shows leave the groups as they are.
+    /// Whether an edit that the scene reports can change its groups: an element that moves, or comes or goes, a portal, or
+    /// what the object of a group holds itself. Other edits of what an element shows leave the groups as they are.
     /// </summary>
     public static bool IsAffectedBy(object? sender)
-        => sender is Element or Scene || (sender is IListProperty list && list.GetOwnerObject() is IFlowInputOperator);
+        => sender is Element or Scene or PortalObject || (sender is IListProperty list && list.GetOwnerObject() is IFlowInputOperator);
 
     public static GroupLayout Create(Scene scene, GroupDrag? drag = null)
     {
