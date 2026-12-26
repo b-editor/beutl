@@ -137,8 +137,8 @@ internal static partial class SlippableMedia
     }
 
     public static List<Target> Collect(Element element, DecoderRegistry decoders, IReadOnlySet<Element>? timingPeers = null,
-        bool ignoreLoops = false, IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles = null, SplitBatch? batch = null)
-        => new TargetCollector(element, decoders, timingPeers, ignoreLoops, timingRoles, batch: batch).Collect();
+        bool ignoreLoops = false, IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles = null, SplitBatch? batch = null, bool forSplit = false)
+        => new TargetCollector(element, decoders, timingPeers, ignoreLoops, timingRoles, batch: batch, forSplit: forSplit).Collect();
 
     public static MediaTime ClampSharedDelta(IReadOnlyList<Target> targets, MediaTime delta)
     {

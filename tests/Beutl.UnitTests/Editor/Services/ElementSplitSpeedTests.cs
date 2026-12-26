@@ -7,6 +7,7 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
+using Beutl.Graphics.AudioVisualizers;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Particles;
 using Beutl.Graphics.Shapes;
@@ -2751,6 +2752,384 @@ public sealed class ElementSplitSpeedTests
         Element redone = _harness.Scene.Children.Single(child => child != element);
         Assert.That(BackVideo(redone).OffsetPosition.Value, Is.EqualTo(offset));
     }
+
+    // An audio visualizer draws the sound its Source holds, which goes on across a cut like any other source of the
+    // element (#6295). The sound of these tests gets louder evenly, so what a visualizer composes shows the part it reads.
+    private const int RampRate = 44100;
+
+    private static void WithRampSound(Action<SoundSource> body)
+        => AudioTestWaves.WithTemporaryWave(RampRate, RampRate * 12, i => ((float)i / (RampRate * 12), 0f), body);
+
+    private static SourceSound RampSound(SoundSource source, float speed = 100f)
+        => new() { Source = { Value = source }, Speed = { Value = speed } };
+
+    private static AudioWaveformDrawable Waveform(Sound? sound) => new() { Source = { Value = sound } };
+
+    private Element Back() => _harness.Scene.Children.MaxBy(element => element.Start.Value)!;
+
+    // What the only visualizer on screen composed at the time, through whatever holds it.
+    private float[] ComposedSamples(MediaTime time)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        var visualizer = SingleResource<AudioVisualizerDrawable.Resource>(
+            compositor.EvaluateGraphics(time).Objects.OfType<Drawable.Resource>().Single());
+        // CachedSampleSpan is protected, so read the array behind it.
+        var cache = (float[])typeof(AudioVisualizerDrawable.Resource)
+            .GetField("_cachedSamples", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(visualizer)!;
+        return cache[..visualizer.CachedSampleLength];
+    }
+
+    private void AssertComposes(MediaTime[] times, float[][] expected)
+    {
+        Assert.Multiple(() =>
+        {
+            for (int i = 0; i < times.Length; i++)
+            {
+                Assert.That(expected[i], Has.Some.GreaterThan(0f), $"Silent at {times[i]}.");
+                // Where a speed puts a sample between two of the file's, it may round to either, about 1e-6 apart here.
+                Assert.That(ComposedSamples(times[i]), Is.EqualTo(expected[i]).Within(2e-6f), $"At {times[i]}.");
+            }
+        });
+    }
+
+    // Cuts an element that starts at 5 s and expects its visualizer to compose at each later time what it composed uncut.
+    // Each time, counted from the element's start, is late enough that the visualizer's whole window is after the cut.
+    private void AssertSplitKeepsTheSamples(EngineObject[] objects, double[] times, double cutAt = 1, double length = 4)
+    {
+        if (_harness.Scene.FindHierarchicalParent<Project>() == null) PutSceneInAProject();
+        Element element = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(length), objects);
+        MediaTime[] at = [.. times.Select(time => element.Start.Value + MediaTime.FromSeconds(time))];
+        float[][] uncut = [.. at.Select(ComposedSamples)];
+
+        _service.Split(_harness.Scene, [element], element.Start.Value + MediaTime.FromSeconds(cutAt));
+
+        AssertComposes(at, uncut);
+    }
+
+    [TestCase(typeof(AudioWaveformDrawable), 4, new[] { 1.2, 2.0, 3.0 })]
+    [TestCase(typeof(AudioSpectrumDrawable), 4, new[] { 1.2, 2.0, 3.0 })]
+    // The spectrogram reaches back four seconds.
+    [TestCase(typeof(AudioSpectrogramDrawable), 8, new[] { 5.1, 6.0, 7.0 })]
+    public void Split_AudioVisualizer_ComposesTheSamplesItComposedUncut(Type type, double length, double[] times)
+        => WithRampSound(source =>
+        {
+            var visualizer = (AudioVisualizerDrawable)Activator.CreateInstance(type)!;
+            visualizer.Source.Value = RampSound(source);
+            AssertSplitKeepsTheSamples([visualizer], times, length: length);
+        });
+
+    [TestCase(200f)]
+    [TestCase(50f)]
+    public void Split_VisualizerSoundAtAnotherSpeed_ContinuesAtTheCut(float speed)
+        => WithRampSound(source => AssertSplitKeepsTheSamples([Waveform(RampSound(source, speed))], [1.2, 2, 3]));
+
+    [Test]
+    public void Split_VisualizerSoundWithLocalSpeedKeys_ContinuesAtTheCut()
+        => WithRampSound(source =>
+        {
+            SourceSound sound = RampSound(source);
+            sound.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(useGlobalClock: false));
+            AssertSplitKeepsTheSamples([Waveform(sound)], [1.2, 2, 3]);
+        });
+
+    [Test]
+    public void Split_VisualizerSoundWithASpeedExpression_ContinuesAtTheCut()
+        => WithRampSound(source =>
+        {
+            SourceSound sound = RampSound(source);
+            sound.Speed.Expression = Expression.Create<float>("200");
+            AssertSplitKeepsTheSamples([Waveform(sound)], [1.2, 2, 3]);
+        });
+
+    [Test]
+    public void Split_VisualizerSoundWithAnOffset_ContinuesAtTheCut()
+        => WithRampSound(source =>
+        {
+            SourceSound sound = RampSound(source);
+            sound.OffsetPosition.Value = MediaTime.FromSeconds(1);
+            AssertSplitKeepsTheSamples([Waveform(sound)], [1.2, 2, 3]);
+        });
+
+    [Test]
+    public void Split_VisualizerSoundInASoundGroup_ContinuesAtTheCut()
+        => WithRampSound(source => AssertSplitKeepsTheSamples(
+            [Waveform(new SoundGroup { Children = { RampSound(source, 200) } })], [1.2, 2, 3]));
+
+    [Test]
+    public void Split_VisualizerSoundsOfTwoSpeedsInASoundGroup_EachContinueAtTheCut()
+        => WithRampSound(source => AssertSplitKeepsTheSamples(
+            [Waveform(new SoundGroup { Children = { RampSound(source, 200), RampSound(source, 50) } })], [1.2, 2, 3]));
+
+    [Test]
+    public void Split_VisualizerSoundInNestedSoundGroups_ContinuesAtTheCut()
+        => WithRampSound(source => AssertSplitKeepsTheSamples(
+            [Waveform(new SoundGroup { Children = { new SoundGroup { Children = { RampSound(source, 200) } } } })],
+            [1.2, 2, 3]));
+
+    [Test]
+    public void Split_VisualizerInADrawableGroup_ContinuesAtTheCut()
+        => WithRampSound(source => AssertSplitKeepsTheSamples(
+            [new DrawableGroup { Children = { Waveform(RampSound(source, 200)) } }], [1.2, 2, 3]));
+
+    [Test]
+    public void Split_VisualizerInADrawableDecorator_ContinuesAtTheCut()
+        => WithRampSound(source => AssertSplitKeepsTheSamples(
+            [new DrawableDecorator { Children = { Waveform(RampSound(source, 200)) } }], [1.2, 2, 3]));
+
+    [Test]
+    public void Split_VisualizerInNestedDrawableGroups_ContinuesAtTheCut()
+        => WithRampSound(source => AssertSplitKeepsTheSamples(
+            [new DrawableGroup { Children = { new DrawableGroup { Children = { Waveform(RampSound(source, 200)) } } } }],
+            [1.2, 2, 3]));
+
+    // The times are where the controller puts the whole window after the cut and before the sound ends.
+    [Test]
+    public void Split_VisualizerUnderAFasterTimeController_ContinuesAtTheCut()
+        => WithRampSound(source => AssertSplitKeepsTheSamples(
+            [Waveform(RampSound(source)), new DrawableTimeController { Speed = { Value = 200f } }], [1.2, 1.5, 1.9]));
+
+    // In reverse, the back piece plays the first part of the sound's own timeline, so at a constant speed nothing has to
+    // move. A speed that changes over time has to stay where it was on that timeline.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_VisualizerUnderAReverseTimeController_ContinuesAtTheCut(bool speedKeys)
+        => WithRampSound(source =>
+        {
+            SourceSound sound = RampSound(source);
+            if (speedKeys) sound.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(useGlobalClock: false));
+            AssertSplitKeepsTheSamples(
+                [Waveform(sound), new DrawableTimeController { Reverse = { Value = true } }], [1.2, 2, 3]);
+        });
+
+    // The controller counts frames of a quarter second, and the cut falls inside one. The first whole frame after it
+    // starts 1.25 s after the element's start, and the visualizer draws the time of that frame until 1.5 s.
+    [Test]
+    public void Split_VisualizerUnderAFrameRateTimeController_ContinuesAtTheCut()
+        => WithRampSound(source => AssertSplitKeepsTheSamples(
+            [Waveform(RampSound(source)), new DrawableTimeController { FrameRate = { Value = 4f } }],
+            [1.25, 1.4, 2, 3], cutAt: 34d / 30));
+
+    [Test]
+    public void Split_VisualizerOfASceneSound_ContinuesAtTheCut()
+        => WithRampSound(source =>
+        {
+            var inner = new Scene(100, 100, "inner")
+            {
+                Uri = new Uri(Path.Combine(_harness.BasePath, "inner.scene")),
+                Duration = { Value = MediaTime.FromSeconds(12) },
+            };
+            var element = new Element
+            {
+                Length = { Value = MediaTime.FromSeconds(12) },
+                Uri = new Uri(Path.Combine(_harness.BasePath, $"{Guid.NewGuid():N}.inner.belm")),
+            };
+            element.AddObject(RampSound(source));
+            inner.Children.Add(element);
+            var sound = new SceneSound { Speed = { Value = 200f } };
+            sound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, inner);
+
+            AssertSplitKeepsTheSamples([Waveform(sound)], [1.2, 2, 3]);
+        });
+
+    [Test]
+    public void Split_VisualizerSoundSplitAgain_ContinuesAtBothCutsThroughUndoAndRedo()
+        => WithRampSound(source =>
+        {
+            PutSceneInAProject();
+            var sounds = new SoundGroup
+            {
+                Children = { RampSound(source, 200), new SoundGroup { Children = { RampSound(source, 50) } } },
+            };
+            Element element = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4), Waveform(sounds));
+            _harness.History.Commit("Setup");
+            // Times in the two pieces after the first cut, past both cuts' windows.
+            MediaTime[] times = [MediaTime.FromSeconds(6.25), MediaTime.FromSeconds(7.25), MediaTime.FromSeconds(8)];
+            float[][] uncut = [.. times.Select(ComposedSamples)];
+
+            _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(6));
+            AssertOffsets(fast: 2, slow: 0.5);
+            _service.Split(_harness.Scene, [Back()], MediaTime.FromSeconds(7));
+            AssertOffsets(fast: 4, slow: 1);
+            AssertComposes(times, uncut);
+
+            _harness.History.Undo();
+            AssertOffsets(fast: 2, slow: 0.5);
+            _harness.History.Undo();
+            AssertOffsets(fast: 0, slow: 0);
+            AssertComposes(times, uncut);
+            _harness.History.Redo();
+            _harness.History.Redo();
+            AssertOffsets(fast: 4, slow: 1);
+            AssertComposes(times, uncut);
+
+            void AssertOffsets(double fast, double slow)
+            {
+                var outer = (SoundGroup)BackObject<AudioWaveformDrawable>(Back()).Source.Value!;
+                var nested = (SoundGroup)outer.Children[1];
+                Assert.That(outer.Children[0].OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(fast)));
+                Assert.That(nested.Children[0].OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(slow)));
+                Assert.That(nested.Children[0].TimeRange.Value, Is.EqualTo(Back().Range));
+            }
+        });
+
+    [Test]
+    public void SilenceSplit_VisualizerSound_ContinuesAtEachCut()
+        => WithRampSound(source =>
+        {
+            PutSceneInAProject();
+            Element element = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4), Waveform(RampSound(source, 200)));
+            MediaTime[] times = [MediaTime.FromSeconds(6.25), MediaTime.FromSeconds(7), MediaTime.FromSeconds(8)];
+            float[][] uncut = [.. times.Select(ComposedSamples)];
+
+            new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).Apply(
+                _harness.Scene, element, [new TimeRange(MediaTime.FromSeconds(6), MediaTime.FromSeconds(0.5))],
+                SilenceSplitMode.SplitOnly, false);
+
+            Assert.That(_harness.Scene.Children, Has.Count.EqualTo(3));
+            AssertComposes(times, uncut);
+        });
+
+    // The sound another element plays does not move, and neither does a sound that Source stores beside the expression.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_VisualizerOfAnotherElementsSound_MovesNoOffset(bool storesASoundBesideTheExpression)
+        => WithRampSound(source =>
+        {
+            SourceSound external = RampSound(source, 200);
+            SourceSound stored = RampSound(source);
+            _harness.AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4), zIndex: 1).AddObject(external);
+            AudioWaveformDrawable visualizer = Waveform(storesASoundBesideTheExpression ? stored : null);
+            visualizer.Source.Expression = new ReferenceExpression<Sound?>(external.Id.Value);
+
+            AssertSplitKeepsTheSamples([visualizer], [1.2, 2, 3]);
+
+            var back = BackObject<AudioWaveformDrawable>(Back()).Source.Value;
+            Assert.Multiple(() =>
+            {
+                Assert.That(external.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
+                Assert.That(stored.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
+                Assert.That(back?.OffsetPosition.Value, Is.EqualTo(storesASoundBesideTheExpression ? MediaTime.Zero : (MediaTime?)null));
+            });
+        });
+
+    [Test]
+    public void Split_VisualizerOfASoundInTheSameElement_MovesItOnce()
+        => WithRampSound(source =>
+        {
+            SourceSound sound = RampSound(source, 200);
+            AudioWaveformDrawable visualizer = Waveform(null);
+            visualizer.Source.Expression = new ReferenceExpression<Sound?>(sound.Id.Value);
+
+            AssertSplitKeepsTheSamples([sound, visualizer], [1.2, 2, 3]);
+
+            Assert.That(BackObject<SourceSound>(Back()).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+        });
+
+    // A sound that keeps a range of its own does not move with the element.
+    [Test]
+    public void Split_VisualizerOfAnAnchoredSound_KeepsItsOffsetAndRange()
+        => WithRampSound(source =>
+        {
+            var range = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4));
+            SourceSound sound = RampSound(source);
+            sound.OffsetPosition.Value = MediaTime.FromSeconds(1);
+            sound.IsTimeAnchor.Value = true;
+            sound.TimeRange.Value = range;
+
+            AssertSplitKeepsTheSamples([Waveform(sound)], [1.2, 2, 3]);
+
+            var back = (SourceSound)BackObject<AudioWaveformDrawable>(Back()).Source.Value!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(back.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+                Assert.That(back.TimeRange.Value, Is.EqualTo(range));
+            });
+        });
+
+    // Without a controller, a split has nothing to move in an anchored sound anyway. Under one it leaves the sound too,
+    // as it leaves an anchored drawable.
+    [Test]
+    public void Split_VisualizerOfAnAnchoredSoundUnderATimeController_LeavesItsOffset()
+    {
+        PutSceneInAProject();
+        var range = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4));
+        var sound = new SourceSound
+        {
+            OffsetPosition = { Value = MediaTime.FromSeconds(1) },
+            IsTimeAnchor = { Value = true },
+            TimeRange = { Value = range },
+        };
+        Element element = AddElement(range.Start, range.Duration, Waveform(sound));
+        element.AddObject(new DrawableTimeController { Speed = { Value = 200f } });
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(6));
+
+        var back = (SourceSound)BackObject<AudioWaveformDrawable>(Back()).Source.Value!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(back.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(back.TimeRange.Value, Is.EqualTo(range));
+        });
+    }
+
+    [Test]
+    public void Split_VisualizerWithoutASound_LeavesItWithoutOne()
+    {
+        PutSceneInAProject();
+        Element element = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4), Waveform(null));
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(6));
+
+        Assert.That(BackObject<AudioWaveformDrawable>(Back()).Source.Value, Is.Null);
+    }
+
+    // A disabled visualizer or sound composes nothing to compare, so only the offset shows where it goes on: at 2 s, as
+    // when it is enabled.
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    public void Split_DisabledVisualizerOrSound_MovesTheSoundAsAnEnabledOne(bool visualizerEnabled, bool soundEnabled)
+    {
+        PutSceneInAProject();
+        var sound = new SourceSound { Speed = { Value = 200f }, IsEnabled = { Value = soundEnabled } };
+        var visualizer = Waveform(sound);
+        visualizer.IsEnabled.Value = visualizerEnabled;
+        Element element = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4), visualizer);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(6));
+
+        Assert.That(BackObject<AudioWaveformDrawable>(Back()).Source.Value!.OffsetPosition.Value,
+            Is.EqualTo(MediaTime.FromSeconds(2)));
+    }
+
+    // Only a split follows the sound a visualizer holds. Slip, roll and resize treat the visualizer as before, so its
+    // sound stays where it is and gives the element no original length.
+    [Test]
+    public void SlipRollAndResize_OfAVisualizerAlone_LeaveItsSoundAsItIs()
+        => WithRampSound(source =>
+        {
+            SourceSound sound = RampSound(source);
+            Element front = AddElement(MediaTime.Zero, MediaTime.FromSeconds(1), new RectShape());
+            Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(3), Waveform(sound));
+            var slip = new ElementSlipService(_harness.History, decoders: _decoders);
+            var resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders);
+
+            Assert.That(SlippableMedia.HasOriginalDuration(element, _decoders), Is.False);
+            Assert.That(SlippableMedia.GetOriginalDuration(element, _decoders), Is.Null);
+            Assert.That(slip.Slip(_harness.Scene, [element], MediaTime.FromSeconds(1)), Is.False);
+            // Rolls the in point before the start of the sound, and resizes past its twelve seconds.
+            Assert.That(
+                resize.Roll(_harness.Scene, [new ElementTrimPair(front, element)], MediaTime.FromSeconds(-0.5)), Is.True);
+            resize.Resize(_harness.Scene,
+                [new ElementResizeRequest(element, element.Start.Value, MediaTime.FromSeconds(20), 0)]);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(element.Range,
+                    Is.EqualTo(new TimeRange(MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(20))));
+                Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
+            });
+        });
 }
 
 // Stands in for an extension's source: Sound supplies the offset and speed, and the type adds only its length.

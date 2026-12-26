@@ -2,6 +2,7 @@
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics;
+using Beutl.Graphics.AudioVisualizers;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 
@@ -17,6 +18,7 @@ internal static partial class SlippableMedia
         private readonly IReadOnlySet<Element>? _timingPeers;
         private readonly bool _ignoreLoops;
         private readonly bool _forResize;
+        private readonly bool _forSplit;
         private readonly IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? _timingRoles;
         private readonly IReadOnlySet<DrawableTimeController>? _reenabledControllers;
         private readonly Dictionary<ITimeMappedSource, MediaTime?> _sourceDurations;
@@ -33,7 +35,7 @@ internal static partial class SlippableMedia
         public TargetCollector(Element element, DecoderRegistry decoders, IReadOnlySet<Element>? timingPeers, bool ignoreLoops,
             IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles,
             IReadOnlySet<DrawableTimeController>? reenabledControllers = null, Dictionary<ITimeMappedSource, MediaTime?>? sourceDurations = null,
-            bool forResize = false, SplitBatch? batch = null)
+            bool forResize = false, SplitBatch? batch = null, bool forSplit = false)
         {
             _element = element;
             _decoders = decoders;
@@ -41,6 +43,7 @@ internal static partial class SlippableMedia
             _timingPeers = timingPeers;
             _ignoreLoops = ignoreLoops;
             _forResize = forResize;
+            _forSplit = forSplit;
             _timingRoles = timingRoles;
             _reenabledControllers = reenabledControllers;
             // Split copies hold the length of the source they were copied from. Reuse it only
@@ -77,7 +80,7 @@ internal static partial class SlippableMedia
                 for (int i = 0; i < _disabledFlowControllers.Count; i++)
                     if ((state & (1 << i)) != 0) enabled.Add(_disabledFlowControllers[i]);
                 var collector = new TargetCollector(_element, _decoders, _timingPeers, _ignoreLoops, _timingRoles, enabled, _sourceDurations,
-                    batch: _batch);
+                    batch: _batch, forSplit: _forSplit);
                 foreach (Target reenabled in collector.Collect())
                 {
                     Target[] owners = targetsByOffset[reenabled.Offset].ToArray();
@@ -256,6 +259,10 @@ internal static partial class SlippableMedia
                             new MediaTimeMapping(_element, obj, source.Speed ?? Property.CreateValue(100f), _controllers, sampleRate,
                                 duration, _timingPeers, _ignoreLoops, _timingRoles, portalInput), _element.Length.Value));
                     }
+                    break;
+                // Only a split: a visualizer's sound must not bound a slip, a trim or a resize.
+                case AudioVisualizerDrawable visualizer when _forSplit && ElementStructureService.OwnedSound(visualizer) is { } sound:
+                    CollectFrom(sound);
                     break;
                 case INestedInputs container:
                     foreach (EngineObject child in container.NestedInputs) CollectFrom(child);
