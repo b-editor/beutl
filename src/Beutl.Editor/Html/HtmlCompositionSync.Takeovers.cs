@@ -99,12 +99,19 @@ internal sealed partial class HtmlCompositionSync
             // and volume would replace what somebody else has made of the file.
             bool isLeftByItsPicture = own is null && _followers.GetValueOrDefault((item.ClipId, element.Id.Value))?.Picture == last.Element;
             DirtyKinds kinds = !isLeftByItsPicture && clip.Kind is HtmlClipKind.Video or HtmlClipKind.Audio ? DirtyKinds.Media : DirtyKinds.None;
-            if (!SameTime(element.Start.Value, last.Start))
+            // The file as it was last read or written tells where such a sound was: the place of the clip is older where a lock kept the picture from it.
+            (MediaTime start, MediaTime length) = (last.Start, last.Length);
+            if (isLeftByItsPicture && FindFollowed(placement, item.ClipId) is { } followed)
+            {
+                (start, length) = (followed.Start, followed.LengthIsGuess ? length : followed.Length);
+            }
+
+            if (!SameTime(element.Start.Value, start))
             {
                 kinds |= DirtyKinds.Start;
             }
 
-            if (!SameTime(element.Length.Value, last.Length))
+            if (!SameTime(element.Length.Value, length))
             {
                 kinds |= DirtyKinds.Length;
             }
@@ -113,6 +120,19 @@ internal sealed partial class HtmlCompositionSync
             if (own is not null && last.Lane is { } lane && element.ZIndex.Value - pageLayer != lane)
             {
                 kinds |= DirtyKinds.Layer;
+            }
+
+            if (isLeftByItsPicture)
+            {
+                // Whether it had been put away from that picture, which undo brings back without it then.
+                if (kinds != DirtyKinds.None)
+                {
+                    placement.PutAway[item.ClipId] = element.Id.Value;
+                }
+                else
+                {
+                    placement.PutAway.Remove(item.ClipId);
+                }
             }
 
             takeovers.Add((item.ClipId, element.Id.Value));
@@ -129,6 +149,13 @@ internal sealed partial class HtmlCompositionSync
     private static Element? FindSound(HtmlClipInfo clip, List<HtmlCompositionElements.TiedElement> tied)
         => clip.HasAudio
             ? tied.FirstOrDefault(t => t.ClipId == clip.Id && t.Content == HtmlElementContent.Sound && !t.IsOfAnotherPiece)?.Element
+            : null;
+
+    // Where the file had a clip when it was last read or written, or null before that.
+    private HtmlPlannedElement? FindFollowed(Placement placement, string clipId)
+        => placement.LastText is { } text
+            ? HtmlCompositionPlanner.Plan(placement.Path, text, GetMediaLength).Elements
+                .FirstOrDefault(item => item.ClipId == clipId && item.Role == HtmlElementRole.Clip)
             : null;
 
     // Remembers what the file said of the clips before it was written for the elements that have taken them over. An element that comes back has taken its
@@ -188,6 +215,12 @@ internal sealed partial class HtmlCompositionSync
             }
 
             clipElement = element;
+            // With its picture back, the sound follows the file again from the next reading on.
+            if (element is not null)
+            {
+                placement.PutAway.Remove(item.ClipId);
+            }
+
             // The sound of a video stands for the clip where the picture was deleted.
             Element? standing = element ?? FindSound(item.Clip!, tied);
             ClipPlace? last = before?.GetValueOrDefault(item.ClipId);
@@ -207,7 +240,7 @@ internal sealed partial class HtmlCompositionSync
             }
             else
             {
-                places[item.ClipId] = last with { Picture = picture };
+                places[item.ClipId] = last;
             }
         }
 

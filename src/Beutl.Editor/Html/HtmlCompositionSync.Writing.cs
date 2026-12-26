@@ -542,8 +542,7 @@ internal sealed partial class HtmlCompositionSync
             if (clip.Kind != HtmlClipKind.Audio)
             {
                 (double Start, double End) file = ToSeconds(new TimeRange(item.Start, item.Length));
-                // Such a sound that the write does not move in time says nothing of when the picture plays.
-                (double Start, double End) now = element is null || (isSound && (kinds & DirtyKinds.Timing) == 0) ? file : ToSeconds(element.Range);
+                (double Start, double End) now = element is null ? file : ToSeconds(element.Range);
                 (double Start, double End) before = (kinds & DirtyKinds.Timing) != 0 ? file : now;
                 if (Edit(clip.Id).Start is null && starts[clip.Id] is { } start)
                 {

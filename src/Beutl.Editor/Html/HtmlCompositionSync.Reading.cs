@@ -478,10 +478,9 @@ internal sealed partial class HtmlCompositionSync
                 }
 
                 DirtyKinds pending = dirty.GetValueOrDefault(item.ClipId);
-                // A picture that takes the clip back from its sound, which undo asks for, leaves the sound where it was put while it stood for the clip.
-                if (item.Role == HtmlElementRole.Audio && pictures.TryGetValue(item.ClipId, out Element? holder)
-                    && _places.GetValueOrDefault(path)?.GetValueOrDefault(item.ClipId) is { } place
-                    && place.Element == existing.Element.Id.Value && place.Picture == holder.Id.Value)
+                // Undo brings a picture back without the sound that had been put away from it when it was deleted.
+                if (item.Role == HtmlElementRole.Audio && pictures.ContainsKey(item.ClipId)
+                    && placement.PutAway.GetValueOrDefault(item.ClipId) == existing.Element.Id.Value)
                 {
                     pending |= DirtyKinds.Timing;
                 }
@@ -786,7 +785,7 @@ internal sealed partial class HtmlCompositionSync
         ];
 
         var pictures = new Dictionary<string, Element>(StringComparer.Ordinal);
-        foreach (HtmlCompositionElements.TiedElement t in ordered.Where(t => t.Content != HtmlElementContent.Sound))
+        foreach (HtmlCompositionElements.TiedElement t in ordered.Where(IsPicture))
         {
             pictures.TryAdd(t.ClipId, t.Element);
         }
@@ -808,18 +807,52 @@ internal sealed partial class HtmlCompositionSync
             return FollowerOf(t)?.Picture is { } own && own == holder ? 0 : 1;
         }
 
-        // A sound belongs to the picture that it last followed the file with, also where that one has gone. One that nothing is remembered of belongs to the
-        // picture that follows the file when it starts with it or is where the file puts the clip, or a lock has kept it from the file.
         HtmlCompositionElements.TiedElement MarkAnotherPiece(HtmlCompositionElements.TiedElement t)
-            => IsOfVideo(t) && pictures.TryGetValue(t.ClipId, out Element? picture)
-               && (FollowerOf(t)?.Picture is { } own
-                   ? own != picture.Id.Value
-                   : !SameTime(t.Element.Start.Value, picture.Start.Value) && !AgreesWithFile(t, planned) && !deferred.ContainsKey(t.Element.Id.Value))
+            => IsOfVideo(t) && pictures.TryGetValue(t.ClipId, out Element? picture) && IsOfAnotherPiece(t, picture, tied, planned, deferred)
                 ? t with { IsOfAnotherPiece = true }
                 : t;
 
         return [.. ordered.OrderBy(RankOfSound).Select(MarkAnotherPiece)];
     }
+
+    // Whether the sound of a video belongs to another piece than the picture that follows the file, which is decided in this order:
+    // 1. It last followed the file with a picture. It belongs to this one if that was this one, or if that one is gone and this one starts with the sound and
+    //    plays the same part of the media. Otherwise it belongs to another.
+    // 2. Nothing says with which. It belongs to this one if it starts with it; if it has never followed the file and is where the file puts the clip; if a
+    //    lock keeps it from the file; or if a lock keeps this picture from the file and it starts with no other picture of the clip. Otherwise to another.
+    // Where the clip has no picture in the scene, there is nothing to ask.
+    private bool IsOfAnotherPiece(
+        HtmlCompositionElements.TiedElement sound,
+        Element picture,
+        List<HtmlCompositionElements.TiedElement> tied,
+        ILookup<string, HtmlPlannedElement> planned,
+        Dictionary<Guid, DeferredEdit> deferred)
+    {
+        bool StartsWith(Element other) => SameTime(sound.Element.Start.Value, other.Start.Value);
+        Follower? follower = _followers.GetValueOrDefault((sound.ClipId, sound.Element.Id.Value));
+        if (follower?.Picture is { } own)
+        {
+            return own != picture.Id.Value
+                   && (tied.Any(t => t.Element.Id.Value == own) || !StartsWith(picture) || !PlaysSamePart(sound.Element, picture));
+        }
+
+        return !StartsWith(picture)
+               && !(follower is null && AgreesWithFile(sound, planned))
+               && !deferred.ContainsKey(sound.Element.Id.Value)
+               && !(deferred.ContainsKey(picture.Id.Value)
+                    && !tied.Any(t => t.ClipId == sound.ClipId && IsPicture(t) && t.Element != picture && StartsWith(t.Element)));
+    }
+
+    // Whether the element draws a video. One of the kind that the clip was before, which a lock keeps in the scene, is no picture of it.
+    private static bool IsPicture(HtmlCompositionElements.TiedElement tied)
+        => tied.Content is HtmlElementContent.Video or HtmlElementContent.Drawn;
+
+    // Whether the sound plays the part of its media that the picture does, at the same speed.
+    private static bool PlaysSamePart(Element sound, Element picture)
+        => sound.Objects.OfType<Sound>().FirstOrDefault() is { } heard
+           && picture.Objects.OfType<SourceVideo>().FirstOrDefault() is { } seen
+           && SameTime(heard.OffsetPosition.Value, seen.OffsetPosition.Value)
+           && Math.Abs(heard.Speed.Value - seen.Speed.Value) < 0.001f;
 
     // Whether the element is where the file puts its clip. The page element is the person's once it is made, and its time says nothing.
     private static bool AgreesWithFile(HtmlCompositionElements.TiedElement tied, ILookup<string, HtmlPlannedElement> planned)

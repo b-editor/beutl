@@ -308,6 +308,11 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>The elements that undo has taken out of the scene since the file was written, and that have not come back, by id.</summary>
         public HashSet<Guid> Undone { get; } = [];
 
+        /// <summary>
+        /// The sound that had been put away from the picture of a video when that was deleted, by the id of the clip. Undo brings the picture back without it.
+        /// </summary>
+        public Dictionary<string, Guid> PutAway { get; } = new(StringComparer.Ordinal);
+
         /// <summary>The variables whose values were changed since the file was written, in the order they were changed.</summary>
         public List<DirtyVariable> DirtyVariables { get; } = [];
 
