@@ -10,11 +10,10 @@
              x:DataType="viewModel:GroupContentViewModel">
     <UserControl.Styles>
         <StyleInclude Source="PropertySectionStyles.axaml" />
-        <!--  Reaches a little past the text, so that the color of a row under the pointer has room around it.  -->
+        <!--  As wide as a field, with its color, name and eye on the lines of the fields below.  -->
         <Style Selector="Button.member">
             <Setter Property="Height" Value="32" />
-            <Setter Property="Margin" Value="-4,0" />
-            <Setter Property="Padding" Value="5,0,10,0" />
+            <Setter Property="Padding" Value="11,0,6,0" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -54,9 +53,10 @@
                         <Button Classes="member"
                                 Click="MemberClick"
                                 Theme="{StaticResource TransparentButton}">
-                            <Grid Margin="{Binding Depth.Value, Converter={x:Static local:GroupContentSection.Indent}}" ColumnDefinitions="Auto,*,Auto,Auto">
-                                <Border Width="10"
-                                        Height="10"
+                            <Grid Margin="{Binding Depth.Value, Converter={x:Static local:GroupContentSection.Indent}}" ColumnDefinitions="Auto,*,Auto">
+                                <Border x:Name="swatch"
+                                        Width="8"
+                                        Height="8"
                                         VerticalAlignment="Center"
                                         CornerRadius="3">
                                     <Border.Background>
@@ -70,19 +70,8 @@
                                            Classes.off="{Binding !IsEnabled.Value}"
                                            TextTrimming="CharacterEllipsis"
                                            TextWrapping="NoWrap"><Run Text="{Binding Name.Value, Mode=OneWay}" /><Run Text="{x:Static local:ElementHeadView.Gap}" /><Run FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding CountText.Value, Mode=OneWay}" /></TextBlock>
-                                <!--  Its click goes on to the row, which selects.  -->
-                                <Button Grid.Column="2"
-                                        Padding="0"
-                                        AutomationProperties.Name="{x:Static lang:Strings.Group_SelectElement}"
-                                        Classes="size-24x24"
-                                        FontSize="16"
-                                        Theme="{StaticResource TransparentButton}"
-                                        ToolTip.Tip="{x:Static lang:Strings.Group_SelectElement}">
-                                    <icons:FluentIcon Icon="CursorClick" />
-                                </Button>
                                 <!--  Below the button of the title.  -->
-                                <ToggleButton Grid.Column="3"
-                                              Margin="4,0,0,0"
+                                <ToggleButton Grid.Column="2"
                                               Padding="0"
                                               Classes="size-24x24"
                                               Click="VisibilityClick"
@@ -102,7 +91,7 @@
                     Click="MoreClick"
                     IsVisible="{Binding !!HiddenCount.Value}"
                     Theme="{StaticResource TransparentButton}">
-                <TextBlock Margin="18,0,0,0"
+                <TextBlock Margin="16,0,0,0"
                            Classes="note"
                            Text="{Binding HiddenCount.Value, StringFormat={x:Static lang:Strings.Group_ShowMore}}" />
             </Button>

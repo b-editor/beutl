@@ -16,6 +16,7 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
     private readonly List<PropertySectionViewModel> _sections;
     private readonly IProperty[] _ownInputs;
     private readonly Element? _element;
+    private bool _isDisposed;
 
     public ObjectFieldsViewModel(EngineObjectPropertyViewModel owner)
     {
@@ -61,6 +62,7 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
 
     public void Dispose()
     {
+        _isDisposed = true;
         foreach (IProperty property in _ownInputs) property.Edited -= OnOwnInputEdited;
         if (_element is not null) _element.Objects.CollectionChanged -= OnOwnInputEdited;
         Sections.Clear();
@@ -71,14 +73,14 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
         _contexts.Clear();
     }
 
-    private void OnOwnInputEdited(object? sender, EventArgs e) => UpdateSections();
-
-    // Whether the property can hold in the object itself what the object works on.
-    private bool IsOwnInput(IProperty property)
+    // The same change can have closed the panel of the object just before.
+    private void OnOwnInputEdited(object? sender, EventArgs e)
     {
-        Type type = property is IListProperty list ? list.ElementType : property.ValueType;
-        return _owner.Model is IFlowInputOperator input && (FlowInputDiagnostics.GetOutputKind(type) & input.RequiredInput) != 0;
+        if (!_isDisposed) UpdateSections();
     }
+
+    private bool IsOwnInput(IProperty property)
+        => _owner.Model is IFlowInputOperator input && FlowInputDiagnostics.IsOwnInput(input, property);
 
     // The elements in a group are what its object works on. A property for the same in the object itself has a field only
     // while it holds something, as older projects and agents leave it.

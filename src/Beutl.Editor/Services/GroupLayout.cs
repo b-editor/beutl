@@ -43,7 +43,10 @@ internal sealed class GroupLayout
     /// what the object of a group holds itself. Other edits of what an element shows leave the groups as they are.
     /// </summary>
     public static bool IsAffectedBy(object? sender)
-        => sender is Element or Scene or PortalObject || (sender is IListProperty list && list.GetOwnerObject() is IFlowInputOperator);
+        => sender is Element or Scene
+           || (sender is IProperty property
+               && (property.GetOwnerObject() is PortalObject
+                   || (property is IListProperty && property.GetOwnerObject() is IFlowInputOperator)));
 
     public static GroupLayout Create(Scene scene, GroupDrag? drag = null)
     {

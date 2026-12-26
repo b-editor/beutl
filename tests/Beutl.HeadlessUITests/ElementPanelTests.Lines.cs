@@ -349,7 +349,8 @@ public sealed partial class ElementPanelTests
             double[] from = [starts[0] + PropertyFieldPanel.GetIndent(control), starts[1]];
             (double start, double end)? text = control switch
             {
-                Avalonia.Controls.TextBlock { Text.Length: > 0 } block => (block.Padding.Left, block.Padding.Left + block.TextLayout.Width),
+                Avalonia.Controls.TextBlock block when (block.Text ?? block.Inlines?.Text) is { Length: > 0 }
+                    => (block.Padding.Left, block.Padding.Left + block.TextLayout.Width),
                 TextPresenter { Text.Length: > 0 } presenter => (0, presenter.TextLayout.Width),
                 _ => null,
             };
@@ -380,10 +381,11 @@ public sealed partial class ElementPanelTests
             => edges.Any(edge => offsets.Any(offset => Math.Abs(edge + offset - x) <= 0.61));
     }
 
-    // The tile of the head, one of several choices, the numbers of a field with more than one, which have tests of their own, and a
-    // number whose unit ends the line.
+    // The tile of the head, the text in the middle of a button, one of several choices, the numbers of a field with more than one,
+    // which have tests of their own, and a number whose unit ends the line.
     private static bool HasPlaceOfItsOwn(Control control)
         => control.Name == "tileIcon"
+           || control.FindAncestorOfType<Button>() is { Name: "ungroupButton" }
            || control.FindAncestorOfType<RadioButton>() is not null
            || control is TextPresenter && control.FindAncestorOfType<PropertyEditor>()?.UnitSymbol is not null
            || control.FindAncestorOfType<VectorEditorBase>() is { IsUniformValue: false } && control.Name != "PART_HeaderTextBlock";
