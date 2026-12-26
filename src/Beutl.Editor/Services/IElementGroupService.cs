@@ -26,6 +26,11 @@ internal interface IElementGroupService
     /// <returns>The elements they held, and what is left of the groups' own elements.</returns>
     IReadOnlyList<Element> Ungroup(Scene scene, IReadOnlyCollection<Element> elements);
 
+    /// <summary>
+    /// Moves the elements in time and into the group, on rows of their own below what is in it. They keep their order.
+    /// </summary>
+    bool PutInto(Scene scene, Element group, IReadOnlyCollection<Element> elements, MediaTime deltaStart);
+
     /// <summary>Lets the rows of the group end with its content.</summary>
     bool FitToContent(Scene scene, Element element);
 }

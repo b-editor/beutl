@@ -90,7 +90,7 @@ internal sealed class GroupLayout
         {
             members.AddRange(drag.Elements.Where(element =>
                 element != span.Group.Element && drag.GetPlace(element) is var place
-                && span.Holds(element, place.Layer, place.Range)));
+                && (drag.Target == span.Group.Element || span.Holds(element, place.Layer, place.Range))));
         }
 
         return members;
@@ -123,12 +123,14 @@ internal sealed class GroupLayout
         return outside;
     }
 
-    private static (double Start, double End)[] Subtract(TimeRange range, IEnumerable<TimeRange> covered)
+    // The parts of the range that nothing covers, from 0 at its start to 1 at its end.
+    internal static (double Start, double End)[] Subtract(TimeRange range, IEnumerable<TimeRange> covered)
     {
         var parts = new List<(double Start, double End)>();
         MediaTime time = range.Start;
         foreach (TimeRange cover in covered.OrderBy(cover => cover.Start))
         {
+            if (cover.Start >= range.End) break;
             if (cover.Start > time) Add(time, cover.Start);
             if (cover.End > time) time = cover.End;
         }

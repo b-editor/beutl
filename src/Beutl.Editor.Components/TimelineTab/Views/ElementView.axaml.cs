@@ -80,6 +80,7 @@ public sealed partial class ElementView : UserControl
             handle.AddHandler(PointerCaptureLostEvent, OnTransitionHandleCaptureLost);
         }
         InitializeMarkerStrip();
+        InitializeFolding();
         this.SubscribeDataContextChange<ElementViewModel>(OnDataContextAttached, OnDataContextDetached);
     }
 

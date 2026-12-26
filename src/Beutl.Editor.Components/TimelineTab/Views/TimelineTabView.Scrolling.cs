@@ -203,9 +203,11 @@ public sealed partial class TimelineTabView
         }
     }
 
-    // The vertical offset that shows the layer: the current one while the layer is in view, or else the layer's top.
+    // The vertical offset that shows the layer: the current one while the layer is in view, or else the layer's top. One that a
+    // folded group hides shows in the group's bar.
     private double OffsetYShowing(TimelineTabViewModel viewModel, int zindex)
     {
+        zindex = viewModel.Folding.GetShownRow(zindex);
         double top = ContentScroll.Offset.Y;
         int first = viewModel.ToLayerNumber(top);
         int last = viewModel.ToLayerNumber(top + ContentScroll.Viewport.Height);

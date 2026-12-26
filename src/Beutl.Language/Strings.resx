@@ -1175,6 +1175,21 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Group</value>
   </data>
+  <data name="Group_Fold" xml:space="preserve">
+    <value>Collapse</value>
+  </data>
+  <data name="Group_Unfold" xml:space="preserve">
+    <value>Expand</value>
+  </data>
+  <data name="Group_StartsEarlier" xml:space="preserve">
+    <value>The first {1} of “{0}” are outside the group.</value>
+  </data>
+  <data name="Group_LastsLonger" xml:space="preserve">
+    <value>The last {1} of “{0}” are outside the group.</value>
+  </data>
+  <data name="Group_NothingAppliesOutside" xml:space="preserve">
+    <value>The transform and the effects of the group do not apply outside its range.</value>
+  </data>
   <data name="AlignTime" xml:space="preserve">
     <value>Align</value>
   </data>

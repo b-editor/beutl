@@ -1,20 +1,30 @@
-﻿using Beutl.ProjectSystem;
+﻿using Beutl.Media;
+using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
 /// <summary>Makes room in a group for something new, right below what is in it.</summary>
 internal static class GroupRoom
 {
-    public static bool CanMake(Scene scene, GroupElement group)
-        => !scene.IsElementLocked(group.Element) && Plan(scene, group, 1) is not null;
+    public static bool CanMake(
+        Scene scene, GroupElement group, int rows = 1, IReadOnlySet<Element>? arriving = null,
+        IReadOnlyCollection<(int Row, TimeRange Range)>? times = null)
+        => !scene.IsElementLocked(group.Element) && Plan(scene, group, rows, arriving, times) is not null;
 
     /// <summary>
     /// Gives the group free rows below its content, for all of its time. Other elements there move down.
     /// </summary>
+    /// <param name="arriving">Elements of the scene that are for the rows, which leave where they are.</param>
+    /// <param name="times">
+    /// The times on the rows, counted from the first, that are needed too. What goes into a group can last longer than the
+    /// group.
+    /// </param>
     /// <returns>The first of the rows, or null when there can be none.</returns>
-    public static int? Make(Scene scene, GroupElement group, int rows)
+    public static int? Make(
+        Scene scene, GroupElement group, int rows, IReadOnlySet<Element>? arriving = null,
+        IReadOnlyCollection<(int Row, TimeRange Range)>? times = null)
     {
-        if (scene.IsElementLocked(group.Element) || Plan(scene, group, rows) is not { } plan) return null;
+        if (scene.IsElementLocked(group.Element) || Plan(scene, group, rows, arriving, times) is not { } plan) return null;
 
         plan.Insertion?.Apply();
         foreach (GroupElement holder in plan.Growing)
@@ -22,24 +32,60 @@ internal static class GroupRoom
         return plan.Row;
     }
 
-    // The group and those around it grow where they end above the rows. The rows are new ones when another element would
-    // end up in one of these groups with them, or when they are locked.
-    private static (int Row, SceneRowInsertion? Insertion, List<GroupElement> Growing)? Plan(Scene scene, GroupElement group, int rows)
+    /// <summary>
+    /// The rows that the elements take, in order. A group among them takes all of its rows, as far as the scene goes.
+    /// </summary>
+    public static int[] GetRows(Scene scene, IReadOnlyCollection<Element> elements)
     {
-        long end = group.GetContentEnd(group.GetMembers(scene));
+        int lastRow = scene.GetFirstFreeLayer() - 1;
+        var rows = new SortedSet<int>(elements.Select(element => element.ZIndex.Value));
+        foreach (Element element in elements)
+        {
+            if (GroupElement.Of(element) is not { } group) continue;
+            for (int row = group.Layer; row <= Math.Min(group.LastLayer, lastRow); row++) rows.Add(row);
+        }
+
+        return [.. rows];
+    }
+
+    /// <summary>
+    /// Ends the groups among the elements that were moved with the last of their rows. One can hold rows past the last one
+    /// there was, where other elements may be now.
+    /// </summary>
+    public static void CutSpareRows(IEnumerable<Element> elements, int last)
+    {
+        foreach (Element element in elements)
+        {
+            if (GroupElement.Of(element) is { CanResize: true } group && group.LastLayer > last)
+                group.Portal.Count.Value = last - group.Layer;
+        }
+    }
+
+    // The group and those around it grow where they end above the rows. The rows are new ones when another element would
+    // end up in one of these groups with them, or is there at one of the times, or when they are locked.
+    private static (int Row, SceneRowInsertion? Insertion, List<GroupElement> Growing)? Plan(
+        Scene scene, GroupElement group, int rows, IReadOnlySet<Element>? arriving,
+        IReadOnlyCollection<(int Row, TimeRange Range)>? times)
+    {
+        long end = group.GetContentEnd(group.GetMembers(scene).Where(member => arriving?.Contains(member) != true));
         if (end + rows >= int.MaxValue) return null;
 
         int row = (int)end + 1;
+        // What goes in can last into a locked group that comes after this one on the same rows.
+        if (times?.Any(time => scene.IsInLockedGroup(row + time.Row, time.Range)) == true) return null;
+
         List<GroupElement> growing = [];
         Collect(group);
         if (!growing.TrueForAll(holder => holder.CanResize)) return null;
 
         IEnumerable<GroupElement> holders = growing.Append(group);
         bool isFree = Enumerable.Range(row, rows).All(layer =>
-            !scene.IsLayerLocked(layer) && holders.All(holder => !scene.ElementIndex.Intersects(layer, holder.Element.Range)));
+                          !scene.IsLayerLocked(layer)
+                          && holders.All(holder => !scene.ElementIndex.Intersects(layer, holder.Element.Range, arriving)))
+                      && times?.Any(time => scene.ElementIndex.Intersects(row + time.Row, time.Range, arriving)) != true;
         if (isFree) return (row, null, growing);
 
-        var insertion = new SceneRowInsertion(scene, row, rows, new HashSet<Element>());
+        var insertion = new SceneRowInsertion(scene, row, rows, arriving ?? new HashSet<Element>());
         return insertion.CanApply ? (row, insertion, growing) : null;
 
         void Collect(GroupElement holder)

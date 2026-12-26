@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Beutl.Controls;
 using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -243,6 +244,18 @@ public sealed partial class TimelineTabView : UserControl
             })
             .DisposeWith(_disposables);
         vm.GroupChange.Subscribe(ShowGroupChange).DisposeWith(_disposables);
+        vm.RunFoldMotion = move =>
+        {
+            if (UiMotion.IsReduced(this)) move(1);
+            else UiMotion.Run(TimelinePanel, UiMotion.Normal, move);
+        };
+        Disposable.Create(() =>
+            {
+                UiMotion.Cancel(TimelinePanel);
+                vm.RunFoldMotion = null;
+                vm.EndFoldMotion();
+            })
+            .DisposeWith(_disposables);
         vm.Scale.Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
         vm.LayerHeightChanged.Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
 
@@ -271,7 +284,7 @@ public sealed partial class TimelineTabView : UserControl
                 {
                     if (ViewModel != vm || _scrollTask != scrolling) return;
                     UpdateElementViewport();
-                    if (FindElementView(element) is { } view) EditFlash.Run(view.border);
+                    if (FindElementView(vm.Folding.GetShown(element)) is { } view) EditFlash.Run(view.border);
                 }, DispatcherPriority.Background);
             })
             .DisposeWith(_disposables);
@@ -350,6 +363,7 @@ public sealed partial class TimelineTabView : UserControl
     private void FlashSpan(TimelineTabViewModel viewModel, Beutl.Media.TimeRange range, int layer)
     {
         float scale = viewModel.Options.Value.Scale;
+        layer = viewModel.Folding.GetShownRow(layer);
         var target = new Border
         {
             IsHitTestVisible = false,

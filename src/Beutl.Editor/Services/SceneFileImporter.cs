@@ -38,7 +38,7 @@ internal sealed class SceneFileImporter(
         int layer,
         Point? position = null,
         Func<IReadOnlyList<CaptionTemplate>, Task<CaptionTemplate?>>? chooseCaptionTemplate = null,
-        bool joinsGroups = false,
+        Func<ElementDescription, ElementDescription>? place = null,
         CancellationToken cancellationToken = default)
     {
         if (files.Count == 0) return null;
@@ -75,7 +75,7 @@ internal sealed class SceneFileImporter(
             descriptions.Add(new ElementDescription(start, s_defaultLength, layer, new ElementSource.File(ordered[0]), Position: position));
         }
 
-        if (joinsGroups) descriptions = [.. descriptions.Select(description => description with { JoinsGroups = true })];
+        if (place is not null) descriptions = [.. descriptions.Select(place)];
         int firstCaptionIndex = descriptions.Count;
         IReadOnlyList<string> skippedCues = captionTemplate is null ? []
             : await CaptionFileImport.AppendDescriptionsAsync(

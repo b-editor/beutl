@@ -12,6 +12,7 @@
              xmlns:vm="using:Beutl.Editor.Components.TimelineTab.ViewModels"
              Height="{CompiledBinding Timeline.LayerRowHeight.Value}"
              Margin="{Binding Margin.Value}"
+             IsVisible="{Binding !LayerHeader.Value.IsHidden.Value, FallbackValue=True}"
              HorizontalAlignment="Stretch"
              VerticalAlignment="Top"
              d:DesignHeight="450"

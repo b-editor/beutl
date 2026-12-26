@@ -31,7 +31,7 @@ internal static class SceneFileDrop
         TimelineTabViewModel? timeline,
         Point? position = null,
         StorageDragData? storage = null,
-        bool joinsGroups = false)
+        Func<ElementDescription, ElementDescription>? place = null)
     {
         var notifications = editor.GetRequiredService<INotificationService>();
         try
@@ -48,7 +48,7 @@ internal static class SceneFileDrop
             var importer = editor.GetRequiredService<SceneFileImporter>();
             SceneFileImportResult? result = await importer.AddAsync(
                 scene, import?.Paths ?? files, start, layer, position,
-                templates => captionChooser.ChooseAsync(target, templates), joinsGroups);
+                templates => captionChooser.ChooseAsync(target, templates), place);
             if (result is null) return;
 
             if (!result.AddResult.IsSuccess)

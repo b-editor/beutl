@@ -815,8 +815,10 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
     // Selects the elements in range on the layers and no others. A pointer move changes few of them, so only those
     // that enter or leave the selection notify. An additive range keeps the elements it started with, so Shift
-    // extends the selection as it does in the graph editor.
-    internal void SelectRange(TimeRange range, int firstLayer, int lastLayer, IReadOnlyCollection<Element>? keep = null)
+    // extends the selection as it does in the graph editor. The bounds of a rectangle, in timeline pixels, leave out what
+    // it misses on the row of a folded group, where the elements beside the bar are on lines of their own.
+    internal void SelectRange(
+        TimeRange range, int firstLayer, int lastLayer, IReadOnlyCollection<Element>? keep = null, (double Top, double Bottom)? bounds = null)
     {
         using var candidates = new PooledList<Element>();
         SceneElementIndex index = Scene.ElementIndex;
@@ -828,9 +830,10 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         var entering = new HashSet<Element>(candidates.Count);
         foreach (Element element in candidates)
         {
-            if (range.Intersects(element.Range)) entering.Add(element);
+            if (range.Intersects(element.Range) && !_folding.Hides(element) && IsInBounds(element)) entering.Add(element);
         }
 
+        entering.UnionWith(_folding.FindTails(range, firstLayer, lastLayer).Where(IsInBounds));
         if (keep is not null)
         {
             foreach (Element element in keep)
@@ -840,6 +843,15 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         }
 
         ApplySelection(entering);
+
+        bool IsInBounds(Element element)
+        {
+            if (bounds is not { } shown || _folding.GetLines(_folding.GetShownRow(element)) == 0
+                || FindViewModelFor(element) is not { } clip) return true;
+
+            double top = clip.GetTop();
+            return top < shown.Bottom && top + clip.GetHeight() > shown.Top;
+        }
     }
 
     // The selection an additive range starts with, while its rectangle holds no clip.
@@ -956,9 +968,9 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
         MediaTime start = anchor.Start.Value < target.Start.Value ? anchor.Start.Value : target.Start.Value;
         MediaTime end = anchor.Range.End > target.Range.End ? anchor.Range.End : target.Range.End;
-        int firstLayer = Math.Min(anchor.ZIndex.Value, target.ZIndex.Value);
-        int lastLayer = Math.Max(anchor.ZIndex.Value, target.ZIndex.Value);
-        SelectRange(TimeRange.FromRange(start, end), firstLayer, lastLayer,
+        int anchorLayer = _folding.GetShownRow(anchor);
+        int targetLayer = _folding.GetShownRow(target);
+        SelectRange(TimeRange.FromRange(start, end), Math.Min(anchorLayer, targetLayer), Math.Max(anchorLayer, targetLayer),
             additive ? _selection.SelectedElements.ToArray() : null);
         if (_selection.SelectedElements.Contains(target))
             _selection.Select(target);

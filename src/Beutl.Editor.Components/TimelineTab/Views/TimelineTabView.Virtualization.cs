@@ -86,6 +86,7 @@ public sealed partial class TimelineTabView
         if (entry.View is not { } view) return;
         TimelinePanel.Children.Remove(view);
         view.DataContext = null;
+        view.ClearValue(OpacityProperty);
         entry.View = null;
         // A bounded pool avoids rebuilding the XAML/context menus during ordinary scrolling.
         if (_recycledElementViews.Count < 256) _recycledElementViews.Push(view);
@@ -181,10 +182,15 @@ public sealed partial class TimelineTabView
 
         foreach (ViewportElement entry in _viewportElements)
         {
-            entry.ShowView = entry.Bounds.Intersects(viewport) || entry.View?.KeepRealized == true;
+            // One in a folded group shows only where it has time beside the group, or while it goes into the bar.
+            bool isTail = entry.Model.Tail.Value is not null;
+            bool isFolding = ViewModel.FoldMotion?.Clips.Contains(entry.Model.Model) == true
+                             && entry.Bounds.Width >= ElementViewModel.MinimumThumbnailWidth;
+            entry.ShowView = (!entry.Model.IsFoldedAway.Value || isFolding)
+                             && (entry.Bounds.Intersects(viewport) || entry.View?.KeepRealized == true);
             if (entry.ShowView) entry.Model.SetFlowInputWarning(ViewModel.GetFlowInputWarning(entry.Model.Model));
             entry.ShowDetails = entry.ShowView && (entry.Bounds.Width >= ElementViewModel.MinimumThumbnailWidth
-                || ReferenceEquals(entry, _activeCompactElement) || entry.View?.KeepRealized == true);
+                || isTail || ReferenceEquals(entry, _activeCompactElement) || entry.View?.KeepRealized == true);
             entry.ShowScope = entry.ScopeBounds.Height > 0 && entry.ScopeBounds.Intersects(viewport);
             if (!entry.ShowDetails) RecycleElement(entry);
             if (!entry.ShowView || entry.ShowDetails) entry.ClearRename();
@@ -215,6 +221,10 @@ public sealed partial class TimelineTabView
                     entry.View.ZIndex = entry.Model.IsSelected.Value ? 5 : 0;
                 }
                 entry.View.UseLayoutRounding = entry.Bounds.Width >= ElementViewModel.MinimumThumbnailWidth;
+                if (ViewModel.FoldMotion is { } motion && motion.Clips.Contains(entry.Model.Model))
+                    entry.View.Opacity = motion.Opacity;
+                else
+                    entry.View.ClearValue(OpacityProperty);
                 Place(entry.View, childIndex++);
             }
             else if (entry.ShowView)
@@ -270,7 +280,9 @@ public sealed partial class TimelineTabView
                 continue;
             }
 
-            Rect bounds = ViewModel!.GetElementBounds(element);
+            if (ViewModel!.Folding.Hides(element)) continue;
+
+            Rect bounds = ViewModel.GetElementBounds(element);
             if (!bounds.Intersects(viewport)) continue;
 
             if (used == _unrealizedClips.Count) _unrealizedClips.Add(new UnrealizedClip());
@@ -359,7 +371,7 @@ public sealed partial class TimelineTabView
             void Update()
             {
                 Bounds = new Rect(model.BorderMargin.Value.Left, model.Margin.Value.Top,
-                    Math.Max(0, model.Width.Value), model.Timeline.LayerRowHeight.Value);
+                    Math.Max(0, model.Width.Value), model.ViewHeight.Value);
                 ScopeBounds = new Rect(model.Scope.Margin.Value.Left, model.Scope.Margin.Value.Top,
                     Math.Max(0, model.Scope.Width.Value), Math.Max(0, model.Scope.Height.Value));
                 invalidate();
@@ -368,7 +380,8 @@ public sealed partial class TimelineTabView
             model.Margin.Subscribe(_ => Update()).DisposeWith(_subscriptions);
             model.BorderMargin.Subscribe(_ => Update()).DisposeWith(_subscriptions);
             model.Width.Subscribe(_ => Update()).DisposeWith(_subscriptions);
-            model.Timeline.LayerRowHeight.Skip(1).Subscribe(_ => Update()).DisposeWith(_subscriptions);
+            model.ViewHeight.Skip(1).Subscribe(_ => Update()).DisposeWith(_subscriptions);
+            model.IsFoldedAway.Skip(1).Subscribe(_ => invalidate()).DisposeWith(_subscriptions);
             model.Scope.Margin.Subscribe(_ => Update()).DisposeWith(_subscriptions);
             model.Scope.Width.Subscribe(_ => Update()).DisposeWith(_subscriptions);
             model.Scope.Height.Subscribe(_ => Update()).DisposeWith(_subscriptions);

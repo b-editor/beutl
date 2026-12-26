@@ -1175,6 +1175,21 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Raggruppa</value>
   </data>
+  <data name="Group_Fold" xml:space="preserve">
+    <value>Comprimi</value>
+  </data>
+  <data name="Group_Unfold" xml:space="preserve">
+    <value>Espandi</value>
+  </data>
+  <data name="Group_StartsEarlier" xml:space="preserve">
+    <value>I primi {1} di «{0}» sono fuori dal gruppo.</value>
+  </data>
+  <data name="Group_LastsLonger" xml:space="preserve">
+    <value>Gli ultimi {1} di «{0}» sono fuori dal gruppo.</value>
+  </data>
+  <data name="Group_NothingAppliesOutside" xml:space="preserve">
+    <value>La trasformazione e gli effetti del gruppo non si applicano al di fuori del suo intervallo.</value>
+  </data>
   <data name="AlignTime" xml:space="preserve">
     <value>Allinea</value>
   </data>

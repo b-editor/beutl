@@ -26,6 +26,8 @@ public sealed partial class TimelineTabViewModel : IToolLayoutState
         HashSet<Guid>? elementIds = null;
         ReadElementIds(json, nameof(ThumbnailsDisabledElements), ThumbnailsDisabledElements, ref elementIds);
         ReadElementIds(json, nameof(ThumbnailsEnabledElements), ThumbnailsEnabledElements, ref elementIds);
+        ReadElementIds(json, nameof(FoldedGroups), FoldedGroups, ref elementIds);
+        UpdateGroups();
 
         _logger.LogInformation("TimelineViewModel state read from JSON successfully.");
     }
@@ -172,6 +174,7 @@ public sealed partial class TimelineTabViewModel : IToolLayoutState
 
         json[nameof(ThumbnailsDisabledElements)] = WriteElementIds(ThumbnailsDisabledElements);
         json[nameof(ThumbnailsEnabledElements)] = WriteElementIds(ThumbnailsEnabledElements);
+        json[nameof(FoldedGroups)] = WriteElementIds(FoldedGroups);
 
         _logger.LogInformation("TimelineViewModel state written to JSON successfully.");
     }

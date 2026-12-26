@@ -15,6 +15,20 @@ namespace Beutl.UnitTests.Editor.Services;
 public class ObjectRegeneratorTests
 {
     [Test]
+    public void ACopyKnowsWhatItWasMadeFromUntilAsked()
+    {
+        var a = new Element();
+        var b = new Element();
+        ObjectRegenerator.Regenerate(a, out Element one);
+        ObjectRegenerator.Regenerate([a, b], out Element[] both);
+
+        Assert.That(new[] { one, both[0], both[1] }.Select(ObjectRegenerator.TakeSourceId),
+            Is.EqualTo(new Guid?[] { a.Id.Value, a.Id.Value, b.Id.Value }));
+        Assert.That(ObjectRegenerator.TakeSourceId(one), Is.Null);
+        Assert.That(ObjectRegenerator.TakeSourceId(a), Is.Null);
+    }
+
+    [Test]
     public void Regenerate_AssignsNewIdsToEmbeddedChildren()
     {
         // Element has a Uri, so the default ReadWrite mode would emit only a file

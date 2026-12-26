@@ -1175,6 +1175,21 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Grupuj</value>
   </data>
+  <data name="Group_Fold" xml:space="preserve">
+    <value>Zwiń</value>
+  </data>
+  <data name="Group_Unfold" xml:space="preserve">
+    <value>Rozwiń</value>
+  </data>
+  <data name="Group_StartsEarlier" xml:space="preserve">
+    <value>Początek „{0}” ({1}) jest poza grupą.</value>
+  </data>
+  <data name="Group_LastsLonger" xml:space="preserve">
+    <value>Koniec „{0}” ({1}) jest poza grupą.</value>
+  </data>
+  <data name="Group_NothingAppliesOutside" xml:space="preserve">
+    <value>Przekształcenie i efekty grupy nie działają poza jej zakresem.</value>
+  </data>
   <data name="AlignTime" xml:space="preserve">
     <value>Wyrównaj</value>
   </data>

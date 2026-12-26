@@ -74,7 +74,7 @@ public sealed partial class ElementView
             {
                 float scale = vm.Timeline.Options.Value.Scale;
                 vm.BorderMargin.Value = new Thickness(vm.Model.Start.Value.TimeToPixel(scale), 0, 0, 0);
-                vm.Margin.Value = new Thickness(0, vm.Timeline.CalculateLayerTop(vm.Model.ZIndex.Value), 0, 0);
+                vm.Margin.Value = new Thickness(0, vm.GetTop(), 0, 0);
                 vm.Width.Value = vm.Model.Length.Value.TimeToPixel(scale);
             }
             catch (Exception ex)
@@ -751,7 +751,7 @@ public sealed partial class ElementView
             {
                 ElementResizeContext ctx = contexts[i];
                 TimeRange range = GetGroupResizeRange(ctx, leftEdge, scale, rate, sharedEdge);
-                int zindex = ctx.ViewModel.Timeline.ToLayerNumber(ctx.ViewModel.Margin.Value, addHeaders);
+                int zindex = ctx.ViewModel.GetShownLayer(addHeaders);
                 requests[i] = new ElementResizeRequest(ctx.ViewModel.Model, range.Start, range.Duration, zindex);
             }
             return requests;

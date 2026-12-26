@@ -93,6 +93,7 @@ public sealed partial class ElementView
             }
             IReadOnlyList<ElementViewModel> relatedElements = _relatedElements;
             _relatedElements = [];
+            SetDragged(relatedElements, false);
             if (AssociatedObject?._timeline is { } timeline) RemoveGhosts(timeline);
             ForceRestoreVisualToModel(relatedElements);
             if (AssociatedObject is { ViewModel: { } viewModel })
@@ -115,6 +116,8 @@ public sealed partial class ElementView
             {
                 if (_isSlipDrag)
                     PrepareSlipPreview(viewModel, _slipTargets);
+                else
+                    SetDragged(_relatedElements, true);
                 return true;
             }
 
@@ -209,7 +212,7 @@ public sealed partial class ElementView
                     MediaTime modelStart = viewModel.BorderMargin.Value.Left.PixelToTime(scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
                     // A start within a tick of a frame, as one written by hand can be, counts from that frame.
                     MediaTime deltaStart = modelStart - MediaTimeJsonConverter.SnapToFrame(viewModel.Model.Start.Value, rate);
-                    int modelIndex = viewModel.Timeline.ToLayerNumber(viewModel.Margin.Value);
+                    int modelIndex = viewModel.GetShownLayer();
                     int deltaIndex = modelIndex - viewModel.Model.ZIndex.Value;
                     if (Math.Abs(deltaStart.Flicks) >= minFrame.Flicks || deltaIndex != 0)
                     {
@@ -221,6 +224,13 @@ public sealed partial class ElementView
             }
         }
 
+        // What shows beside the bar of a folded group stays as it is when the bar is dragged.
+        private static void SetDragged(IReadOnlyList<ElementViewModel> elements, bool dragged)
+        {
+            foreach (ElementViewModel element in elements)
+                element.IsDragged.Value = dragged && !elements.Any(other => other.Model == element.Tail.Value?.Group);
+        }
+
         private void EndGroupDrag() => (AssociatedObject?.DataContext as ElementViewModel)?.Timeline.EndGroupDrag();
 
         private void ShowMoveReadout(ElementView view, ElementViewModel viewModel, PointerEventArgs e, float scale, Rational rate)
@@ -230,7 +240,16 @@ public sealed partial class ElementView
             int deltaLayer = request.ZIndex - viewModel.Model.ZIndex.Value;
             MediaTime resultStart = anchor.Start.Value;
             int resultLayer = anchor.ZIndex.Value;
-            if (_relatedElements.Count == 1 && anchor == viewModel.Model)
+            Element[] elements = [.. _relatedElements.Select(item => item.Model)];
+            Element? foldedTarget = anchor == viewModel.Model
+                ? viewModel.Timeline.FindFoldedTarget(request.ZIndex, new TimeRange(request.NewStart, request.NewLength), elements)
+                : null;
+            if (foldedTarget is not null)
+            {
+                resultStart = request.NewStart;
+                resultLayer = request.ZIndex;
+            }
+            else if (_relatedElements.Count == 1 && anchor == viewModel.Model)
             {
                 if (!IsPlaceLocked(viewModel, request, out var placement) && placement is { } place)
                 {
@@ -240,13 +259,12 @@ public sealed partial class ElementView
             }
             else
             {
-                (resultStart, resultLayer) = ElementMoveService.PreviewMove(viewModel.Scene,
-                    _relatedElements.Select(item => item.Model).ToArray(), anchor,
+                (resultStart, resultLayer) = ElementMoveService.PreviewMove(viewModel.Scene, elements, anchor,
                     request.NewStart - viewModel.Model.Start.Value, deltaLayer);
             }
 
-            viewModel.Timeline.DragGroups([.. _relatedElements.Select(item => item.Model)], anchor,
-                resultStart - anchor.Start.Value, resultLayer - anchor.ZIndex.Value);
+            viewModel.Timeline.DragGroups(elements, anchor,
+                resultStart - anchor.Start.Value, resultLayer - anchor.ZIndex.Value, foldedTarget);
 
             string? layerName = viewModel.Timeline.LayerHeaders.ElementAtOrDefault(resultLayer)?.Name.Value;
             view.ShowDragReadout(e, resultStart - anchor.Start.Value, string.Format(Strings.TimelineDrag_StartLayer,
@@ -440,6 +458,7 @@ public sealed partial class ElementView
             _duplicateMode = false;
             IReadOnlyList<ElementViewModel> relatedElements = _relatedElements;
             _relatedElements = [];
+            SetDragged(relatedElements, false);
 
             if (AssociatedObject is not { ViewModel: { } viewModel, _timeline: { } timeline } view) return;
 
@@ -458,7 +477,7 @@ public sealed partial class ElementView
             Rational rate = viewModel.Scene.GetFrameRate();
             MediaTime newStart = viewModel.BorderMargin.Value.Left.PixelToTime(scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
             MediaTime deltaStart = newStart - viewModel.Model.Start.Value;
-            int newIndex = viewModel.Timeline.ToLayerNumber(viewModel.Margin.Value);
+            int newIndex = viewModel.GetShownLayer();
             int deltaIndex = newIndex - viewModel.Model.ZIndex.Value;
             // Selection modifiers can leave the pressed clip out of the participant list; it stays where it was.
             bool pressedMoves = relatedElements.Contains(viewModel);
@@ -472,6 +491,13 @@ public sealed partial class ElementView
                     "Alt+drag duplicate cancelled below threshold (deltaStart={DeltaStart}, deltaIndex={DeltaIndex}).",
                     deltaStart, deltaIndex);
                 ForceRestoreVisualToModel(relatedElements);
+                return;
+            }
+
+            if (!duplicate && pressedMoves
+                && viewModel.Timeline.FindFoldedTarget(newIndex, new TimeRange(newStart, viewModel.Model.Length.Value), elems) is { } group)
+            {
+                await PutIntoFoldedGroupAsync(viewModel, relatedElements, elems, group, deltaStart);
                 return;
             }
 
@@ -491,6 +517,23 @@ public sealed partial class ElementView
             if (elems.Length == 0) return;
 
             await CommitGroupMoveAsync(viewModel, relatedElements, elems, duplicate, deltaStart, deltaIndex);
+        }
+
+        // What is dropped on the bar of a folded group goes in it.
+        private static async Task PutIntoFoldedGroupAsync(
+            ElementViewModel viewModel, IReadOnlyList<ElementViewModel> relatedElements, Element[] elements, Element group, MediaTime deltaStart)
+        {
+            var animations = relatedElements
+                .Select(x => (ViewModel: x, Context: x.PrepareAnimation()))
+                .ToArray();
+            if (!viewModel.Timeline.EditorContext.GetRequiredService<IElementGroupService>().PutInto(viewModel.Scene, group, elements, deltaStart))
+            {
+                ForceRestoreVisualToModel(relatedElements);
+                return;
+            }
+
+            await AnimateToModelAsync(
+                animations, ex => s_logger.LogWarning(ex, "Animation failed after an element went into a group; snapping visuals to model."));
         }
 
         private static async Task CommitGroupMoveAsync(
@@ -546,26 +589,27 @@ public sealed partial class ElementView
             IReadOnlyList<ElementViewModel> related,
             TimelineTabView timeline)
         {
-            foreach (ElementViewModel vm in related)
+            foreach (ElementViewModel vm in related.Where(vm => !vm.IsFoldedAway.Value))
             {
                 float scale = vm.Timeline.Options.Value.Scale;
                 double left = vm.Model.Start.Value.TimeToPixel(scale);
-                double top = vm.Timeline.CalculateLayerTop(vm.Model.ZIndex.Value);
                 double width = vm.Model.Length.Value.TimeToPixel(scale);
-
-                var ghost = new Border
+                foreach ((double start, double end) in vm.Tail.Value?.Parts ?? [(0, 1)])
                 {
-                    Background = new ImmutableSolidColorBrush(vm.Color.Value),
-                    Opacity = 0.4,
-                    Width = width,
-                    Height = vm.Timeline.LayerRowHeight.Value,
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    VerticalAlignment = VerticalAlignment.Top,
-                    Margin = new Thickness(left, top, 0, 0),
-                    IsHitTestVisible = false,
-                };
-                timeline.TimelinePanel.Children.Add(ghost);
-                _ghosts.Add(ghost);
+                    var ghost = new Border
+                    {
+                        Background = new ImmutableSolidColorBrush(vm.Color.Value),
+                        Opacity = 0.4,
+                        Width = (end - start) * width,
+                        Height = vm.GetHeight(),
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Top,
+                        Margin = new Thickness(left + (start * width), vm.GetTop(), 0, 0),
+                        IsHitTestVisible = false,
+                    };
+                    timeline.TimelinePanel.Children.Add(ghost);
+                    _ghosts.Add(ghost);
+                }
             }
         }
 

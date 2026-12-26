@@ -1175,6 +1175,21 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Grupla</value>
   </data>
+  <data name="Group_Fold" xml:space="preserve">
+    <value>Daralt</value>
+  </data>
+  <data name="Group_Unfold" xml:space="preserve">
+    <value>Genişlet</value>
+  </data>
+  <data name="Group_StartsEarlier" xml:space="preserve">
+    <value>“{0}” öğesinin başındaki {1} grubun dışında.</value>
+  </data>
+  <data name="Group_LastsLonger" xml:space="preserve">
+    <value>“{0}” öğesinin sonundaki {1} grubun dışında.</value>
+  </data>
+  <data name="Group_NothingAppliesOutside" xml:space="preserve">
+    <value>Grubun dönüşümü ve efektleri aralığının dışında uygulanmaz.</value>
+  </data>
   <data name="AlignTime" xml:space="preserve">
     <value>Hizala</value>
   </data>

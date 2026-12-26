@@ -471,9 +471,10 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
     {
         int first = elements.Min(element => element.ZIndex.Value);
         int rows = elements.Max(element => element.ZIndex.Value) - first + 1;
+        (int Row, TimeRange Range)[] times = [.. elements.Select(element => (element.ZIndex.Value - first, element.Range))];
         if (scene.Children.FirstOrDefault(element => element.Id.Value == group) is not { } holder
             || GroupElement.Of(holder) is not { } found
-            || GroupRoom.Make(scene, found, rows) is not { } row)
+            || GroupRoom.Make(scene, found, rows, times: times) is not { } row)
         {
             throw new InvalidOperationException("The group that the elements are for is gone or cannot hold them.");
         }

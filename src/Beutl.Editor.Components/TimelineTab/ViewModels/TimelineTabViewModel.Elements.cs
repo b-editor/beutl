@@ -2,6 +2,7 @@
 using Beutl.Collections.Pooled;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Engine;
+using Beutl.Media;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings.Extensions;
@@ -28,7 +29,7 @@ public sealed partial class TimelineTabViewModel
 
         viewModel = new ElementViewModel(element, this);
         _elementsByModel.Add(element, viewModel);
-        viewModel.ShowGroups(_groupLayout);
+        viewModel.ShowGroups(_groupLayout, _folding);
         ElementRealized?.Invoke(viewModel);
         return viewModel;
     }
@@ -52,10 +53,13 @@ public sealed partial class TimelineTabViewModel
             index.Query(start, end, found, layer);
         }
 
+        // What shows beside the bar of a folded group follows the element's view model. Its own row can be far below.
+        foreach (Element element in _folding.FindTails(TimeRange.FromRange(start, end), firstLayer, lastLayer)) GetViewModelFor(element);
+
         bool leftOut = false;
         foreach (Element element in found)
         {
-            if (_elementsByModel.ContainsKey(element)) continue;
+            if (_folding.Hides(element) || _elementsByModel.ContainsKey(element)) continue;
 
             if (element.Length.Value.TimeToPixel(scale) >= ElementViewModel.MinimumThumbnailWidth)
                 GetViewModelFor(element);
@@ -66,9 +70,11 @@ public sealed partial class TimelineTabViewModel
         return leftOut;
     }
 
-    // Where an element without a view model is on the timeline, in pixels.
+    // Where an element without a view model is on the timeline, in pixels. One in a folded group is nowhere.
     internal Rect GetElementBounds(Element element)
     {
+        if (_folding.Hides(element)) return default;
+
         float scale = Options.Value.Scale;
         return new Rect(
             element.Start.Value.TimeToPixel(scale),
@@ -92,6 +98,7 @@ public sealed partial class TimelineTabViewModel
                 {
                     _logger.LogDebug("Element added {Id}.", item.Id.Value);
                     AddLayerHeaders(item.ZIndex.Value + 1);
+                    FoldCopy(item);
                     RealizeIfItHasAPortal(item);
                 },
                 item =>

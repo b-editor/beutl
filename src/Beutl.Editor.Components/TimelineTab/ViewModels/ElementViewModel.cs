@@ -94,8 +94,9 @@ public sealed partial class ElementViewModel : IDisposable
             .AddTo(_disposables)!;
 
         IObservable<int> zIndexSubject = element.ZIndex.GetObservable();
-        Margin = Timeline.GetTrackedLayerTopObservable(zIndexSubject)
-            .Select(item => new Thickness(0, item, 0, 0))
+        Margin = zIndexSubject.CombineLatest(Tail, ObserveTop)
+            .Switch()
+            .CombineLatest(FoldOffset, (top, offset) => new Thickness(0, top + offset, 0, 0))
             .ToReactiveProperty()
             .AddTo(_disposables);
 
@@ -544,7 +545,8 @@ public sealed partial class ElementViewModel : IDisposable
             .ToArray();
         var scope = Scope.PrepareAnimation();
 
-        Thickness newMargin = new(0, Timeline.CalculateLayerTop(layerNum), 0, 0);
+        Timeline.FlushGroups();
+        Thickness newMargin = new(0, Tail.Value is null ? Timeline.CalculateLayerTop(layerNum) : GetTop(), 0, 0);
 
         foreach (var (item, context) in inlines)
             item.AnimationRequest(context, newMargin, BorderMargin.Value);
@@ -558,7 +560,8 @@ public sealed partial class ElementViewModel : IDisposable
 
     public async Task AnimationRequest(PrepareAnimationContext context, CancellationToken cancellationToken = default)
     {
-        var margin = new Thickness(0, Timeline.CalculateLayerTop(Model.ZIndex.Value), 0, 0);
+        Timeline.FlushGroups();
+        var margin = new Thickness(0, GetTop(), 0, 0);
         var borderMargin = new Thickness(Model.Start.Value.TimeToPixel(Timeline.Options.Value.Scale), 0, 0, 0);
         double width = Model.Length.Value.TimeToPixel(Timeline.Options.Value.Scale);
 
@@ -604,8 +607,7 @@ public sealed partial class ElementViewModel : IDisposable
     internal ElementResizeRequest GetResizeRequest(bool ripple, bool leftEdge, float scale, Rational rate, bool addHeaders)
     {
         TimeRange range = GetResizeRange(ripple, leftEdge, scale, rate);
-        int layer = Timeline.ToLayerNumber(Margin.Value, addHeaders);
-        return new ElementResizeRequest(Model, range.Start, range.Duration, layer);
+        return new ElementResizeRequest(Model, range.Start, range.Duration, GetShownLayer(addHeaders));
     }
 
     public async Task SubmitViewModelChanges(bool ripple = false, bool leftEdge = false)
