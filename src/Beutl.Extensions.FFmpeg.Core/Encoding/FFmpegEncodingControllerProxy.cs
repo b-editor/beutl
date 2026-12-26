@@ -55,7 +55,9 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
     internal Func<FFmpegWorkerProcess> WorkerFactory { get; init; } = FFmpegWorkerProcess.CreateForEncoding;
 
     public override bool IsVideoEnabled
-        => Path.GetExtension(OutputFile).ToLowerInvariant() is not (".wav" or ".mp3");
+        => Path.GetExtension(OutputFile).ToLowerInvariant() is not (".wav" or ".mp3" or ".m4a");
+
+    public override bool IsAudioEnabled => !Path.GetExtension(OutputFile).Equals(".gif", StringComparison.OrdinalIgnoreCase);
 
     public override BitmapColorSpace? PreferredSdrFrameColorSpace => ResolvePreferredSdrColorSpace();
 

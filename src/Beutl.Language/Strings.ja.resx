@@ -435,20 +435,8 @@
   <data name="Output_WorkspaceBusy" xml:space="preserve">
     <value>別のワークスペース操作を実行中です。完了後に再試行してください。</value>
   </data>
-  <data name="Output_ProfileRunning" xml:space="preserve">
-    <value>このプロファイルは書き出し中です。完了を待つかキャンセルしてから削除してください。</value>
-  </data>
   <data name="Output_DestinationBusy" xml:space="preserve">
     <value>&quot;{0}&quot; は別の書き出しで書き込み中です。完了を待つか、タイトルバーから停止してから開始してください。</value>
-  </data>
-  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
-    <value>チェックした {1} 個のプロファイルのうち {0} 個を書き出しました。</value>
-  </data>
-  <data name="Output_ExportCheckedFailed" xml:space="preserve">
-    <value>チェックした {1} 個のプロファイルのうち {0} 個を書き出しました。{2} 個は失敗しました。</value>
-  </data>
-  <data name="Output_ExportCheckedStopped" xml:space="preserve">
-    <value>チェックした {1} 個のプロファイルのうち {0} 個を書き出して停止しました。</value>
   </data>
   <data name="Output_DestinationMissing" xml:space="preserve">
     <value>「{0}」の保存先ファイルを選択してください。</value>
@@ -456,17 +444,8 @@
   <data name="Output_EncoderMissing" xml:space="preserve">
     <value>「{0}」のエンコーダーを選択してください。</value>
   </data>
-  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
-    <value>チェックしたプロファイルを書き出す ({0})</value>
-  </data>
   <data name="Output_StopExporting" xml:space="preserve">
     <value>書き出しを停止</value>
-  </data>
-  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
-    <value>現在のプロファイルの後で停止</value>
-  </data>
-  <data name="Output_ExportingProfile" xml:space="preserve">
-    <value>{1} 個中 {0} 個目を書き出し中: {2}</value>
   </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>書き出しを実行しています</value>
@@ -768,23 +747,8 @@
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>プロジェクトはまだありません。</value>
   </data>
-  <data name="AddOutputProfile" xml:space="preserve">
-    <value>プロファイルを追加</value>
-  </data>
-  <data name="Encode" xml:space="preserve">
-    <value>書き出す</value>
-  </data>
-  <data name="DestinationToSaveTo_Tip" xml:space="preserve">
-    <value>保存先を設定</value>
-  </data>
   <data name="DestinationToSaveTo" xml:space="preserve">
     <value>保存先</value>
-  </data>
-  <data name="Encoder_Tip" xml:space="preserve">
-    <value>エンコーダーを選択</value>
-  </data>
-  <data name="Encoder" xml:space="preserve">
-    <value>エンコーダー</value>
   </data>
   <data name="FrameSize" xml:space="preserve">
     <value>フレームサイズ</value>
@@ -829,7 +793,7 @@
     <value>音声</value>
   </data>
   <data name="MasterVolume" xml:space="preserve">
-    <value>マスター音量 (%)</value>
+    <value>マスター音量</value>
   </data>
   <data name="Off" xml:space="preserve">
     <value>オフ</value>
@@ -1692,15 +1656,6 @@
   <data name="Item" xml:space="preserve">
     <value>アイテム</value>
   </data>
-  <data name="Profiles" xml:space="preserve">
-    <value>プロファイル</value>
-  </data>
-  <data name="Presets" xml:space="preserve">
-    <value>プリセット</value>
-  </data>
-  <data name="Convert_to_preset" xml:space="preserve">
-    <value>プリセットに変換</value>
-  </data>
   <data name="Expression_Input" xml:space="preserve">
     <value>入力</value>
   </data>
@@ -2135,38 +2090,8 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="TemplateInvalidProperty" xml:space="preserve">
     <value>「{0}」にテンプレートを適用するには、置き換えるオブジェクトプロパティ、またはオブジェクトのリストと挿入位置を指定してください。</value>
   </data>
-  <data name="Preset_YouTube_1080p60" xml:space="preserve">
-    <value>YouTube 1080p 60fps</value>
-  </data>
-  <data name="Preset_YouTube_4K60" xml:space="preserve">
-    <value>YouTube 4K 60fps</value>
-  </data>
-  <data name="Preset_Twitter_1080p" xml:space="preserve">
-    <value>Twitter (X) 1080p (最長 2:20)</value>
-  </data>
-  <data name="Preset_Instagram_Reels" xml:space="preserve">
-    <value>Instagram リール 9:16 (最長 90 秒)</value>
-  </data>
-  <data name="Preset_Instagram_Feed" xml:space="preserve">
-    <value>Instagram フィード 1:1</value>
-  </data>
-  <data name="Preset_TikTok" xml:space="preserve">
-    <value>TikTok 縦動画 9:16</value>
-  </data>
-  <data name="Preset_Discord_8MB" xml:space="preserve">
-    <value>Discord 8MB 制限 (約 1 分)</value>
-  </data>
   <data name="Encoding" xml:space="preserve">
     <value>書き出し中...</value>
-  </data>
-  <data name="RemainingTime" xml:space="preserve">
-    <value>残り時間</value>
-  </data>
-  <data name="Frames" xml:space="preserve">
-    <value>フレーム</value>
-  </data>
-  <data name="FileSize" xml:space="preserve">
-    <value>サイズ</value>
   </data>
   <data name="EstimatedSize" xml:space="preserve">
     <value>推定サイズ</value>
@@ -4538,15 +4463,6 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="RenameSceneMenu" xml:space="preserve">
     <value>シーン名を変更…</value>
   </data>
-  <data name="Output_ProfilesUnreadable" xml:space="preserve">
-    <value>&quot;{0}&quot; の出力プロファイルを読み込めませんでした。ファイルを直してシーンを開き直すか、リセットするまで、プロファイルの変更は保存されません。リセットしても元のファイルはコピーとして残ります。</value>
-  </data>
-  <data name="Output_ProfilesReset" xml:space="preserve">
-    <value>出力プロファイルをリセットしました。読み込めなかったファイルは &quot;{0}&quot; として残しています。</value>
-  </data>
-  <data name="Output_ProfilesResetFailed" xml:space="preserve">
-    <value>&quot;{0}&quot; をリセットできませんでした: {1}</value>
-  </data>
   <data name="VersionControl_PruneLocalLfs" xml:space="preserve">
     <value>ローカルの Git LFS キャッシュを整理…</value>
   </data>
@@ -4678,5 +4594,71 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>名前のないマーカー</value>
+  </data>
+  <data name="Codec" xml:space="preserve">
+    <value>コーデック</value>
+  </data>
+  <data name="CodecProfile" xml:space="preserve">
+    <value>プロファイル</value>
+  </data>
+  <data name="JpegQuality" xml:space="preserve">
+    <value>JPEGの画質</value>
+  </data>
+  <data name="PixelFormat" xml:space="preserve">
+    <value>ピクセル形式</value>
+  </data>
+  <data name="SampleFormat" xml:space="preserve">
+    <value>サンプル形式</value>
+  </data>
+  <data name="BitDepth" xml:space="preserve">
+    <value>ビット深度</value>
+  </data>
+  <data name="BigEndian" xml:space="preserve">
+    <value>ビッグエンディアン</value>
+  </data>
+  <data name="FloatingPoint" xml:space="preserve">
+    <value>浮動小数点</value>
+  </data>
+  <data name="NonInterleaved" xml:space="preserve">
+    <value>非インターリーブ</value>
+  </data>
+  <data name="ColorTransfer" xml:space="preserve">
+    <value>伝達特性</value>
+  </data>
+  <data name="ColorPrimaries" xml:space="preserve">
+    <value>色域</value>
+  </data>
+  <data name="YCbCrMatrix" xml:space="preserve">
+    <value>YCbCrマトリックス</value>
+  </data>
+  <data name="ColorRange" xml:space="preserve">
+    <value>カラーレンジ</value>
+  </data>
+  <data name="ColorRange_Limited" xml:space="preserve">
+    <value>リミテッド</value>
+  </data>
+  <data name="ColorRange_Full" xml:space="preserve">
+    <value>フル</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>自動</value>
+  </data>
+  <data name="EncoderQuality" xml:space="preserve">
+    <value>エンコード品質</value>
+  </data>
+  <data name="EncoderQuality_Lowest" xml:space="preserve">
+    <value>最低</value>
+  </data>
+  <data name="EncoderQuality_Low" xml:space="preserve">
+    <value>低</value>
+  </data>
+  <data name="EncoderQuality_Standard" xml:space="preserve">
+    <value>標準</value>
+  </data>
+  <data name="EncoderQuality_High" xml:space="preserve">
+    <value>高</value>
+  </data>
+  <data name="EncoderQuality_Highest" xml:space="preserve">
+    <value>最高</value>
   </data>
 </root>

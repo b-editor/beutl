@@ -17,12 +17,25 @@ namespace Beutl.Editor.Components.SceneSettingsTab.Views;
 
 public partial class SceneSettingsTabView : UserControl
 {
+    // Of a time, and of a word with the arrow behind it.
+    private const double TimeWidth = 80;
+    private const double ChoiceWidth = 100;
+
     private readonly PropertyLinkSelectionAttachment _linkSelection;
     private readonly CompositeDisposable _disposables = [];
 
     public SceneSettingsTabView()
     {
         InitializeComponent();
+        PropertyFieldsPanel.SetSharedRow(FrameRateComboBox, new SharedRowField(Strings.FrameRate, ChoiceWidth));
+        PropertyFieldsPanel.SetSharedRow(StartInputTextBox, new SharedRowField(Strings.StartTime, TimeWidth, StartsPair: true));
+        PropertyFieldsPanel.SetSharedRow(DurationInputTextBox, new SharedRowField(Strings.DurationTime, TimeWidth));
+        PropertyFieldsPanel.SetSharedRow(channelsField, new SharedRowField(Strings.AudioChannels, ChoiceWidth));
+        PropertyFieldsPanel.SetSharedRow(ApplyButton, new SharedRowField(Strings.Apply, ValueWidth: 0));
+        PropertyFieldsPanel.SetSharedRow(RevertButton, new SharedRowField(Strings.DiscardChanges, ValueWidth: 0));
+        // They take a drag as the numbers of the property panel do, but none has a range to show.
+        countEditor.ShowsRange = sampleRateEditor.ShowsRange = masterVolumeEditor.ShowsRange = false;
+        InputsList.ItemsPanel = FieldLayout.Rows;
         _linkSelection = new PropertyLinkSelectionAttachment(this, linkSelectionPrompt, hasRows: false);
     }
 

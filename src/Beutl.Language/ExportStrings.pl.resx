@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve"><value>Eksport</value></data>
+  <data name="Queue" xml:space="preserve"><value>Kolejka</value></data>
+  <data name="Close" xml:space="preserve"><value>Zamknij</value></data>
+  <data name="Export" xml:space="preserve"><value>Eksportuj</value></data>
+  <data name="AddToQueue" xml:space="preserve"><value>Dodaj do kolejki</value></data>
+  <data name="ExportAll" xml:space="preserve"><value>Eksportuj wszystko</value></data>
+  <data name="StopAll" xml:space="preserve"><value>Zatrzymaj wszystko</value></data>
+  <data name="StopAfterCurrent" xml:space="preserve"><value>Zatrzymaj po bieżącym eksporcie</value></data>
+  <data name="Completed" xml:space="preserve"><value>Eksport zakończony</value></data>
+  <data name="Failed" xml:space="preserve"><value>Błąd eksportu</value></data>
+  <data name="FailedTitle" xml:space="preserve"><value>Eksport się nie powiódł</value></data>
+  <data name="PercentAndRemaining" xml:space="preserve"><value>{0} · pozostało {1}</value></data>
+  <data name="Remaining" xml:space="preserve"><value>Pozostało {0}</value></data>
+  <data name="Purpose_Vertical" xml:space="preserve"><value>Pionowe</value></data>
+  <data name="Purpose_Audio" xml:space="preserve"><value>Tylko dźwięk</value></data>
+  <data name="Purpose_Editing" xml:space="preserve"><value>Do montażu</value></data>
+  <data name="Purpose_Mp4_Tip" xml:space="preserve"><value>Odtwarza się na prawie każdym urządzeniu.</value></data>
+  <data name="Purpose_YouTube_Tip" xml:space="preserve"><value>Eksportuje z ustawieniami zalecanymi przez YouTube.</value></data>
+  <data name="Purpose_X_Tip" xml:space="preserve"><value>Eksportuje z ustawieniami zalecanymi przez X. Limit to 2:20.</value></data>
+  <data name="Purpose_Vertical_Tip" xml:space="preserve"><value>Na TikTok, Reels i Shorts.</value></data>
+  <data name="Purpose_Discord_Tip" xml:space="preserve"><value>Utrzymuje rozmiar pliku w granicach limitu.</value></data>
+  <data name="Purpose_Audio_Tip" xml:space="preserve"><value>Eksportuje dźwięk bez obrazu.</value></data>
+  <data name="Purpose_Gif_Tip" xml:space="preserve"><value>Obraz bez dźwięku odtwarzany w pętli.</value></data>
+  <data name="Purpose_Editing_Tip" xml:space="preserve"><value>ProRes o niewielkiej stracie jakości, do innych programów montażowych.</value></data>
+  <data name="FileName" xml:space="preserve"><value>Nazwa pliku</value></data>
+  <data name="Folder" xml:space="preserve"><value>Zapisz w</value></data>
+  <data name="FrameSize" xml:space="preserve"><value>Rozmiar klatki</value></data>
+  <data name="CustomSize" xml:space="preserve"><value>Rozmiar niestandardowy</value></data>
+  <data name="Quality" xml:space="preserve"><value>Jakość</value></data>
+  <data name="AspectRatio" xml:space="preserve"><value>Proporcje</value></data>
+  <data name="SizeAdjustment" xml:space="preserve"><value>Dopasowanie</value></data>
+  <data name="SizeLimit" xml:space="preserve"><value>Limit rozmiaru</value></data>
+  <data name="CustomSizeLimit" xml:space="preserve"><value>Limit niestandardowy</value></data>
+  <data name="Format" xml:space="preserve"><value>Format</value></data>
+  <data name="AudioQuality" xml:space="preserve"><value>Jakość dźwięku</value></data>
+  <data name="FrameRate" xml:space="preserve"><value>Liczba klatek/s</value></data>
+  <data name="Custom" xml:space="preserve"><value>Niestandardowy</value></data>
+  <data name="Low" xml:space="preserve"><value>Niska</value></data>
+  <data name="Standard" xml:space="preserve"><value>Standardowa</value></data>
+  <data name="High" xml:space="preserve"><value>Wysoka</value></data>
+  <data name="Highest" xml:space="preserve"><value>Najwyższa</value></data>
+  <data name="Crop" xml:space="preserve"><value>Przytnij</value></data>
+  <data name="ShowAll" xml:space="preserve"><value>Pokaż całość</value></data>
+  <data name="Small" xml:space="preserve"><value>Mały</value></data>
+  <data name="Medium" xml:space="preserve"><value>Średni</value></data>
+  <data name="Large" xml:space="preserve"><value>Duży</value></data>
+  <data name="Size_Same_Tip" xml:space="preserve"><value>{0}. Taki sam jak w scenie.</value></data>
+  <data name="Size_Larger_Tip" xml:space="preserve"><value>{0}. Większy niż w scenie.</value></data>
+  <data name="Size_Smaller_Tip" xml:space="preserve"><value>{0}. Mniejszy niż w scenie.</value></data>
+  <data name="Quality_Low_Tip" xml:space="preserve"><value>Mały plik do sprawdzenia lub wysłania.</value></data>
+  <data name="Quality_Standard_Tip" xml:space="preserve"><value>Do publikacji i przechowywania.</value></data>
+  <data name="Quality_High_Tip" xml:space="preserve"><value>Zachowuje jakość w ujęciach z dużą ilością ruchu.</value></data>
+  <data name="Quality_Highest_Tip" xml:space="preserve"><value>Prawie bez strat. Plik jest duży.</value></data>
+  <data name="Crop_Tip" xml:space="preserve"><value>Obcina to, co się nie mieści.</value></data>
+  <data name="ShowAll_Tip" xml:space="preserve"><value>Wypełnia resztę rozmytym obrazem.</value></data>
+  <data name="SizeLimit_Tip" xml:space="preserve"><value>Przepływność jest obliczana tak, aby plik zmieścił się w limicie.</value></data>
+  <data name="FrameRate_Same_Tip" xml:space="preserve"><value>Taka sama jak w scenie.</value></data>
+  <data name="Details" xml:space="preserve"><value>Szczegóły</value></data>
+  <data name="Video" xml:space="preserve"><value>Wideo</value></data>
+  <data name="Audio" xml:space="preserve"><value>Dźwięk</value></data>
+  <data name="Other" xml:space="preserve"><value>Inne</value></data>
+  <data name="Encoder" xml:space="preserve"><value>Koder</value></data>
+  <data name="Supersampling" xml:space="preserve"><value>Supersampling</value></data>
+  <data name="Reset" xml:space="preserve"><value>Resetuj</value></data>
+  <data name="EstimatedTime" xml:space="preserve"><value>Szacowany czas  {0}</value></data>
+  <data name="About" xml:space="preserve"><value>ok. {0}</value></data>
+  <data name="AtMost" xml:space="preserve"><value>maks. {0}</value></data>
+  <data name="Seconds" xml:space="preserve"><value>{0} s</value></data>
+  <data name="Minutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="MinutesAndSeconds" xml:space="preserve"><value>{0} min {1} s</value></data>
+  <data name="MissingMedia" xml:space="preserve"><value>Nie można rozpocząć eksportu. Brakujące multimedia: {0}.</value></data>
+  <data name="Relink" xml:space="preserve"><value>Połącz ponownie</value></data>
+  <data name="EmptyEnd" xml:space="preserve"><value>Końcówka zakresu jest pusta: {0}.</value></data>
+  <data name="ExcludeFromRange" xml:space="preserve"><value>Wyklucz</value></data>
+  <data name="SameName" xml:space="preserve"><value>Plik o tej nazwie już istnieje. Eksport go zastąpi.</value></data>
+  <data name="SameNameInQueue" xml:space="preserve"><value>W kolejce jest już eksport o tej nazwie. Ten go zastąpi.</value></data>
+  <data name="AddNumber" xml:space="preserve"><value>Dodaj numer</value></data>
+  <data name="NeedsFFmpeg" xml:space="preserve"><value>Ten eksport wymaga FFmpeg.</value></data>
+  <data name="Install" xml:space="preserve"><value>Zainstaluj</value></data>
+  <data name="Installing" xml:space="preserve"><value>Instalowanie…</value></data>
+  <data name="TooLongForX" xml:space="preserve"><value>X przyjmuje filmy o długości do 2:20.</value></data>
+  <data name="LowQualityForLength" xml:space="preserve"><value>Przy długości {0} jakość obrazu znacznie spada.</value></data>
+  <data name="LongGif" xml:space="preserve"><value>Im dłuższy GIF, tym większy plik.</value></data>
+  <data name="ShortenTo" xml:space="preserve"><value>Skróć do {0}</value></data>
+  <data name="FileNameInvalid" xml:space="preserve"><value>Wpisz nazwę pliku.</value></data>
+  <data name="SceneEmpty" xml:space="preserve"><value>Scena nie zawiera elementów.</value></data>
+  <data name="Waiting" xml:space="preserve"><value>Oczekuje</value></data>
+  <data name="Stopped" xml:space="preserve"><value>Zatrzymano</value></data>
+  <data name="Finishing" xml:space="preserve"><value>Kończenie…</value></data>
+  <data name="History" xml:space="preserve"><value>Historia</value></data>
+  <data name="RemoveFromQueue" xml:space="preserve"><value>Usuń z kolejki</value></data>
+  <data name="Stop" xml:space="preserve"><value>Zatrzymaj</value></data>
+  <data name="EditSettings" xml:space="preserve"><value>Edytuj ustawienia</value></data>
+  <data name="ExportAgain" xml:space="preserve"><value>Eksportuj ponownie</value></data>
+  <data name="Retry" xml:space="preserve"><value>Ponów</value></data>
+  <data name="EmptyQueue" xml:space="preserve"><value>Tutaj pojawiają się eksporty dodane do kolejki.</value></data>
+  <data name="Today" xml:space="preserve"><value>Dzisiaj {0}</value></data>
+  <data name="Yesterday" xml:space="preserve"><value>Wczoraj {0}</value></data>
+  <data name="OpenFolder" xml:space="preserve"><value>Otwórz folder</value></data>
+  <data name="CopyFile" xml:space="preserve"><value>Kopiuj plik</value></data>
+  <data name="OtherFormat" xml:space="preserve"><value>Inny format</value></data>
+  <data name="ShowQueue" xml:space="preserve"><value>Pokaż kolejkę</value></data>
+  <data name="ChangeFolder" xml:space="preserve"><value>Zmień folder</value></data>
+  <data name="Play" xml:space="preserve"><value>Odtwórz</value></data>
+  <data name="Preset" xml:space="preserve"><value>Ustawienie wstępne</value></data>
+  <data name="NoPreset" xml:space="preserve"><value>Brak</value></data>
+  <data name="SaveAsPreset" xml:space="preserve"><value>Zapisz jako ustawienie wstępne</value></data>
+  <data name="Stereo" xml:space="preserve"><value>Stereo</value></data>
+  <data name="Mono" xml:space="preserve"><value>Mono</value></data>
+  <data name="Channels" xml:space="preserve"><value>Kanały: {0}</value></data>
+  <data name="Colors256" xml:space="preserve"><value>256 kolorów</value></data>
+  <data name="SameAsScene" xml:space="preserve">
+    <value>Jak w scenie</value>
+  </data>
+  <data name="KeyframeInterval" xml:space="preserve">
+    <value>Klatki kluczowe co</value>
+  </data>
+  <data name="Bitrate" xml:space="preserve">
+    <value>Przepływność</value>
+  </data>
+  <data name="SampleRate" xml:space="preserve">
+    <value>Próbkowanie</value>
+  </data>
+  <data name="AudioChannels" xml:space="preserve">
+    <value>Kanały</value>
+  </data>
+  <data name="FrameUnit" xml:space="preserve">
+    <value>kl.</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>Automatycznie</value>
+  </data>
+  <data name="Surround" xml:space="preserve">
+    <value>Surround {0}</value>
+  </data>
+  <data name="Failure_Denied" xml:space="preserve">
+    <value>Beutl nie ma uprawnień do zapisu w tym folderze.</value>
+  </data>
+  <data name="Failure_NoFolder" xml:space="preserve">
+    <value>Folder nie istnieje.</value>
+  </data>
+  <data name="Failure_DiskFull" xml:space="preserve">
+    <value>Brakuje wolnego miejsca na plik.</value>
+  </data>
+  <data name="ShowDetails" xml:space="preserve">
+    <value>Pokaż szczegóły</value>
+  </data>
+  <data name="HideDetails" xml:space="preserve">
+    <value>Ukryj szczegóły</value>
+  </data>
+  <data name="ExportAllAgain" xml:space="preserve">
+    <value>Powtórz wszystkie</value>
+  </data>
+  <data name="WaitingAbout" xml:space="preserve">
+    <value>Oczekuje · {0}</value>
+  </data>
+  <data name="Color" xml:space="preserve">
+    <value>Kolor</value>
+  </data>
+  <data name="CustomColor" xml:space="preserve">
+    <value>Kolor niestandardowy</value>
+  </data>
+  <data name="PresetName" xml:space="preserve">
+    <value>Nazwa ustawienia</value>
+  </data>
+  <data name="SavePreset" xml:space="preserve">
+    <value>Zapisz</value>
+  </data>
+  <data name="DeletePreset" xml:space="preserve">
+    <value>Usuń ustawienie wstępne</value>
+  </data>
+  <data name="More" xml:space="preserve">
+    <value>Więcej działań</value>
+  </data>
+  <data name="Background" xml:space="preserve">
+    <value>Tło</value>
+  </data>
+  <data name="Opaque" xml:space="preserve">
+    <value>Nieprzezroczyste</value>
+  </data>
+  <data name="Transparent" xml:space="preserve">
+    <value>Przezroczyste</value>
+  </data>
+  <data name="Opaque_Tip" xml:space="preserve">
+    <value>Puste obszary są czarne.</value>
+  </data>
+  <data name="Transparent_Tip" xml:space="preserve">
+    <value>Puste obszary pozostają przezroczyste. Plik jest większy.</value>
+  </data>
+  <data name="Failure_AboveLimit" xml:space="preserve">
+    <value>Plik nie mieści się w limicie {0}. Skróć zakres.</value>
+  </data>
+  <data name="NoEncoder" xml:space="preserve">
+    <value>Żaden koder nie może zapisać tego formatu.</value>
+  </data>
+  <data name="NotEnoughSpace" xml:space="preserve">
+    <value>Może zabraknąć wolnego miejsca na plik. Plik zajmie ok. {0}, wolne miejsce: {1}.</value>
+  </data>
+  <data name="Others" xml:space="preserve">
+    <value>Inne eksporty</value>
+  </data>
+  <data name="Command" xml:space="preserve">
+    <value>Eksportuj…</value>
+  </data>
+  <data name="Command_Description" xml:space="preserve">
+    <value>Otwiera panel eksportu sceny.</value>
+  </data>
+  <data name="Separator" xml:space="preserve">
+    <value>·</value>
+  </data>
+  <data name="Queue_Unreadable" xml:space="preserve">
+    <value>Nie udało się odczytać kolejki eksportu z pliku „{0}”. Zmiany w kolejce nie będą zapisywane, dopóki plik nie zostanie naprawiony, a scena otwarta ponownie, lub dopóki nie zresetujesz kolejki. Po zresetowaniu plik zostanie zachowany jako kopia.</value>
+  </data>
+  <data name="Queue_Reset" xml:space="preserve">
+    <value>Kolejka eksportu została zresetowana. Plik, którego nie udało się odczytać, zachowano jako „{0}”.</value>
+  </data>
+  <data name="Queue_ResetFailed" xml:space="preserve">
+    <value>Nie udało się zresetować „{0}”: {1}</value>
+  </data>
+</root>

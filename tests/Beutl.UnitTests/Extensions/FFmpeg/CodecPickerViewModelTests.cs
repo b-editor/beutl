@@ -2,6 +2,7 @@
 using Beutl.Controls.PropertyEditors;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.Extensions.FFmpeg.PropertyEditors;
+using Beutl.Language;
 
 namespace Beutl.UnitTests.Extensions.FFmpeg;
 
@@ -48,7 +49,8 @@ public class CodecPickerViewModelTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(viewModel.Items.Select(i => i.DisplayName), Is.EqualTo(s_codecs.Select(c => c.LongName)));
+            // The first leaves it to the container.
+            Assert.That(viewModel.Items.Select(i => i.DisplayName), Is.EqualTo(s_codecs.Skip(1).Select(c => c.LongName).Prepend(Strings.Automatic)));
             Assert.That(viewModel.Items.Select(i => i.UserData), Is.EqualTo(s_codecs));
             Assert.That(viewModel.Items[2].Description, Is.EqualTo("libx264"));
             // The default codec has only one name to show.
@@ -72,6 +74,11 @@ public class CodecPickerViewModelTests
         viewModel.SearchText.Value = "prores";
 
         Assert.That(Names(viewModel), Is.EqualTo(new[] { "prores_ks" }));
+
+        // The one that is left to the container, by the name that shows.
+        viewModel.SearchText.Value = Strings.Automatic;
+
+        Assert.That(Codec(viewModel.SelectedItem.Value), Is.EqualTo(CodecRecord.Default));
     }
 
     [Test]

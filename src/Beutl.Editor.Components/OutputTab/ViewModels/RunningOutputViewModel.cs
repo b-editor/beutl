@@ -78,7 +78,7 @@ internal sealed class RunningOutputViewModel : IDisposable
 
         // The encoder may still be busy with a frame, so the click shows at once.
         _isStopping.Value = true;
-        Output.StopWithItsRun();
+        Output.Stop();
     }
 
     public void Dispose() => _disposables.Dispose();

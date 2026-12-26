@@ -1,16 +1,10 @@
-﻿using System.Collections.Specialized;
-using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
+﻿using System.Globalization;
 using System.Reactive.Linq;
 using System.Reflection;
 using System.Text.Json.Nodes;
-using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Beutl.Editor.Components.OutputTab;
-using Beutl.Editor.Components.OutputTab.ViewModels;
-using Beutl.Editor.Components.OutputTab.Views;
 using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.FFmpegIpc;
@@ -228,56 +222,7 @@ public class ExportTests
         Assert.That(output.SelectedEncoder.Value, Is.Null);
         Assert.That(output.SupersampleFactor.Value, Is.EqualTo(1));
         Assert.That(output.SupersampleFactors, Is.EqualTo(new[] { 1, 2, 4 }));
-        Assert.That(output.CanEncode.Value, Is.False);
     }
-
-    [AvaloniaTest]
-    [TestCase("en-US", "Media Files")]
-    [TestCase("ja-JP", "メディアファイル")]
-    public async Task OutputViewModel_picker_combines_normalizes_and_deduplicates_all_encoders(
-        string cultureName, string expectedName)
-    {
-        await TestReset.ResetShellAsync();
-        EditViewModel editor = await OpenEditorWithRectangle("exportpicker");
-        const int packageId = 274601;
-        CultureInfo previousCulture = CultureInfo.CurrentUICulture;
-        try
-        {
-            editor.ExtensionProvider.AddExtensions(packageId,
-            [
-                new PickerEncoderExtension(".mp4", "mkv", "*.mov", "clip-*.avi", ".wav"),
-                new OtherPickerEncoderExtension("MP4", ".MKV", "*.MOV", "webm", "mp3", "WAV")
-            ]);
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
-            using var output = new OutputViewModel(editor);
-
-            FilePickerFileType[] choices = output.GetFilePickerFileTypes();
-
-            Assert.That(choices, Has.Length.EqualTo(1));
-            Assert.Multiple(() =>
-            {
-                Assert.That(choices[0].Name, Is.EqualTo(expectedName));
-                Assert.That(choices[0].Patterns,
-                    Is.EquivalentTo(new[] { "*.mp4", "*.mkv", "*.mov", "clip-*.avi", "*.wav", "*.webm", "*.mp3" }));
-            });
-        }
-        finally
-        {
-            CultureInfo.CurrentUICulture = previousCulture;
-            editor.ExtensionProvider.RemoveExtensions(packageId);
-        }
-    }
-
-    private class PickerEncoderExtension(params string[] extensions) : ControllableEncodingExtension
-    {
-        public override IEnumerable<string> SupportExtensions() => extensions;
-
-        public override EncodingController CreateController(string file)
-            => throw new InvalidOperationException("This test only inspects picker options.");
-    }
-
-    private sealed class OtherPickerEncoderExtension(params string[] extensions)
-        : PickerEncoderExtension(extensions);
 
     [AvaloniaTest]
     public async Task OutputViewModel_flags_a_supersample_factor_that_exceeds_the_buffer_limit()
@@ -294,7 +239,6 @@ public class ExportTests
         output.SupersampleFactor.Value = 4;
         HeadlessTestHelpers.Settle();
         Assert.That(output.SupersampleWarning.Value, Is.Not.Null);
-        Assert.That(output.CanEncode.Value, Is.False);
         Exception? rejection = null;
         try
         {
@@ -323,8 +267,7 @@ public class ExportTests
         HeadlessTestHelpers.Settle();
 
         Assert.That(output.Encoders, Is.Empty);
-        Assert.That(output.CanEncode.Value, Is.False);
-        Assert.That(output.GetFilePickerFileTypes(), Is.Empty);
+        Assert.ThrowsAsync<InvalidOperationException>(() => output.RunAsync(CancellationToken.None));
     }
 
     [AvaloniaTest]
@@ -334,17 +277,18 @@ public class ExportTests
         TestGpu.RequireAnyDevice();
         EditViewModel editor = await OpenEditorWithRectangle("exportfailure");
 
-        using var output = new OutputViewModel(editor);
+        var output = new OutputViewModel(editor);
         output.DestinationFile.Value = Path.Combine(TestShell.NewWorkspace("exportfailure"), "out.mp4");
         output.SelectedEncoder.Value = ThrowingMp4EncoderExtension.Instance;
         HeadlessTestHelpers.Settle();
+        using var item = new OutputProfileItem(output, editor, TestShell.Editor.ActiveWorkspace.Value);
 
         using var notifications = new NotificationCapture(TestShell.Notifications);
         // A synchronous async assertion would block the UI continuations in RunAsync.
         Exception? failure = null;
         try
         {
-            await output.RunAsync(CancellationToken.None);
+            await StartOutput(item);
         }
         catch (Exception ex)
         {
@@ -353,7 +297,7 @@ public class ExportTests
         Assert.That(failure, Is.TypeOf<FFmpegWorkerException>());
 
         string expected = MessageStrings.FFmpegErrorInvalidData;
-        Assert.That(output.ProgressText.Value, Is.EqualTo(expected));
+        Assert.That(item.Result?.Error, Is.EqualTo(expected), "The entry keeps the translated message.");
         Assert.That(
             Messages(notifications, NotificationType.Error),
             Does.Contain(expected),
@@ -611,22 +555,17 @@ public class ExportTests
         });
     }
 
-    // Writes a file, reads a frame, which reports the progress, and writes another.
     private sealed class SizedSequenceEncoderExtension : ControllableEncodingExtension
     {
-        public Func<string>? ReadSize { get; set; }
-
-        public string? SizeAfterTheFirstFile { get; set; }
-
         public override IEnumerable<string> SupportExtensions()
         {
             yield return ".png";
         }
 
-        public override EncodingController CreateController(string file) => new SizedSequenceController(file, this);
+        public override EncodingController CreateController(string file) => new SizedSequenceController(file);
     }
 
-    private sealed class SizedSequenceController(string outputFile, SizedSequenceEncoderExtension owner) : EncodingController(outputFile)
+    private sealed class SizedSequenceController(string outputFile) : EncodingController(outputFile)
     {
         private string Frame(int index) => Path.Combine(
             Path.GetDirectoryName(OutputFile)!, $"{Path.GetFileNameWithoutExtension(OutputFile)}_{index}.png");
@@ -634,9 +573,6 @@ public class ExportTests
         public override VideoEncoderSettings VideoSettings { get; } = new();
 
         public override AudioEncoderSettings AudioSettings { get; } = new();
-
-        // Only frames report the progress then, and the first is read once a file is written.
-        public override bool IsAudioEnabled => false;
 
         public override IReadOnlyList<string> OutputFiles => [Frame(0), Frame(1)];
 
@@ -646,11 +582,6 @@ public class ExportTests
             CancellationToken cancellationToken)
         {
             await File.WriteAllBytesAsync(Frame(0), new byte[2048], cancellationToken);
-            using (await frameProvider.ReadNextFrame())
-            {
-            }
-
-            owner.SizeAfterTheFirstFile = owner.ReadSize?.Invoke();
             await File.WriteAllBytesAsync(Frame(1), new byte[2048], cancellationToken);
         }
     }
@@ -664,19 +595,19 @@ public class ExportTests
         EditViewModel editor = await OpenEditorWithRectangle("export-sequence-size");
         string folder = TestShell.NewWorkspace("export-sequence-size");
 
-        using var output = new OutputViewModel(editor);
+        var output = new OutputViewModel(editor);
         output.DestinationFile.Value = Path.Combine(folder, "frame.png");
-        var encoder = new SizedSequenceEncoderExtension { ReadSize = () => output.CurrentSize.Value };
-        output.SelectedEncoder.Value = encoder;
+        output.SelectedEncoder.Value = new SizedSequenceEncoderExtension();
         HeadlessTestHelpers.Settle();
+        using var item = new OutputProfileItem(output, editor, TestShell.Editor.ActiveWorkspace.Value);
 
         using var notifications = new NotificationCapture(TestShell.Notifications);
-        await output.RunAsync(CancellationToken.None);
+        await StartOutput(item).WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.Multiple(() =>
         {
-            Assert.That(encoder.SizeAfterTheFirstFile, Is.EqualTo($"{2.0:0.0} KB"), "while writing");
-            Assert.That(output.CurrentSize.Value, Is.EqualTo($"{4.0:0.0} KB"), "once published");
+            Assert.That(item.Result?.File, Is.EqualTo(Path.Combine(folder, "frame_0.png")));
+            Assert.That(item.Result?.Bytes, Is.EqualTo(4096));
         });
     }
 
@@ -772,7 +703,7 @@ public class ExportTests
             Assert.Multiple(() =>
             {
                 Assert.That(execution.IsCanceled, Is.True);
-                Assert.That(output.ProgressText.Value, Is.EqualTo(MessageStrings.Canceled));
+                Assert.That(item.Result?.End, Is.EqualTo(OutputEnd.Stopped));
                 Assert.That(item.IsRunning.Value, Is.False);
             });
             AssertWorkspaceMutationAvailable();
@@ -796,8 +727,15 @@ public class ExportTests
     public async Task OutputViewModel_preflight_cancellation_resets_completion_state()
     {
         await TestReset.ResetShellAsync();
+        TestGpu.RequireAnyDevice();
         EditViewModel editor = await OpenEditorWithRectangle("export-preflight-cancel");
         using var output = new OutputViewModel(editor);
+        output.DestinationFile.Value = Path.Combine(TestShell.NewWorkspace("export-preflight-cancel"), "frame.png");
+        output.SelectedEncoder.Value = new SequenceEncoderExtension();
+        HeadlessTestHelpers.Settle();
+        IOutputRunReport report = output;
+        await output.RunAsync(CancellationToken.None);
+        Assert.That(report.Written, Is.Not.Null);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
@@ -810,7 +748,7 @@ public class ExportTests
         {
         }
 
-        Assert.That(output.ProgressText.Value, Is.EqualTo(MessageStrings.Canceled));
+        Assert.That(report.Written, Is.Null);
     }
 
     [AvaloniaTest]
@@ -1094,8 +1032,8 @@ public class ExportTests
         }
     }
 
-    // Closing the scene or the Output tab leaves an export running. Opening it again must not let a second export
-    // write the same file; the run that still owns the file can be stopped from the title bar.
+    // Closing the scene leaves an export running. Opening it again must not let a second export write the same file; the
+    // run that still owns the file can still be stopped.
     [AvaloniaTest]
     public async Task A_restored_profile_cannot_start_while_its_destination_is_still_being_written()
     {
@@ -1107,24 +1045,27 @@ public class ExportTests
         var encoder = new HeldEncoder();
         TestShell.Extensions.AddExtensions(packageId, [encoder]);
         OutputProfileItem? first = null;
-        OutputTabViewModel? reopened = null;
+        OutputService? reopened = null;
         Task? execution = null;
         Task? refusedExecution = null;
         try
         {
-            using (var tab = new OutputTabViewModel(editor))
+            using (var service = new OutputService(editor))
             {
-                var output = (OutputViewModel)tab.Items.Single().Context;
+                service.RestoreItems();
+                first = service.Create(SceneOutputExtension.Instance)!;
+                service.Items.Add(first);
+                var output = (OutputViewModel)first.Context;
                 output.DestinationFile.Value = destination;
                 output.SelectedEncoder.Value = encoder;
-                tab.Save();
-                first = tab.Items.Single();
+                service.SaveItems();
                 Assert.That(first.TryStart(out execution), Is.True);
             }
 
             await encoder.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
             using var notifications = new NotificationCapture(TestShell.Notifications);
-            reopened = new OutputTabViewModel(editor);
+            reopened = new OutputService(editor);
+            reopened.RestoreItems();
             OutputProfileItem restored = reopened.Items.Single();
             var restoredOutput = (OutputViewModel)restored.Context;
 
@@ -1149,7 +1090,7 @@ public class ExportTests
             });
 
             HeadlessTestHelpers.Settle();
-            TestShell.MainViewModel.Status.RunningOutputs.Single().Stop();
+            TestShell.Editor.RunningOutputs.Value.Single().Stop();
             await Task.WhenAny(execution!).WaitAsync(TimeSpan.FromSeconds(10));
 
             Assert.Multiple(() =>
@@ -1163,14 +1104,14 @@ public class ExportTests
         {
             if (refusedExecution is { IsCompleted: false })
             {
-                ((IRunningOutput?)reopened?.Items.SingleOrDefault())?.StopWithItsRun();
+                ((IRunningOutput?)reopened?.Items.SingleOrDefault())?.Stop();
                 await Task.WhenAny(refusedExecution).WaitAsync(TimeSpan.FromSeconds(10));
             }
 
             reopened?.Dispose();
             if (execution is { IsCompleted: false })
             {
-                ((IRunningOutput?)first)?.StopWithItsRun();
+                ((IRunningOutput?)first)?.Stop();
                 await Task.WhenAny(execution).WaitAsync(TimeSpan.FromSeconds(10));
             }
 
@@ -1457,136 +1398,6 @@ public class ExportTests
     }
 
     [AvaloniaTest]
-    public async Task OutputTabViewModel_remove_item_refuses_active_execution()
-    {
-        await TestReset.ResetShellAsync();
-        EditViewModel editor = await OpenEditorWithRectangle("export-remove-active");
-        var viewModel = new OutputTabViewModel(editor);
-        var context = new TestOutputContext("export-remove-active.scene");
-        var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
-        viewModel.Items.Add(item);
-        viewModel.SelectedItem.Value = item;
-        Task execution = StartOutput(item);
-        using var notifications = new NotificationCapture(TestShell.Notifications);
-
-        try
-        {
-            await context.Started.WaitAsync(TimeSpan.FromSeconds(5));
-            viewModel.RemoveItem(item);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(viewModel.Items, Does.Contain(item));
-                Assert.That(viewModel.SelectedItem.Value, Is.SameAs(item));
-                Assert.That(context.DisposeCount, Is.Zero);
-                Assert.That(Messages(notifications, NotificationType.Warning), Does.Contain(Strings.Output_ProfileRunning));
-            });
-            AssertWorkspaceMutationBlocked();
-
-            context.Finish();
-            await execution.WaitAsync(TimeSpan.FromSeconds(5));
-            viewModel.RemoveItem(item);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(viewModel.Items, Does.Not.Contain(item));
-                Assert.That(context.DisposeCount, Is.EqualTo(1));
-            });
-            AssertWorkspaceMutationAvailable();
-        }
-        finally
-        {
-            context.Finish();
-            await execution.WaitAsync(TimeSpan.FromSeconds(5));
-            viewModel.Dispose();
-        }
-    }
-
-    [AvaloniaTest]
-    public async Task OutputTabViewModel_removes_and_reselects_before_plugin_disposal_failure()
-    {
-        await TestReset.ResetShellAsync();
-        EditViewModel editor = await OpenEditorWithRectangle("export-remove-dispose-failure");
-        var viewModel = new OutputTabViewModel(editor);
-        var expected = new InvalidOperationException("profile dispose failed");
-        var failingContext = new TestOutputContext("export-remove-dispose-failure.scene")
-        {
-            DisposeFailure = expected
-        };
-        var nextContext = new TestOutputContext("export-remove-dispose-next.scene");
-        var failingItem = new OutputProfileItem(failingContext, editor, TestShell.Editor.ActiveWorkspace.Value);
-        var nextItem = new OutputProfileItem(nextContext, editor, TestShell.Editor.ActiveWorkspace.Value);
-        viewModel.Items.Add(failingItem);
-        viewModel.Items.Add(nextItem);
-        viewModel.SelectedItem.Value = failingItem;
-        using var notifications = new NotificationCapture(TestShell.Notifications);
-
-        try
-        {
-            Assert.DoesNotThrow(() => viewModel.RemoveItem(failingItem));
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(viewModel.Items, Does.Not.Contain(failingItem));
-                Assert.That(viewModel.SelectedItem.Value, Is.SameAs(nextItem));
-                Assert.That(failingContext.DisposeCount, Is.EqualTo(1));
-                Assert.That(Messages(notifications, NotificationType.Error), Does.Contain(expected.Message));
-                Assert.Throws<ObjectDisposedException>(() => failingItem.TryStart(out _));
-            });
-        }
-        finally
-        {
-            nextItem.Dispose();
-            viewModel.Dispose();
-        }
-    }
-
-    [AvaloniaTest]
-    public async Task OutputTabViewModel_finishes_removal_when_a_collection_observer_throws()
-    {
-        await TestReset.ResetShellAsync();
-        EditViewModel editor = await OpenEditorWithRectangle("export-remove-observer-failure");
-        var viewModel = new OutputTabViewModel(editor);
-        var removedContext = new TestOutputContext("export-remove-observer-failure.scene");
-        var nextContext = new TestOutputContext("export-remove-observer-next.scene");
-        var removedItem = new OutputProfileItem(removedContext, editor, TestShell.Editor.ActiveWorkspace.Value);
-        var nextItem = new OutputProfileItem(nextContext, editor, TestShell.Editor.ActiveWorkspace.Value);
-        viewModel.Items.Add(removedItem);
-        viewModel.Items.Add(nextItem);
-        viewModel.SelectedItem.Value = removedItem;
-        var expected = new InvalidOperationException("collection observer failed");
-        NotifyCollectionChangedEventHandler observer = (_, args) =>
-        {
-            if (args.Action == NotifyCollectionChangedAction.Remove)
-            {
-                throw expected;
-            }
-        };
-        viewModel.Items.CollectionChanged += observer;
-
-        try
-        {
-            Assert.That(
-                Assert.Throws<InvalidOperationException>(() => viewModel.RemoveItem(removedItem)),
-                Is.SameAs(expected));
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(viewModel.Items, Does.Not.Contain(removedItem));
-                Assert.That(viewModel.SelectedItem.Value, Is.SameAs(nextItem));
-                Assert.That(removedContext.DisposeCount, Is.EqualTo(1));
-                Assert.Throws<ObjectDisposedException>(() => removedItem.TryStart(out _));
-            });
-        }
-        finally
-        {
-            viewModel.Items.CollectionChanged -= observer;
-            nextItem.Dispose();
-            viewModel.Dispose();
-        }
-    }
-
-    [AvaloniaTest]
     public async Task OutputProfileItem_dispose_and_completion_race_disposes_once()
     {
         await TestReset.ResetShellAsync();
@@ -1630,46 +1441,6 @@ public class ExportTests
 
         Assert.That(context.DisposeCount, Is.EqualTo(1));
         AssertWorkspaceMutationAvailable();
-    }
-
-    [AvaloniaTest]
-    public async Task OutputTab_creates_a_profile_scoped_control_and_controller()
-    {
-        await TestReset.ResetShellAsync();
-        EditViewModel editor = await OpenEditorWithRectangle("export-profile-controls");
-        var extension = new RecordingOutputExtension();
-        var firstContext = new TestOutputContext("export-profile-controls-first.scene")
-        {
-            Extension = extension
-        };
-        var secondContext = new TestOutputContext("export-profile-controls-second.scene")
-        {
-            Extension = extension
-        };
-        var firstItem = new OutputProfileItem(firstContext, editor, TestShell.Editor.ActiveWorkspace.Value);
-        var secondItem = new OutputProfileItem(secondContext, editor, TestShell.Editor.ActiveWorkspace.Value);
-        var outputTab = new OutputTabView();
-        ContentControl contentControl = outputTab.FindControl<ContentControl>("contentControl")!;
-
-        try
-        {
-            Control firstControl = contentControl.ContentTemplate!.Build(firstItem)!;
-            Control secondControl = contentControl.ContentTemplate.Build(secondItem)!;
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(firstControl, Is.Not.SameAs(secondControl));
-                Assert.That(firstControl.DataContext, Is.SameAs(firstContext));
-                Assert.That(secondControl.DataContext, Is.SameAs(secondContext));
-                Assert.That(extension.Contexts, Is.EqualTo(new[] { firstContext, secondContext }));
-                Assert.That(extension.Controllers, Is.EqualTo(new[] { firstItem, secondItem }));
-            });
-        }
-        finally
-        {
-            firstItem.Dispose();
-            secondItem.Dispose();
-        }
     }
 
     private static async Task AssertContextFailureReleasesLease(
@@ -1726,35 +1497,6 @@ public class ExportTests
     private static void AssertWorkspaceMutationAvailable()
     {
         Assert.That(CanBeginWorkspaceMutation(), Is.True);
-    }
-
-    private sealed class RecordingOutputExtension : OutputExtension
-    {
-        public List<IOutputContext> Contexts { get; } = [];
-
-        public List<IOutputExecutionController> Controllers { get; } = [];
-
-        public override bool TryCreateControl(
-            IEditorContext editorContext,
-            IOutputContext context,
-            IOutputExecutionController execution,
-            [NotNullWhen(true)] out Control? control)
-        {
-            Contexts.Add(context);
-            Controllers.Add(execution);
-            control = new Border();
-            return true;
-        }
-
-        public override bool TryCreateContext(
-            IEditorContext editorContext,
-            [NotNullWhen(true)] out IOutputContext? context)
-        {
-            context = null;
-            return false;
-        }
-
-        public override bool IsSupported(Type type) => true;
     }
 
     // A full FFmpeg export is not tested here: the GPL worker is not deployed to this output, and its IPC does

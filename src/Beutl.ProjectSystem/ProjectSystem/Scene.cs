@@ -407,8 +407,9 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     [Display(Name = nameof(Strings.DurationTime), ResourceType = typeof(Strings))]
     public IProperty<MediaTime> Duration { get; } = new ValueOnlyProperty<MediaTime>(MediaTime.Zero) { Coerce = static (_, value) => NotNegative(value) };
 
-    // The volume of everything in the scene together, in percent.
+    // The volume of everything in the scene together.
     [Display(Name = nameof(Strings.MasterVolume), ResourceType = typeof(Strings))]
+    [Unit(PropertyUnit.Percent)]
     public IProperty<float> MasterVolume { get; } = new ValueOnlyProperty<float>(100f) { Coerce = static (_, value) => value > 0 ? value : 0 };
 
     // What the mix is multiplied by.

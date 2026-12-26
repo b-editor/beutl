@@ -570,6 +570,33 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task The_menu_of_a_text_opens_the_expression_editor_below_the_field()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new TextBlock { Text = { Value = "words" } });
+        AssertOpensBelow(panel, panel.Field(((TextBlock)panel.Object).Text), "editExpressionItem");
+    }
+
+    [AvaloniaTest]
+    public async Task A_text_variable_of_a_page_is_renamed_below_its_field()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new HtmlClip { Variables = { new HtmlTextVariable { Name = { Value = "words" } } } });
+        await panel.RestAsync();
+        AssertOpensBelow(panel, panel.View.GetVisualDescendants().OfType<PropertyEditor>().Single(field => field.Header == "words"), "renameHtmlVariableItem");
+    }
+
+    // The button of a field is hidden while it has nothing to say, and no window opens at it then.
+    private static void AssertOpensBelow(Panel_ panel, PropertyEditor field, string command)
+    {
+        PropertyEditorMenu menu = field.GetVisualDescendants().OfType<PropertyEditorMenu>().Single();
+        Assert.That(menu.IsVisible, Is.False);
+
+        menu.FindMenuItem(command)!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+        HeadlessTestHelpers.Render(2);
+        Control window = panel.Window.OpenedPopups.Single().Child!;
+        Assert.That(window.PointToScreen(default).Y, Is.GreaterThanOrEqualTo(field.PointToScreen(new Point(0, field.Bounds.Height)).Y));
+    }
+
+    [AvaloniaTest]
     public async Task Every_property_is_one_page_further_and_can_be_searched()
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
@@ -827,8 +854,9 @@ public sealed partial class ElementPanelTests
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
         var shape = (RectShape)panel.Object;
         Animate(shape.Width, (1, 10), (1.4, 60));
+        // It starts with the movement: the preview draws the frame at 0 s, and a drawable that has not changed is not drawn again.
         var gate = new GatedDrawable();
-        await TestShell.AddElementAsync(panel.EditorContext, () => gate, MediaTime.Zero, MediaTime.FromSeconds(2), 1);
+        await TestShell.AddElementAsync(panel.EditorContext, () => gate, MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), 1);
         using var movement = new MovementViewModel(panel.Editor(shape.Width));
         var shown = new List<MediaTime>();
         using IDisposable subscription = panel.Clock.CurrentTime.Subscribe(shown.Add);

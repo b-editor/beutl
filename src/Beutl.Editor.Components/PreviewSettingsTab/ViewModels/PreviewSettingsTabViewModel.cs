@@ -44,6 +44,9 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
             new EnginePropertyAdapter<float>(config.OnionSkinNextOpacity, config));
 
         Guides = new PreviewGuideSettingsViewModel(config).DisposeWith(_disposables);
+        AddEditors(factory, GridProperties,
+            new EnginePropertyAdapter<int>(config.PreviewGuideGridColumns, config),
+            new EnginePropertyAdapter<int>(config.PreviewGuideGridRows, config));
 
         IsFrameCacheEnabled = SettingBinding.Bind(config.IsFrameCacheEnabled, _disposables);
         AddEditors(factory, FrameCacheProperties,
@@ -80,6 +83,8 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
 
     public PreviewGuideSettingsViewModel Guides { get; }
 
+    public CoreList<IPropertyEditorContext?> GridProperties { get; } = [];
+
     public ReactiveProperty<bool> IsFrameCacheEnabled { get; }
 
     public CoreList<IPropertyEditorContext?> FrameCacheProperties { get; } = [];
@@ -114,6 +119,7 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
     public void Dispose()
     {
         foreach (IPropertyEditorContext? context in OnionSkinProperties
+                     .Concat(GridProperties)
                      .Concat(FrameCacheProperties)
                      .Concat(NodeCacheProperties))
         {
@@ -121,6 +127,7 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
         }
 
         OnionSkinProperties.Clear();
+        GridProperties.Clear();
         FrameCacheProperties.Clear();
         NodeCacheProperties.Clear();
         _disposables.Dispose();

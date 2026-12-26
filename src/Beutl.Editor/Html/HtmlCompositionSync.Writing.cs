@@ -163,8 +163,8 @@ internal sealed partial class HtmlCompositionSync
             }
 
             // Undo and redo can go on with it for the elements that they bring back.
-            HtmlComposition composition = HtmlCompositionReader.Read(before, src => GetMediaLength(placement, src));
-            UpdateRaw(placement, composition, putBack.ToDictionary(id => id, _ => DirtyKinds.Layer | DirtyKinds.Media, StringComparer.Ordinal));
+            HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(placement.Path, before, GetMediaLength);
+            UpdateRaw(placement, plan, putBack.ToDictionary(id => id, _ => DirtyKinds.Layer | DirtyKinds.Media, StringComparer.Ordinal));
             if (placement.LastText is { } known)
             {
                 placement.LastText = PutTagsBack(placement, known).Text;
@@ -230,14 +230,15 @@ internal sealed partial class HtmlCompositionSync
         }
 
         // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
-        HtmlComposition composition = HtmlCompositionReader.Read(written.Text, src => GetMediaLength(placement, src));
-        UpdateRaw(placement, composition, written.Dirty);
-        UpdateZIndexes(placement, written.Plan.Composition, composition, written.Dirty, written.Following);
+        HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(placement.Path, written.Text, GetMediaLength);
+        UpdateRaw(placement, plan, written.Dirty);
+        UpdateZIndexes(placement, written.Plan.Composition, plan.Composition, written.Dirty, written.Following);
         if (!string.Equals(written.Text, known, StringComparison.Ordinal))
         {
             // The clips that follow a clip that was trimmed or moved follow it in the file, so they move in the scene as well. Where the elements
             // have not been brought to the file yet, more than that can be new to them, and this is a step.
-            ReconcileText(placement, written.Text, historyName: placement.LastText is null || placement.ReadAnyway ? ReloadName : null);
+            ReconcileText(placement, written.Text,
+                historyName: placement.LastText is null || placement.ReadAnyway ? ReloadName : null, beforeWrite: written.Plan);
         }
         else
         {
@@ -371,8 +372,9 @@ internal sealed partial class HtmlCompositionSync
                 HtmlClipEdit edit = Edit(id);
                 if (clip.Kind == HtmlClipKind.Video)
                 {
-                    // The picture is the element of the clip, and the sound that comes with it is another, which can be what was changed.
-                    Element? sound = tied.FirstOrDefault(t => t.ClipId == id && t.Content == HtmlElementContent.Sound && !ReferenceEquals(t.Element, element))?.Element;
+                    // The picture is the element of the clip, and the sound that comes with it is another, which can be what was changed. Where the picture
+                    // was deleted, the sound is the element of the clip, and both.
+                    Element? sound = tied.FirstOrDefault(t => t.ClipId == id && t.Content == HtmlElementContent.Sound && !t.IsOfAnotherPiece)?.Element;
                     edit = EditVideoMedia(edit, clip, element, sound, follows);
                 }
                 else
@@ -481,7 +483,7 @@ internal sealed partial class HtmlCompositionSync
         }
     }
 
-    // The elements that stand for the clips: the one that draws the clip, or the sound of an audio clip.
+    // The elements that stand for the clips: the one that draws the clip, or the sound of an audio clip, or of a video whose picture was deleted.
     private static Dictionary<string, HtmlCompositionElements.TiedElement> FindPrimaries(
         HtmlComposition composition, List<HtmlCompositionElements.TiedElement> tied)
     {
@@ -492,7 +494,7 @@ internal sealed partial class HtmlCompositionSync
                 .Where(t => t.ClipId == clip.Id && t.Content != HtmlElementContent.Page)
                 .OrderBy(t => t.Content == HtmlElementContent.Sound && clip.Kind != HtmlClipKind.Audio ? 1 : 0)
                 .FirstOrDefault();
-            if (match is not null && !(match.Content == HtmlElementContent.Sound && clip.Kind != HtmlClipKind.Audio))
+            if (match is not null && (match.Content != HtmlElementContent.Sound || clip.Kind == HtmlClipKind.Audio || clip.HasAudio))
             {
                 primaries[clip.Id] = match;
             }
@@ -522,9 +524,12 @@ internal sealed partial class HtmlCompositionSync
                 continue;
             }
 
-            Element? element = primaries.GetValueOrDefault(clip.Id)?.Element;
+            HtmlCompositionElements.TiedElement? primary = primaries.GetValueOrDefault(clip.Id);
+            // A sound that stands for its video is on a layer of its own, which is not the clip's: it moves the clip in time alone.
+            bool isSound = primary?.Content == HtmlElementContent.Sound && clip.Kind != HtmlClipKind.Audio;
+            Element? element = primary?.Element;
             DirtyKinds kinds = element is null ? DirtyKinds.None : dirty.GetValueOrDefault(clip.Id);
-            bool isMoved = kinds.HasFlag(DirtyKinds.Layer);
+            bool isMoved = !isSound && kinds.HasFlag(DirtyKinds.Layer);
             if (isMoved)
             {
                 edits[clip.Id] = Edit(clip.Id) with { TrackIndex = Math.Max(0, element!.ZIndex.Value - pageLayer - 1) };
@@ -543,7 +548,7 @@ internal sealed partial class HtmlCompositionSync
 
                 pictures.Add(new HtmlStackedClip(
                     new HtmlClipLayerInput(clip.Id, now.Start, now.End, clip.ZIndex, clip.Order, clip.TrackIndex),
-                    element?.ZIndex.Value,
+                    isSound ? null : element?.ZIndex.Value,
                     isMoved,
                     now == before ? null : before));
             }

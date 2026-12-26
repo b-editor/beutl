@@ -93,6 +93,13 @@ internal static class FFmpegWorkerCodecCache
         }
     }
 
+    // For tests, in place of what the worker lists until the next Invalidate.
+    internal static void Set(IReadOnlyList<object> videoCodecs, IReadOnlyList<object> audioCodecs)
+    {
+        Volatile.Write(ref _videoCodecs, videoCodecs);
+        Volatile.Write(ref _audioCodecs, audioCodecs);
+    }
+
     // Has the codecs listed again, as another FFmpeg can have others.
     public static void Invalidate()
     {

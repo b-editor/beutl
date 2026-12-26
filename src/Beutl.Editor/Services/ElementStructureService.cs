@@ -4,6 +4,7 @@ using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Engine;
 using Beutl.Graphics;
+using Beutl.Graphics.AudioVisualizers;
 using Beutl.Graphics.Effects;
 using Beutl.Language;
 using Beutl.Media.Decoding;
@@ -117,9 +118,9 @@ internal sealed class ElementStructureService : IElementStructureService
         backward.Start.Value = at;
         backward.Length.Value = backwardDuration;
         backward.EnterTransition.Value = null;
-        // Detached group children (sound or drawable) subscribe to inherited timing only when published.
+        // Detached group children, and the sound a visualizer holds, subscribe to inherited timing only when published.
         // Establish that timing before calculating the new fragment's source positions.
-        foreach (EngineObject group in backward.Objects.Where(o => o is SoundGroup or DrawableGroup or DrawableDecorator))
+        foreach (EngineObject group in backward.Objects.Where(o => o is SoundGroup or DrawableGroup or DrawableDecorator or AudioVisualizerDrawable))
             RestoreGroupTiming(group);
 
         ShiftLocalKeyFrames(backward, -forwardDuration);
@@ -318,6 +319,7 @@ internal sealed class ElementStructureService : IElementStructureService
     {
         IEnumerable<EngineObject> children = group switch
         {
+            AudioVisualizerDrawable visualizer when OwnedSound(visualizer) is { } owned => [owned],
             SoundGroup sound => sound.Children,
             Drawable drawable => DrawableChildren(drawable),
             _ => [],
@@ -329,9 +331,14 @@ internal sealed class ElementStructureService : IElementStructureService
                 child.TimeRange.Value = group.TimeRange.Value;
                 child.ZIndex.Value = group.ZIndex.Value;
             }
-            if (child is SoundGroup or DrawableGroup or DrawableDecorator) RestoreGroupTiming(child);
+            if (child is SoundGroup or DrawableGroup or DrawableDecorator or AudioVisualizerDrawable) RestoreGroupTiming(child);
         }
     }
+
+    // A split continues the sound a visualizer draws, unless Source refers to it or it keeps a time range of its own.
+    internal static Sound? OwnedSound(AudioVisualizerDrawable visualizer)
+        => !visualizer.Source.HasExpression && visualizer.Source.Value is { IsTimeAnchor.Value: false } sound
+            ? sound : null;
 
     private static IEnumerable<Drawable> DrawableChildren(Drawable drawable) => drawable switch
     {
@@ -362,6 +369,8 @@ internal sealed class ElementStructureService : IElementStructureService
         void AddDrawable(Drawable drawable)
         {
             AddEffect(drawable.FilterEffect.Value);
+            if (drawable is AudioVisualizerDrawable visualizer && OwnedSound(visualizer) is { } sound)
+                Add(sound);
             foreach (Drawable child in DrawableChildren(drawable))
             {
                 if (!child.IsTimeAnchor.Value) Add(child);
@@ -414,7 +423,7 @@ internal sealed class ElementStructureService : IElementStructureService
 
         var owned = new HashSet<ISplittable>(splittables, ReferenceEqualityComparer.Instance);
         var conflicts = new HashSet<ISplittable>(ReferenceEqualityComparer.Instance);
-        foreach (SlippableMedia.Target target in SlippableMedia.Collect(element, decoders, batch: batch))
+        foreach (SlippableMedia.Target target in SlippableMedia.Collect(element, decoders, batch: batch, forSplit: true))
         {
             if (target.Offset.GetOwnerObject() is not ISplittable owner || !owned.Contains(owner)) continue;
             if (!targets.TryAdd(owner, target))
@@ -484,7 +493,8 @@ internal sealed class ElementStructureService : IElementStructureService
         }
     }
 
-    // A controller that counts frames goes on counting them where the uncut clip did, before the offsets are measured (#3894).
+    // The back piece's controller keeps the uncut clip's place: frame-counting controllers keep counting its frames,
+    // and one whose back piece begins before its target keeps whether the uncut clip had begun (#3894, #6296).
     private static bool ContinueControllerFrames(IReadOnlyList<ISplittable> copies, IReadOnlyList<SplitSource> sources,
         Dictionary<ISplittable, SlippableMedia.Target> backTargets, MediaTime forwardDuration)
     {

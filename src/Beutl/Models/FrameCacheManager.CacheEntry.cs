@@ -26,7 +26,14 @@ public partial class FrameCacheManager
         }
     }
 
-    private sealed class CachePayload(byte[] data, int dataLength, int width, int height, bool isYuv)
+    private enum CacheFormat
+    {
+        Bgra8888,
+        I420,
+        LinearRgbaF16
+    }
+
+    private sealed class CachePayload(byte[] data, int dataLength, int width, int height, CacheFormat format)
     {
         private int _refCount = 1;
 
@@ -34,7 +41,6 @@ public partial class FrameCacheManager
         public int DataLength { get; } = dataLength;
         public int Width { get; } = width;
         public int Height { get; } = height;
-        public bool IsYuv { get; } = isYuv;
 
         public bool TryAddRef()
         {
@@ -60,14 +66,17 @@ public partial class FrameCacheManager
 
         public unsafe Bitmap DecodeBitmap()
         {
-            var bitmap = Bitmap.CreateUninitialized(Width, Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul);
+            var bitmap = format == CacheFormat.LinearRgbaF16
+                ? Bitmap.CreateUninitialized(Width, Height, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb)
+                : Bitmap.CreateUninitialized(Width, Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul);
             try
             {
-                if (!IsYuv)
+                if (format != CacheFormat.I420)
                 {
                     fixed (byte* srcBase = Data)
                     {
-                        CopyRows(srcBase, Width * 4, (byte*)bitmap.Data, bitmap.RowBytes, Width * 4, Height);
+                        int stride = Width * bitmap.BytesPerPixel;
+                        CopyRows(srcBase, stride, (byte*)bitmap.Data, bitmap.RowBytes, stride, Height);
                     }
                 }
                 else
@@ -141,6 +150,8 @@ public partial class FrameCacheManager
             var bitmap = retained.Value;
             PixelSize size = new(bitmap.Width, bitmap.Height);
             PixelSize newSize = options.GetSize(size);
+            var colorType = options.PreserveLinearLight ? BitmapColorType.RgbaF16 : BitmapColorType.Bgra8888;
+            var colorSpace = options.PreserveLinearLight ? BitmapColorSpace.LinearSrgb : BitmapColorSpace.Srgb;
             Bitmap current = bitmap;
             bool ownsCurrentBitmap = false;
 
@@ -150,18 +161,18 @@ public partial class FrameCacheManager
                 // Premul surface, so unpremultiplied input that skipped it would be read as premultiplied.
                 if (newSize.Width < size.Width ||
                     newSize.Height < size.Height ||
-                    bitmap.ColorType != BitmapColorType.Bgra8888 ||
+                    bitmap.ColorType != colorType ||
                     bitmap.AlphaType != BitmapAlphaType.Premul ||
-                    bitmap.ColorSpace != BitmapColorSpace.Srgb)
+                    bitmap.ColorSpace != colorSpace)
                 {
                     var newWidth = Math.Min(size.Width, newSize.Width);
                     var newHeight = Math.Min(size.Height, newSize.Height);
                     var resized = new SKBitmap(new SKImageInfo(
-                        newWidth, newHeight, SKColorType.Bgra8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb()));
+                        newWidth, newHeight, colorType.ToSKColorType(), SKAlphaType.Premul, colorSpace.SKColorSpace));
                     // SKBitmap.Resize cannot dither (it takes no SKPaint) and only DrawImage takes
                     // SKSamplingOptions, so the linear downscale has to go through an SKImage.
                     using (var canvas = new SKCanvas(resized))
-                    using (var paint = new SKPaint { BlendMode = SKBlendMode.Src, IsDither = true })
+                    using (var paint = new SKPaint { BlendMode = SKBlendMode.Src, IsDither = !options.PreserveLinearLight })
                     using (var image = current.CreateImageWithoutCopy())
                     {
                         canvas.DrawImage(image, new SKRect(0, 0, newWidth, newHeight),
@@ -173,7 +184,7 @@ public partial class FrameCacheManager
                     ownsCurrentBitmap = true;
                 }
 
-                if (options.ColorType == FrameCacheColorType.YUV)
+                if (!options.PreserveLinearLight && options.ColorType == FrameCacheColorType.YUV)
                 {
                     int w = current.Width;
                     int h = current.Height;
@@ -186,7 +197,7 @@ public partial class FrameCacheManager
                             YuvConversion.BgraToI420((byte*)current.Data, current.RowBytes, yuvPtr, w, h);
                         }
 
-                        return new CachePayload(yuvData, yuvSize, w, h, isYuv: true);
+                        return new CachePayload(yuvData, yuvSize, w, h, CacheFormat.I420);
                     }
                     catch
                     {
@@ -198,21 +209,22 @@ public partial class FrameCacheManager
                 {
                     int w = current.Width;
                     int h = current.Height;
-                    int dstStride = w * 4;
-                    int bgraSize = dstStride * h;
-                    byte[] bgraData = ArrayPool<byte>.Shared.Rent(bgraSize);
+                    int dstStride = w * current.BytesPerPixel;
+                    int byteCount = dstStride * h;
+                    byte[] data = ArrayPool<byte>.Shared.Rent(byteCount);
                     try
                     {
-                        fixed (byte* dstBase = bgraData)
+                        fixed (byte* dstBase = data)
                         {
                             CopyRows((byte*)current.Data, current.RowBytes, dstBase, dstStride, dstStride, h);
                         }
 
-                        return new CachePayload(bgraData, bgraSize, w, h, isYuv: false);
+                        return new CachePayload(data, byteCount, w, h,
+                            options.PreserveLinearLight ? CacheFormat.LinearRgbaF16 : CacheFormat.Bgra8888);
                     }
                     catch
                     {
-                        ArrayPool<byte>.Shared.Return(bgraData);
+                        ArrayPool<byte>.Shared.Return(data);
                         throw;
                     }
                 }

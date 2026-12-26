@@ -142,6 +142,7 @@ internal sealed partial class HtmlCompositionSync : IDisposable
                 placement.DirtyVariables.Clear();
                 placement.HasChangedElements = false;
                 placement.Undone.Clear();
+                placement.PutAway.Clear();
             }
         }
 

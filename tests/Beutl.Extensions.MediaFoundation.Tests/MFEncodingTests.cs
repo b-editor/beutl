@@ -112,6 +112,58 @@ public class MFEncodingTests
         }
     }
 
+    // An even size is off by a pixel or so for many shapes.
+    [Test]
+    public async Task Encode_HasNoBarsForAnOutputOfAlmostTheSameShape()
+    {
+        var controller = CreateController();
+        controller.VideoSettings.SourceSize.Value = new PixelSize(128, 127);
+        controller.VideoSettings.DestinationSize.Value = new PixelSize(128, 128);
+        using var frames = new SolidFrameProvider(new PixelSize(128, 127));
+        using var samples = new TrackedSamples(0, 0);
+        await controller.Encode(frames, samples, CancellationToken.None);
+
+        using var reader = new MFDecoderInfo(new MFDecodingExtension())
+            .Open(controller.OutputFile, new MediaOptions(MediaMode.Video));
+        Assert.That(reader!.ReadVideo(0, out var decoded), Is.True);
+        using (decoded)
+        {
+            byte[] middle = decoded!.Value.GetRow(64).Slice(64 * 4, 3).ToArray();
+            Assert.That(decoded.Value.GetRow(0).Slice(64 * 4, 3).ToArray(), Is.EqualTo(middle).Within(4));
+            Assert.That(decoded.Value.GetRow(127).Slice(64 * 4, 3).ToArray(), Is.EqualTo(middle).Within(4));
+        }
+    }
+
+    // The bars are black, as with the other encoders.
+    [TestCase(256, 64)]
+    [TestCase(64, 256)]
+    public async Task Encode_ShowsTheWholeFrameInAnOutputOfAnotherShape(int width, int height)
+    {
+        var controller = CreateController();
+        controller.VideoSettings.SourceSize.Value = new PixelSize(64, 64);
+        controller.VideoSettings.DestinationSize.Value = new PixelSize(width, height);
+        using var frames = new SolidFrameProvider(new PixelSize(64, 64));
+        using var samples = new TrackedSamples(0, 0);
+        await controller.Encode(frames, samples, CancellationToken.None);
+
+        using var reader = new MFDecoderInfo(new MFDecodingExtension())
+            .Open(controller.OutputFile, new MediaOptions(MediaMode.Video));
+        Assert.That(reader!.ReadVideo(0, out var decoded), Is.True);
+        using (decoded)
+        {
+            Bitmap picture = decoded!.Value;
+            Assert.Multiple(() =>
+            {
+                Assert.That((picture.Width, picture.Height), Is.EqualTo((width, height)));
+                Assert.That(Brightest(width / 2, height / 2), Is.GreaterThan(100), "The middle is the frame.");
+                Assert.That(Brightest(width == 64 ? 32 : 40, height == 64 ? 32 : 40), Is.LessThan(20), "The start is a bar.");
+                Assert.That(Brightest(width == 64 ? 32 : 216, height == 64 ? 32 : 216), Is.LessThan(20), "The end is a bar.");
+            });
+
+            int Brightest(int x, int y) => picture.GetRow(y).Slice(x * 4, 3).ToArray().Max();
+        }
+    }
+
     [TestCase(false, 44100, 2)]
     [TestCase(false, 48000, 1)]
     [TestCase(true, 48000, 2)]

@@ -15,6 +15,7 @@ public sealed class PropertyEditorContextToViewConverter(bool hideMenu) : IValue
     public static readonly PropertyEditorContextToViewConverter Instance = new(false);
     public static readonly PropertyEditorContextToViewConverter HideMenu = new(true);
     public static readonly PropertyEditorContextToViewConverter Field = new(false) { Surface = PropertyEditorSurface.Field };
+    internal static readonly PropertyEditorContextToViewConverter FieldWithoutMenu = new(true) { Surface = PropertyEditorSurface.Field };
 
     private PropertyEditorSurface Surface { get; init; } = PropertyEditorSurface.Panel;
 

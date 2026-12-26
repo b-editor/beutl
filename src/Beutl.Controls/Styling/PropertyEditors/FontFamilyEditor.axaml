@@ -165,6 +165,7 @@
                             <!--  A font's name says what it is.  -->
                             <DropDownButton x:Name="PART_InnerButton"
                                             IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                            Tag="{TemplateBinding Header}"
                                             Theme="{StaticResource PropertyFieldUnnamedDropDownButton}" />
 
                             <ContentPresenter Name="PART_MenuContentPresenter"
@@ -176,6 +177,10 @@
                     </Border>
                 </ControlTemplate>
             </Setter>
+            <!--  One that a person has named says that too.  -->
+            <Style Selector="^.named /template/ DropDownButton#PART_InnerButton">
+                <Setter Property="Theme" Value="{StaticResource PropertyFieldDropDownButton}" />
+            </Style>
         </Style>
 
         <Style Selector="^:not(:visible-left-button) /template/ Button#PART_LeftButton">

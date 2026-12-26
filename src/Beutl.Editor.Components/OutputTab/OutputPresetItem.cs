@@ -13,11 +13,8 @@ public class OutputPresetItem(OutputExtension extension, JsonObject json, string
 
     public ReactiveProperty<string> Name { get; } = new(name);
 
-    // ロケール非依存の安定キー。組み込みのプラットフォームプリセットに付与され、
-    // ユーザーの言語切替後でも重複登録を防ぐために使う。ユーザーが UI から作成した
-    // プリセットは null。setter は PresetKey 未対応の保存データから読み込んだ
-    // 既存アイテムにキーをバックフィルする目的でのみ使用する。
-    public string? PresetKey { get; internal set; } = presetKey;
+    // Of a preset that an earlier version of Beutl made, and null for one of the user's.
+    public string? PresetKey { get; } = presetKey;
 
     public void Apply(ISupportOutputPreset context)
     {

@@ -11,8 +11,6 @@ using Beutl.Audio;
 using Beutl.Audio.Effects;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
-using Beutl.Editor.Components.OutputTab.ViewModels;
-using Beutl.Editor.Components.OutputTab.Views;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
@@ -26,7 +24,6 @@ using Beutl.Media;
 using Beutl.PropertyAdapters;
 using Beutl.Services;
 using Beutl.Testing.Headless;
-using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
 using static Beutl.HeadlessUITests.PropertyEditorTestHost;
 using Color = Avalonia.Media.Color;
@@ -230,23 +227,6 @@ public sealed class PickerToggleTests
         {
             window.Close();
             HeadlessTestHelpers.Settle();
-        }
-    }
-
-    [AvaloniaTest]
-    public async Task The_profiles_button_closes_its_picker()
-    {
-        (_, _, EditViewModel edit) = await TestShell.OpenNewSceneAsync("picker-toggle-output");
-        using var model = new OutputTabViewModel(edit);
-        var view = new OutputTabView { DataContext = model };
-        Window window = Show(view);
-        try
-        {
-            AssertToggles<OutputPickerFlyoutPresenter>(window, view.FindControl<DropDownButton>("ProfilesButton")!);
-        }
-        finally
-        {
-            window.Close();
         }
     }
 

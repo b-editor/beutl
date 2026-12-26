@@ -18,11 +18,11 @@ Beutl은 `net11.0`과 `net11.0-windows`를 함께 대상으로 합니다. Window
 ```bash
 dotnet build Beutl.slnx                                            # build
 dotnet test Beutl.slnx -f net11.0 --settings coverlet.runsettings  # test
-dotnet format Beutl.slnx                                           # format
+dotnet run build/format.cs                                         # format
 ./build.sh <Target>                                                # Nuke (same as CI)
 ```
 
-`dotnet format`은 CI([Format check](../../../.github/workflows/format-check.yml))에서 검사하므로 푸시하기 전에 실행하세요.
+`dotnet run build/format.cs`는 CI([Format check](../../../.github/workflows/format-check.yml))에서 검사하므로 푸시하기 전에 실행하세요.
 
 ### 실행 / 디버깅
 

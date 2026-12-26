@@ -79,8 +79,13 @@ internal static partial class SlippableMedia
                 MediaTime atHigh = new MediaTime(sign * high);
                 if (CanSlip(atHigh)) return atHigh;
                 MediaTime atLow = new MediaTime(sign * low);
-                MediaTimeMapping.Interval range = Mapping.Range(atLow, atHigh, extrapolate: sign < 0, sourceOffset: true);
-                if (range.Max < valid.Min || range.Min > valid.Max || high - low <= 1) return null;
+                // Audio estimates widen a conservative range by thousands of flicks, so the
+                // search would visit every flick next to the limit. CanSlip uses the unwidened
+                // offset change, so prune with that same mapping.
+                MediaTimeMapping.Interval range = Mapping.Range(atLow, atHigh, extrapolate: sign < 0, conservative: false, sourceOffset: true);
+                if (range.Max < valid.Min || range.Min > valid.Max) return null;
+                if (high - low <= 1 || range.Max.Flicks - range.Min.Flicks <= 1)
+                    return CanSlip(atLow) ? atLow + ClampDelta(atHigh - atLow, d => CanSlip(atLow + d)) : null;
                 long middle = low + (high - low) / 2;
                 // Prune whole invalid source-time ranges, searching nearest the
                 // requested end first. A failed midpoint must not discard later loops.
@@ -115,7 +120,8 @@ internal static partial class SlippableMedia
 
         private (MediaTime Lower, MediaTime? Upper) SourceLimits(MediaTimeMapping sampleMapping, bool clampEnd, bool allowRecovery)
         {
-            MediaTime lower = MediaTime.Zero;
+            // Conservative source bounds round down, so the source start can be one flick below zero.
+            MediaTime lower = allowRecovery ? MediaTime.Zero : new MediaTime(-1);
             MediaTime? upper = clampEnd ? Total : null;
             if (allowRecovery)
             {
@@ -136,8 +142,8 @@ internal static partial class SlippableMedia
     }
 
     public static List<Target> Collect(Element element, DecoderRegistry decoders, IReadOnlySet<Element>? timingPeers = null,
-        bool ignoreLoops = false, IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles = null, SplitBatch? batch = null)
-        => new TargetCollector(element, decoders, timingPeers, ignoreLoops, timingRoles, batch: batch).Collect();
+        bool ignoreLoops = false, IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles = null, SplitBatch? batch = null, bool forSplit = false)
+        => new TargetCollector(element, decoders, timingPeers, ignoreLoops, timingRoles, batch: batch, forSplit: forSplit).Collect();
 
     public static MediaTime ClampSharedDelta(IReadOnlyList<Target> targets, MediaTime delta)
     {

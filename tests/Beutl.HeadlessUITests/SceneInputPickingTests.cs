@@ -10,6 +10,7 @@ using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
+using Beutl.Editor.Components.HistoryTab;
 using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
 using Beutl.Editor.Components.ObjectPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors;
@@ -383,6 +384,8 @@ public sealed class SceneInputPickingTests
             selection.Select(element);
             HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render(3);
+            // It comes to the front once the property tab is closed.
+            editor.DockHost.OpenToolTabFromExtension(HistoryTabExtension.Instance, editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right));
             editor.DockHost.OpenToolTab(new SceneSettingsTabViewModel(editor));
             HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render(5);
@@ -589,10 +592,7 @@ public sealed class SceneInputPickingTests
                 return !popup.IsOpen && IsInView();
             }, message: "The row of the other input did not come into view.");
 
-            Button menuButton = MenuButtonOf(MenuOf(followerRow));
-            HeadlessTestHelpers.Click(menuButton);
-            HeadlessTestHelpers.Render(2);
-            FAMenuFlyoutItem unlink = ((FAMenuFlyout)menuButton.ContextFlyout!).Items.OfType<FAMenuFlyoutItem>()
+            FAMenuFlyoutItem unlink = ClickMoreButton(followerRow).Items.OfType<FAMenuFlyoutItem>()
                 .Single(item => item.Name == "unlinkSceneInputItem");
             Assert.That(unlink.IsVisible, Is.True);
             HeadlessTestHelpers.Click(unlink);
@@ -834,18 +834,10 @@ public sealed class SceneInputPickingTests
     {
         SceneInputItemView row = await SceneInputRowOfAsync(view, input);
         await RevealHostTests.UntilSettled(view);
-        PropertyEditorMenu menu = MenuOf(row);
-        Button menuButton = MenuButtonOf(menu);
-        HeadlessTestHelpers.Click(menuButton);
-        HeadlessTestHelpers.Render(2);
-        var flyout = (FAMenuFlyout)menuButton.ContextFlyout!;
+        FAMenuFlyout flyout = ClickMoreButton(row);
         FAMenuFlyoutItem connected = flyout.Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "showConnectedPropertiesItem");
-        Assert.Multiple(() =>
-        {
-            Assert.That(flyout.IsOpen, Is.True);
-            Assert.That(connected.IsVisible, Is.True);
-        });
+        Assert.That(connected.IsVisible, Is.True);
         HeadlessTestHelpers.Click(connected);
         if (flyout.IsOpen) flyout.Hide();
         Popup? popup = null;

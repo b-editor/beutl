@@ -117,8 +117,14 @@ public partial class KeyFrameAnimation<T> : Hierarchical, IKeyFrameAnimation, IK
         if (next is KeyFrame<T> next2)
         {
             T? nextValue = next2.Value.Value;
+            // Before the first key frame there is no earlier value to ease from, as after the last one.
+            if (prev is null)
+            {
+                return nextValue;
+            }
+
             T? prevValue = prev is KeyFrame<T> prev2 ? prev2.Value.Value : nextValue;
-            MediaTime prevTime = prev?.KeyTime.Value ?? MediaTime.Zero;
+            MediaTime prevTime = prev.KeyTime.Value;
             MediaTime nextTime = next.KeyTime.Value;
             // Zero除算になるので
             if (nextTime == prevTime)

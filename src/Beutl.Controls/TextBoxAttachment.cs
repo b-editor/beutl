@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Beutl.Controls.PropertyEditors;
+using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Controls;
 
@@ -50,8 +51,10 @@ public static partial class TextBoxAttachment
                 return;
             }
 
-            // Enter ends the edit of a field and goes nowhere, neither to its next number nor to what is around it.
-            if (tb.FindLogicalAncestorOfType<PropertyEditor>() is { EditorStyle: PropertyEditorStyle.Field }
+            // Enter ends the edit of a field and goes nowhere, neither to its next number nor to what is around it. In a
+            // dialog it is not only for the field, but also for the button.
+            if (tb.FindLogicalAncestorOfType<PropertyEditor>() is { EditorStyle: PropertyEditorStyle.Field } field
+                && field.FindLogicalAncestorOfType<FAContentDialog>() is null
                 && TopLevel.GetTopLevel(tb)?.FocusManager is { } focusManager)
             {
                 focusManager.Focus(null);

@@ -46,6 +46,28 @@ public class ProjectThumbnailTests
     }
 
     [AvaloniaTest]
+    public async Task An_uncached_thumbnail_shows_the_nearest_frame_at_a_cut()
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("thumbnail-cut", 640, 480);
+        editor.Scene.FrameRate.Value = new Rational(30, 1);
+        MediaTime cut = MediaTime.FromSeconds(0.1);
+        await TestShell.AddElementAsync(editor, FullFrame(s_blue, 640, 480), MediaTime.Zero, cut);
+        await TestShell.AddElementAsync(editor, FullFrame(s_red, 640, 480), cut, cut);
+        editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(0.09));
+        HeadlessTestHelpers.Settle();
+        // Keep the preview from repopulating the cache before the thumbnail is drawn.
+        editor.FrameCacheManager.Value.IsEnabled = false;
+        editor.FrameCacheManager.Value.Clear();
+
+        using Bitmap? picture = await editor.Player.DrawThumbnailFrame();
+
+        Assert.That(picture, Is.Not.Null);
+        Assert.That(CenterPixel(picture!).R, Is.GreaterThan(200));
+    }
+
+    [AvaloniaTest]
     public async Task A_close_keeps_the_frame_at_the_playhead()
     {
         TestGpu.RequireAnyDevice();

@@ -27,6 +27,10 @@ internal sealed class SceneWindowViewModel : ICommandWindow, IDisposable
             .Switch()
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
+        ExportPanel = Editor
+            .Select(static editor => (editor as EditViewModel)?.ExportPanel)
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
         SceneName = scene.Tab
             .Select(static tab => tab?.FileName.Select(static name => (string?)name)
                                   ?? Observable.Return<string?>(null))
@@ -51,6 +55,9 @@ internal sealed class SceneWindowViewModel : ICommandWindow, IDisposable
 
     // The editor that the window shows, or null.
     public IReadOnlyReactiveProperty<IEditorContext?> Editor { get; }
+
+    // What the export button opens, or null without an editor.
+    public IReadOnlyReactiveProperty<Export.ExportPanelViewModel?> ExportPanel { get; }
 
     public IReadOnlyReactiveProperty<string?> SceneName { get; }
 

@@ -35,7 +35,7 @@ public partial class FontFamilyEditor : PropertyEditor, IValueEditorControl<Medi
 
     internal override double? SharedValueWidth => ChoiceWidth;
 
-    internal override string? FieldName => null;
+    internal override string? FieldName => Classes.Contains(NamedClass) ? Header : null;
 
     public void Connect(IValueEditorContext<Media.FontFamily?> context)
     {

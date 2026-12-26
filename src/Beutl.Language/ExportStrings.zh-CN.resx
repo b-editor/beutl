@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve"><value>导出</value></data>
+  <data name="Queue" xml:space="preserve"><value>队列</value></data>
+  <data name="Close" xml:space="preserve"><value>关闭</value></data>
+  <data name="Export" xml:space="preserve"><value>导出</value></data>
+  <data name="AddToQueue" xml:space="preserve"><value>添加到队列</value></data>
+  <data name="ExportAll" xml:space="preserve"><value>全部导出</value></data>
+  <data name="StopAll" xml:space="preserve"><value>全部停止</value></data>
+  <data name="StopAfterCurrent" xml:space="preserve"><value>当前导出完成后停止</value></data>
+  <data name="Completed" xml:space="preserve"><value>导出完成</value></data>
+  <data name="Failed" xml:space="preserve"><value>导出失败</value></data>
+  <data name="FailedTitle" xml:space="preserve"><value>导出失败</value></data>
+  <data name="PercentAndRemaining" xml:space="preserve"><value>{0} · 剩余 {1}</value></data>
+  <data name="Remaining" xml:space="preserve"><value>剩余 {0}</value></data>
+  <data name="Purpose_Vertical" xml:space="preserve"><value>竖屏视频</value></data>
+  <data name="Purpose_Audio" xml:space="preserve"><value>仅音频</value></data>
+  <data name="Purpose_Editing" xml:space="preserve"><value>剪辑用</value></data>
+  <data name="Purpose_Mp4_Tip" xml:space="preserve"><value>几乎所有设备都能播放。</value></data>
+  <data name="Purpose_YouTube_Tip" xml:space="preserve"><value>使用 YouTube 推荐的设置导出。</value></data>
+  <data name="Purpose_X_Tip" xml:space="preserve"><value>使用 X 推荐的设置导出。时长上限为 2:20。</value></data>
+  <data name="Purpose_Vertical_Tip" xml:space="preserve"><value>适用于 TikTok、Reels 和 Shorts。</value></data>
+  <data name="Purpose_Discord_Tip" xml:space="preserve"><value>将文件大小控制在上限以内。</value></data>
+  <data name="Purpose_Audio_Tip" xml:space="preserve"><value>仅导出声音，不含画面。</value></data>
+  <data name="Purpose_Gif_Tip" xml:space="preserve"><value>循环播放的无声图像。</value></data>
+  <data name="Purpose_Editing_Tip" xml:space="preserve"><value>损失很小的 ProRes，用于其他剪辑软件。</value></data>
+  <data name="FileName" xml:space="preserve"><value>文件名</value></data>
+  <data name="Folder" xml:space="preserve"><value>保存位置</value></data>
+  <data name="FrameSize" xml:space="preserve"><value>帧大小</value></data>
+  <data name="CustomSize" xml:space="preserve"><value>自定义大小</value></data>
+  <data name="Quality" xml:space="preserve"><value>画质</value></data>
+  <data name="AspectRatio" xml:space="preserve"><value>宽高比</value></data>
+  <data name="SizeAdjustment" xml:space="preserve"><value>适应方式</value></data>
+  <data name="SizeLimit" xml:space="preserve"><value>大小上限</value></data>
+  <data name="CustomSizeLimit" xml:space="preserve"><value>自定义上限</value></data>
+  <data name="Format" xml:space="preserve"><value>格式</value></data>
+  <data name="AudioQuality" xml:space="preserve"><value>音质</value></data>
+  <data name="FrameRate" xml:space="preserve"><value>帧率</value></data>
+  <data name="Custom" xml:space="preserve"><value>自定义</value></data>
+  <data name="Low" xml:space="preserve"><value>低</value></data>
+  <data name="Standard" xml:space="preserve"><value>标准</value></data>
+  <data name="High" xml:space="preserve"><value>高</value></data>
+  <data name="Highest" xml:space="preserve"><value>最高</value></data>
+  <data name="Crop" xml:space="preserve"><value>裁剪</value></data>
+  <data name="ShowAll" xml:space="preserve"><value>完整显示</value></data>
+  <data name="Small" xml:space="preserve"><value>小</value></data>
+  <data name="Medium" xml:space="preserve"><value>中</value></data>
+  <data name="Large" xml:space="preserve"><value>大</value></data>
+  <data name="Size_Same_Tip" xml:space="preserve"><value>{0}。与场景相同。</value></data>
+  <data name="Size_Larger_Tip" xml:space="preserve"><value>{0}。大于场景。</value></data>
+  <data name="Size_Smaller_Tip" xml:space="preserve"><value>{0}。小于场景。</value></data>
+  <data name="Quality_Low_Tip" xml:space="preserve"><value>文件小，适合检查或发送。</value></data>
+  <data name="Quality_Standard_Tip" xml:space="preserve"><value>适合发布和存档。</value></data>
+  <data name="Quality_High_Tip" xml:space="preserve"><value>在运动剧烈的画面中也能保持画质。</value></data>
+  <data name="Quality_Highest_Tip" xml:space="preserve"><value>几乎无损。文件较大。</value></data>
+  <data name="Crop_Tip" xml:space="preserve"><value>裁掉超出画面的部分。</value></data>
+  <data name="ShowAll_Tip" xml:space="preserve"><value>用模糊画面填充其余部分。</value></data>
+  <data name="SizeLimit_Tip" xml:space="preserve"><value>自动计算比特率，使文件不超过上限。</value></data>
+  <data name="FrameRate_Same_Tip" xml:space="preserve"><value>与场景相同。</value></data>
+  <data name="Details" xml:space="preserve"><value>详细设置</value></data>
+  <data name="Video" xml:space="preserve"><value>视频</value></data>
+  <data name="Audio" xml:space="preserve"><value>音频</value></data>
+  <data name="Other" xml:space="preserve"><value>其他</value></data>
+  <data name="Encoder" xml:space="preserve"><value>编码器</value></data>
+  <data name="Supersampling" xml:space="preserve"><value>超采样</value></data>
+  <data name="Reset" xml:space="preserve"><value>重置</value></data>
+  <data name="EstimatedTime" xml:space="preserve"><value>预计时间  {0}</value></data>
+  <data name="About" xml:space="preserve"><value>约 {0}</value></data>
+  <data name="AtMost" xml:space="preserve"><value>最多 {0}</value></data>
+  <data name="Seconds" xml:space="preserve"><value>{0} 秒</value></data>
+  <data name="Minutes" xml:space="preserve"><value>{0} 分钟</value></data>
+  <data name="MinutesAndSeconds" xml:space="preserve"><value>{0} 分 {1} 秒</value></data>
+  <data name="MissingMedia" xml:space="preserve"><value>无法开始导出。缺失媒体数：{0}</value></data>
+  <data name="Relink" xml:space="preserve"><value>重新链接</value></data>
+  <data name="EmptyEnd" xml:space="preserve"><value>最后 {0} 内没有任何内容。</value></data>
+  <data name="ExcludeFromRange" xml:space="preserve"><value>从范围中排除</value></data>
+  <data name="SameName" xml:space="preserve"><value>已存在同名文件。导出时会将其覆盖。</value></data>
+  <data name="SameNameInQueue" xml:space="preserve"><value>队列中已有同名的导出任务。此任务会将其替换。</value></data>
+  <data name="AddNumber" xml:space="preserve"><value>添加编号</value></data>
+  <data name="NeedsFFmpeg" xml:space="preserve"><value>此导出需要 FFmpeg。</value></data>
+  <data name="Install" xml:space="preserve"><value>安装</value></data>
+  <data name="Installing" xml:space="preserve"><value>正在安装…</value></data>
+  <data name="TooLongForX" xml:space="preserve"><value>X 只接受时长不超过 2:20 的视频。</value></data>
+  <data name="LowQualityForLength" xml:space="preserve"><value>时长为 {0} 时，画质会明显下降。</value></data>
+  <data name="LongGif" xml:space="preserve"><value>GIF 越长，文件越大。</value></data>
+  <data name="ShortenTo" xml:space="preserve"><value>缩短至 {0}</value></data>
+  <data name="FileNameInvalid" xml:space="preserve"><value>请输入文件名。</value></data>
+  <data name="SceneEmpty" xml:space="preserve"><value>场景中没有元素。</value></data>
+  <data name="Waiting" xml:space="preserve"><value>等待中</value></data>
+  <data name="Stopped" xml:space="preserve"><value>已停止</value></data>
+  <data name="Finishing" xml:space="preserve"><value>正在完成…</value></data>
+  <data name="History" xml:space="preserve"><value>历史记录</value></data>
+  <data name="RemoveFromQueue" xml:space="preserve"><value>从队列中移除</value></data>
+  <data name="Stop" xml:space="preserve"><value>停止</value></data>
+  <data name="EditSettings" xml:space="preserve"><value>编辑设置</value></data>
+  <data name="ExportAgain" xml:space="preserve"><value>重新导出</value></data>
+  <data name="Retry" xml:space="preserve"><value>重试</value></data>
+  <data name="EmptyQueue" xml:space="preserve"><value>添加到队列的导出任务会显示在这里。</value></data>
+  <data name="Today" xml:space="preserve"><value>今天 {0}</value></data>
+  <data name="Yesterday" xml:space="preserve"><value>昨天 {0}</value></data>
+  <data name="OpenFolder" xml:space="preserve"><value>打开文件夹</value></data>
+  <data name="CopyFile" xml:space="preserve"><value>复制文件</value></data>
+  <data name="OtherFormat" xml:space="preserve"><value>导出为其他格式</value></data>
+  <data name="ShowQueue" xml:space="preserve"><value>显示队列</value></data>
+  <data name="ChangeFolder" xml:space="preserve"><value>更改文件夹</value></data>
+  <data name="Play" xml:space="preserve"><value>播放</value></data>
+  <data name="Preset" xml:space="preserve"><value>预设</value></data>
+  <data name="NoPreset" xml:space="preserve"><value>无</value></data>
+  <data name="SaveAsPreset" xml:space="preserve"><value>另存为预设</value></data>
+  <data name="Stereo" xml:space="preserve"><value>立体声</value></data>
+  <data name="Mono" xml:space="preserve"><value>单声道</value></data>
+  <data name="Channels" xml:space="preserve"><value>{0} 声道</value></data>
+  <data name="Colors256" xml:space="preserve"><value>256 色</value></data>
+  <data name="SameAsScene" xml:space="preserve">
+    <value>与场景相同</value>
+  </data>
+  <data name="KeyframeInterval" xml:space="preserve">
+    <value>关键帧间隔</value>
+  </data>
+  <data name="Bitrate" xml:space="preserve">
+    <value>比特率</value>
+  </data>
+  <data name="SampleRate" xml:space="preserve">
+    <value>采样率</value>
+  </data>
+  <data name="AudioChannels" xml:space="preserve">
+    <value>声道</value>
+  </data>
+  <data name="FrameUnit" xml:space="preserve">
+    <value>帧</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>自动</value>
+  </data>
+  <data name="Surround" xml:space="preserve">
+    <value>{0} 环绕声</value>
+  </data>
+  <data name="Failure_Denied" xml:space="preserve">
+    <value>Beutl 无权写入此文件夹。</value>
+  </data>
+  <data name="Failure_NoFolder" xml:space="preserve">
+    <value>该文件夹不存在。</value>
+  </data>
+  <data name="Failure_DiskFull" xml:space="preserve">
+    <value>可用空间不足，无法保存文件。</value>
+  </data>
+  <data name="ShowDetails" xml:space="preserve">
+    <value>显示详细信息</value>
+  </data>
+  <data name="HideDetails" xml:space="preserve">
+    <value>隐藏详细信息</value>
+  </data>
+  <data name="ExportAllAgain" xml:space="preserve">
+    <value>全部重新导出</value>
+  </data>
+  <data name="WaitingAbout" xml:space="preserve">
+    <value>等待中 · {0}</value>
+  </data>
+  <data name="Color" xml:space="preserve">
+    <value>颜色</value>
+  </data>
+  <data name="CustomColor" xml:space="preserve">
+    <value>自定义颜色</value>
+  </data>
+  <data name="PresetName" xml:space="preserve">
+    <value>预设名称</value>
+  </data>
+  <data name="SavePreset" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="DeletePreset" xml:space="preserve">
+    <value>删除预设</value>
+  </data>
+  <data name="More" xml:space="preserve">
+    <value>更多操作</value>
+  </data>
+  <data name="Background" xml:space="preserve">
+    <value>背景</value>
+  </data>
+  <data name="Opaque" xml:space="preserve">
+    <value>不透明</value>
+  </data>
+  <data name="Transparent" xml:space="preserve">
+    <value>透明</value>
+  </data>
+  <data name="Opaque_Tip" xml:space="preserve">
+    <value>空白区域为黑色。</value>
+  </data>
+  <data name="Transparent_Tip" xml:space="preserve">
+    <value>空白区域保持透明。文件会更大。</value>
+  </data>
+  <data name="Failure_AboveLimit" xml:space="preserve">
+    <value>文件无法控制在 {0} 以内。请缩短范围。</value>
+  </data>
+  <data name="NoEncoder" xml:space="preserve">
+    <value>没有可写入此格式的编码器。</value>
+  </data>
+  <data name="NotEnoughSpace" xml:space="preserve">
+    <value>可用空间可能不足。文件约需 {0}，可用空间为 {1}。</value>
+  </data>
+  <data name="Others" xml:space="preserve">
+    <value>其他导出</value>
+  </data>
+  <data name="Command" xml:space="preserve">
+    <value>导出…</value>
+  </data>
+  <data name="Command_Description" xml:space="preserve">
+    <value>打开用于导出场景的面板。</value>
+  </data>
+  <data name="Separator" xml:space="preserve">
+    <value>·</value>
+  </data>
+  <data name="Queue_Unreadable" xml:space="preserve">
+    <value>无法读取“{0}”中的导出队列。在修复该文件并重新打开场景，或重置队列之前，对队列的更改不会保存。重置时会将该文件保留为副本。</value>
+  </data>
+  <data name="Queue_Reset" xml:space="preserve">
+    <value>导出队列已重置。无法读取的文件已另存为“{0}”。</value>
+  </data>
+  <data name="Queue_ResetFailed" xml:space="preserve">
+    <value>无法重置“{0}”：{1}</value>
+  </data>
+</root>

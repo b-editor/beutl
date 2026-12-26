@@ -182,20 +182,8 @@
   <data name="Output_WorkspaceBusy" xml:space="preserve">
     <value>Выполняется другая операция рабочей области. Дождитесь её завершения и повторите попытку.</value>
   </data>
-  <data name="Output_ProfileRunning" xml:space="preserve">
-    <value>Этот профиль всё ещё экспортируется. Дождитесь завершения или отмените экспорт, прежде чем удалять профиль.</value>
-  </data>
   <data name="Output_DestinationBusy" xml:space="preserve">
     <value>Другой экспорт уже записывает «{0}». Дождитесь его завершения или остановите его в заголовке окна, прежде чем начинать этот.</value>
-  </data>
-  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
-    <value>Экспортировано профилей: {0} из {1} отмеченных.</value>
-  </data>
-  <data name="Output_ExportCheckedFailed" xml:space="preserve">
-    <value>Экспортировано профилей: {0} из {1} отмеченных. Ошибок: {2}.</value>
-  </data>
-  <data name="Output_ExportCheckedStopped" xml:space="preserve">
-    <value>Остановлено после экспорта профилей: {0} из {1} отмеченных.</value>
   </data>
   <data name="Output_DestinationMissing" xml:space="preserve">
     <value>Выберите файл назначения для «{0}».</value>
@@ -203,17 +191,8 @@
   <data name="Output_EncoderMissing" xml:space="preserve">
     <value>Выберите кодировщик для «{0}».</value>
   </data>
-  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
-    <value>Экспортировать отмеченные профили ({0})</value>
-  </data>
   <data name="Output_StopExporting" xml:space="preserve">
     <value>Остановить экспорт</value>
-  </data>
-  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
-    <value>Остановить после текущего профиля</value>
-  </data>
-  <data name="Output_ExportingProfile" xml:space="preserve">
-    <value>Экспорт {0} из {1}: {2}</value>
   </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>Идёт экспорт</value>
@@ -773,23 +752,8 @@
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Проектов пока нет.</value>
   </data>
-  <data name="AddOutputProfile" xml:space="preserve">
-    <value>Добавить профиль</value>
-  </data>
-  <data name="Encode" xml:space="preserve">
-    <value>Экспорт</value>
-  </data>
-  <data name="DestinationToSaveTo_Tip" xml:space="preserve">
-    <value>Укажите место сохранения</value>
-  </data>
   <data name="DestinationToSaveTo" xml:space="preserve">
     <value>Куда сохранить</value>
-  </data>
-  <data name="Encoder_Tip" xml:space="preserve">
-    <value>Выберите кодировщик</value>
-  </data>
-  <data name="Encoder" xml:space="preserve">
-    <value>Кодировщик</value>
   </data>
   <data name="FrameSize" xml:space="preserve">
     <value>Размер кадра</value>
@@ -834,7 +798,7 @@
     <value>Аудио</value>
   </data>
   <data name="MasterVolume" xml:space="preserve">
-    <value>Общая громкость (%)</value>
+    <value>Общая громкость</value>
   </data>
   <data name="Off" xml:space="preserve">
     <value>Выкл.</value>
@@ -1697,15 +1661,6 @@
   <data name="Item" xml:space="preserve">
     <value>Элемент</value>
   </data>
-  <data name="Profiles" xml:space="preserve">
-    <value>Профили</value>
-  </data>
-  <data name="Presets" xml:space="preserve">
-    <value>Пресеты</value>
-  </data>
-  <data name="Convert_to_preset" xml:space="preserve">
-    <value>Преобразовать в пресет</value>
-  </data>
   <data name="Expression_Input" xml:space="preserve">
     <value>Ввод</value>
   </data>
@@ -2140,38 +2095,8 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="TemplateInvalidProperty" xml:space="preserve">
     <value>Чтобы применить шаблон в «{0}», укажите свойство объекта для замены или список объектов с индексом вставки.</value>
   </data>
-  <data name="Preset_YouTube_1080p60" xml:space="preserve">
-    <value>YouTube 1080p 60fps</value>
-  </data>
-  <data name="Preset_YouTube_4K60" xml:space="preserve">
-    <value>YouTube 4K 60fps</value>
-  </data>
-  <data name="Preset_Twitter_1080p" xml:space="preserve">
-    <value>Twitter (X) 1080p (до 2:20)</value>
-  </data>
-  <data name="Preset_Instagram_Reels" xml:space="preserve">
-    <value>Instagram Reels 9:16 (до 90 с)</value>
-  </data>
-  <data name="Preset_Instagram_Feed" xml:space="preserve">
-    <value>Instagram Feed 1:1</value>
-  </data>
-  <data name="Preset_TikTok" xml:space="preserve">
-    <value>TikTok 9:16</value>
-  </data>
-  <data name="Preset_Discord_8MB" xml:space="preserve">
-    <value>Discord 8 МБ (~1 мин)</value>
-  </data>
   <data name="Encoding" xml:space="preserve">
     <value>Экспорт...</value>
-  </data>
-  <data name="RemainingTime" xml:space="preserve">
-    <value>Осталось</value>
-  </data>
-  <data name="Frames" xml:space="preserve">
-    <value>Кадры</value>
-  </data>
-  <data name="FileSize" xml:space="preserve">
-    <value>Размер</value>
   </data>
   <data name="EstimatedSize" xml:space="preserve">
     <value>Оценка</value>
@@ -4542,15 +4467,6 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="RenameSceneMenu" xml:space="preserve">
     <value>Переименовать сцену…</value>
   </data>
-  <data name="Output_ProfilesUnreadable" xml:space="preserve">
-    <value>Не удалось прочитать профили экспорта в «{0}». Изменения профилей не сохраняются, пока файл не будет исправлен и сцена не будет открыта заново, либо пока вы не сбросите профили. При сбросе копия файла сохраняется.</value>
-  </data>
-  <data name="Output_ProfilesReset" xml:space="preserve">
-    <value>Сбросить профили экспорта. Файл, который не удалось прочитать, сохраняется как «{0}».</value>
-  </data>
-  <data name="Output_ProfilesResetFailed" xml:space="preserve">
-    <value>Не удалось сбросить «{0}»: {1}</value>
-  </data>
   <data name="VersionControl_PruneLocalLfs" xml:space="preserve">
     <value>Очистить локальный кэш Git LFS…</value>
   </data>
@@ -4682,5 +4598,71 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>Маркер без имени</value>
+  </data>
+  <data name="Codec" xml:space="preserve">
+    <value>Кодек</value>
+  </data>
+  <data name="CodecProfile" xml:space="preserve">
+    <value>Профиль кодека</value>
+  </data>
+  <data name="JpegQuality" xml:space="preserve">
+    <value>Качество JPEG</value>
+  </data>
+  <data name="PixelFormat" xml:space="preserve">
+    <value>Формат пикселей</value>
+  </data>
+  <data name="SampleFormat" xml:space="preserve">
+    <value>Формат сэмплов</value>
+  </data>
+  <data name="BitDepth" xml:space="preserve">
+    <value>Битовая глубина</value>
+  </data>
+  <data name="BigEndian" xml:space="preserve">
+    <value>Big-endian</value>
+  </data>
+  <data name="FloatingPoint" xml:space="preserve">
+    <value>С плавающей точкой</value>
+  </data>
+  <data name="NonInterleaved" xml:space="preserve">
+    <value>Без чередования</value>
+  </data>
+  <data name="ColorTransfer" xml:space="preserve">
+    <value>Передаточная функция</value>
+  </data>
+  <data name="ColorPrimaries" xml:space="preserve">
+    <value>Основные цвета</value>
+  </data>
+  <data name="YCbCrMatrix" xml:space="preserve">
+    <value>Матрица YCbCr</value>
+  </data>
+  <data name="ColorRange" xml:space="preserve">
+    <value>Цветовой диапазон</value>
+  </data>
+  <data name="ColorRange_Limited" xml:space="preserve">
+    <value>Ограниченный</value>
+  </data>
+  <data name="ColorRange_Full" xml:space="preserve">
+    <value>Полный</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>Автоматически</value>
+  </data>
+  <data name="EncoderQuality" xml:space="preserve">
+    <value>Качество кодирования</value>
+  </data>
+  <data name="EncoderQuality_Lowest" xml:space="preserve">
+    <value>Самое низкое</value>
+  </data>
+  <data name="EncoderQuality_Low" xml:space="preserve">
+    <value>Низкое</value>
+  </data>
+  <data name="EncoderQuality_Standard" xml:space="preserve">
+    <value>Стандартное</value>
+  </data>
+  <data name="EncoderQuality_High" xml:space="preserve">
+    <value>Высокое</value>
+  </data>
+  <data name="EncoderQuality_Highest" xml:space="preserve">
+    <value>Наивысшее</value>
   </data>
 </root>

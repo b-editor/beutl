@@ -42,6 +42,24 @@ public partial class EditViewModel
                     Scale = (FrameCacheScale)config.FrameCacheScale.Value
                 };
             }
+            else if (e.PropertyName is nameof(EditorConfig.ToneMappingMode) or nameof(EditorConfig.UseHdrPreview))
+            {
+                var cache = FrameCacheManager.Value;
+                bool preserveLinearLight = NeedsLinearLight(config);
+                if (cache.Options.PreserveLinearLight != preserveLinearLight)
+                {
+                    cache.Options = cache.Options with { PreserveLinearLight = preserveLinearLight };
+                    // Playback may have read 8-bit frames ahead, which cannot be tone mapped. After the options,
+                    // so it cannot read an old entry again.
+                    if (preserveLinearLight)
+                        Player.NotifyLinearLightRequired();
+                    // Disabling the cache can leave its last 8-bit frame on screen.
+                    // A playhead redraw can finish behind newer buffered frames. Shuttling uses
+                    // the preview redraw itself and has no queued frames to cover the switch.
+                    if (!Player.IsBufferedPlayback)
+                        Player.QueuePreviewRender();
+                }
+            }
             else if (e.PropertyName is nameof(EditorConfig.IsFrameCacheEnabled))
             {
                 _logger.LogInformation("Updating FrameCacheManager IsEnabled due to EditorConfig change.");

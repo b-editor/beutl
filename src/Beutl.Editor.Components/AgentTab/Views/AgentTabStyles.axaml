@@ -146,8 +146,13 @@
         <Setter Property="BaseBrush" Value="{DynamicResource DockSurfaceWorkbenchBrush}" />
         <Setter Property="SurfaceBrush" Value="{DynamicResource DockSurfacePanelBrush}" />
     </Style>
+    <!-- A box to type in, which looks like the other boxes. -->
+    <Style Selector="Border.agent-composer">
+        <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
+    </Style>
     <Style Selector="Border.agent-composer:pointerover">
-        <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorSecondaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundPointerOver}" />
     </Style>
     <Style Selector="Border.agent-composer:focus-within">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />

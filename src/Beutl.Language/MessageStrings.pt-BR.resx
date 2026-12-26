@@ -139,9 +139,6 @@ porque o novo nome entra em conflito com uma pasta existente.</value>
   <data name="Scene3DAntiAliasingReduced" xml:space="preserve">
     <value>O antisserrilhado 3D foi reduzido para {0}x porque não havia memória de GPU suficiente.</value>
   </data>
-  <data name="OutputException" xml:space="preserve">
-    <value>Ocorreu uma exceção durante a exportação.</value>
-  </data>
   <data name="PreviousSessionErrorTitle" xml:space="preserve">
     <value>Parece que da última vez terminou com um erro.</value>
   </data>

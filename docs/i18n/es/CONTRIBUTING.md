@@ -28,11 +28,11 @@ destinos exclusivos de Windows se compilan en Windows; en Linux/macOS usa
 ```bash
 dotnet build Beutl.slnx                                            # build
 dotnet test Beutl.slnx -f net11.0 --settings coverlet.runsettings  # test
-dotnet format Beutl.slnx                                           # format
+dotnet run build/format.cs                                         # format
 ./build.sh <Target>                                                # Nuke (same as CI)
 ```
 
-`dotnet format` es obligatorio en la CI ([Format check](../../../.github/workflows/format-check.yml)),
+`dotnet run build/format.cs` es obligatorio en la CI ([Format check](../../../.github/workflows/format-check.yml)),
 así que ejecútalo antes de hacer push.
 
 ### Ejecución / Depuración

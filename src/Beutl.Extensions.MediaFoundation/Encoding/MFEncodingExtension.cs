@@ -33,6 +33,28 @@ public sealed class MFVideoEncoderSettings : VideoEncoderSettings
 
     [Display(Name = nameof(Strings.UseHardwareAcceleration), ResourceType = typeof(Strings))]
     public IProperty<bool> UseHardwareAcceleration { get; } = Property.CreateValue(true);
+
+    // The file that Auto follows.
+    internal string? OutputFile { get; init; }
+
+    private MFVideoCodec ActualCodec
+    {
+        get
+        {
+            if (OutputFile is not { } file) return Codec.Value;
+
+            MFVideoCodec first = MFEncodingFormat.FromFile(file).VideoCodecs.FirstOrDefault(MFVideoCodec.None);
+            return Codec.Value == MFVideoCodec.Auto || first == MFVideoCodec.None ? first : Codec.Value;
+        }
+    }
+
+    // RGB32 goes into the file as it is.
+    public override bool IsUsed(IProperty property) => property == Codec || ActualCodec switch
+    {
+        MFVideoCodec.None => false,
+        MFVideoCodec.RGB32 => property != Bitrate && property != KeyframeRate,
+        _ => true,
+    };
 }
 
 public enum MFVideoCodec
@@ -60,6 +82,31 @@ public sealed class MFAudioEncoderSettings : AudioEncoderSettings
 
     [Display(Name = nameof(Strings.BitDepth), Description = nameof(Strings.BitDepthDescription), ResourceType = typeof(Strings))]
     public IProperty<MFAudioBitDepth> BitDepth { get; } = Property.CreateValue(MFAudioBitDepth.Bit16);
+
+    // The file that Auto follows.
+    internal string? OutputFile { get; init; }
+
+    private MFAudioCodec ActualCodec => Codec.Value == MFAudioCodec.Auto && OutputFile is { } file
+        ? MFEncodingFormat.FromFile(file).AudioCodecs[0]
+        : Codec.Value;
+
+    // What loses nothing has a depth, but for the samples of 32 bit float, and the others a bit rate.
+    public override bool IsUsed(IProperty property) => property == Codec || ActualCodec switch
+    {
+        MFAudioCodec.None => false,
+        MFAudioCodec.PCM or MFAudioCodec.FLAC or MFAudioCodec.ALAC => property != Bitrate,
+        MFAudioCodec.Float => property != Bitrate && property != BitDepth,
+        _ => property != BitDepth,
+    };
+
+    // The rates that the AAC of Windows takes: https://learn.microsoft.com/en-us/windows/win32/medfound/aac-encoder
+    public override int GetClosestBitrate(int bitrate)
+    {
+        if (ActualCodec != MFAudioCodec.AAC) return bitrate;
+
+        int factor = Channels.Value > 2 ? 6 : 1;
+        return new[] { 96_000, 128_000, 160_000, 192_000 }.Select(rate => rate * factor).MinBy(rate => Math.Abs((long)rate - bitrate));
+    }
 }
 
 public enum MFAudioCodec

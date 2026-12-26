@@ -3,6 +3,7 @@ using Avalonia.Interactivity;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Extensibility;
 using Beutl.Extensions.FFmpeg.Encoding;
+using Beutl.Extensions.FFmpeg.Properties;
 using Beutl.FFmpegIpc.Protocol;
 using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.Logging;
@@ -87,7 +88,7 @@ internal sealed class AudioFormatEditorViewModel
         _currentFormats = [AudioFormat.Default, .. supportedFmts];
         _currentItems = _currentFormats
             .Select(f => new EnumItem(
-                f == AudioFormat.Default ? "Auto" : f.ToString(),
+                f == AudioFormat.Default ? Strings.EncoderOptionsAutomatic : f.ToString(),
                 null,
                 f))
             .ToArray();

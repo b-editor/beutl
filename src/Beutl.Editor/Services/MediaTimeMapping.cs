@@ -1,6 +1,7 @@
 ﻿using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Audio;
+using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Media;
@@ -23,6 +24,7 @@ internal sealed partial class MediaTimeMapping
 
     private readonly TimeRange _elementRange;
     private readonly Clock _sourceClock;
+    private readonly bool _sharesTargetClock;
     private SpeedMap _speed;
     private Controller[] _controllers;
     private readonly MediaTime? _videoDuration;
@@ -44,6 +46,7 @@ internal sealed partial class MediaTimeMapping
     {
         _elementRange = element.Range;
         _sourceClock = new Clock(element, source, timingPeers, timingRoles);
+        _sharesTargetClock = controllers.Count > 0 && CompositionContext.SharesTargetClock(source, controllers[^1].Target);
         // Drawables share SpeedAdjustedTime's speed arithmetic.
         _speed = new SpeedMap(speed, sampleRate, videoPlayback: source is Drawable);
         _controllers = controllers.Select(c => new Controller(element, c.Controller, c.Target, timingPeers, ignoreLoops, timingRoles)).ToArray();
@@ -128,7 +131,8 @@ internal sealed partial class MediaTimeMapping
         return time.Min - sourceRange.Start;
     }
 
-    // Grid offsets for the back piece's frame-counting controllers, from this, the uncut clip at the cut, to back (#3894).
+    // Grid offsets for the back piece's controllers: frame-counting controllers keep the uncut clip's grid, and
+    // controllers whose back piece begins before their target keep whether the uncut clip had begun (#3894, #6296).
     public List<(DrawableTimeController Controller, MediaTime GridOffset)>? ContinuedGridOffsets(MediaTime cut, MediaTimeMapping back)
     {
         if (_controllers.Length != back._controllers.Length) return null;
@@ -139,11 +143,15 @@ internal sealed partial class MediaTimeMapping
         {
             Controller uncut = _controllers[i];
             Controller next = back._controllers[i];
-            if (next.CountsFrames && uncut.TimeBeforeFrames(uncutTime, _elementRange) is { } before
+            if (uncut.TimeBeforeFrames(uncutTime, _elementRange) is { } before
                 && next.TimeBeforeFrames(backTime, back._elementRange) is { } after)
             {
-                next = next.WithGridOffset(uncut.GridOffset + before - after);
-                offsets.Add((next.Owner, next.GridOffset));
+                MediaTime offset = uncut.GridOffset + before - after;
+                if (next.CountsFrames || (after < MediaTime.Zero && offset > MediaTime.Zero))
+                {
+                    next = next.WithGridOffset(offset);
+                    offsets.Add((next.Owner, next.GridOffset));
+                }
             }
             uncutTime = uncut.Map(uncutTime, _elementRange);
             backTime = next.Map(backTime, back._elementRange);
@@ -205,12 +213,15 @@ internal sealed partial class MediaTimeMapping
         bool continuesBeforeStart = false;
         foreach (Controller controller in _controllers)
         {
-            range = controller.Map(range, elementRange, out bool continued);
-            continuesBeforeStart |= continued;
+            range = controller.Map(range, elementRange, out bool continued, out bool replaces);
+            continuesBeforeStart = replaces ? continued : continuesBeforeStart | continued;
         }
 
         TimeRange sourceRange = _sourceClock.GetRange(elementRange);
         Interval sourceTime = range;
+        // Playback checks the innermost remapped target, even when an outer controller set the flag.
+        continuesBeforeStart = continuesBeforeStart && _sharesTargetClock && range.Min < sourceRange.Start
+            && _controllers[^1].TargetStart(elementRange) == sourceRange.Start;
         range = _speed.Map(range.Shift(-sourceRange.Start), sourceRange.Start, extrapolate, conservative);
         // Offset writes use the speed integral, while bounds use the positions SourceVideo reads:
         // a loop wraps the position with OffsetPosition added, and plain playback adds it last.
@@ -221,9 +232,11 @@ internal sealed partial class MediaTimeMapping
             : null;
         if (wrapped.HasValue && !plain && !plainOnly) return wrapped.Value;
         if (!extrapolate && !continuesBeforeStart && _videoDuration is { } original && range.Min < MediaTime.Zero)
+        {
             range = range.Max < MediaTime.Zero
                 ? range.Shift(original)
                 : Interval.Between(Min(range.Min + original, MediaTime.Zero), Max(original, range.Max));
+        }
         range = range.Shift(offset);
         // Counted without its loop, a video plays one cycle from where the loop starts reading.
         if (_countsOneCycle && _videoDuration is { } cycle && cycle > MediaTime.Zero)
@@ -422,22 +435,32 @@ internal sealed partial class MediaTimeMapping
             return moment;
         }
 
-        public Interval Map(Interval time, TimeRange elementRange) => Map(time, elementRange, out _);
+        public Interval Map(Interval time, TimeRange elementRange) => Map(time, elementRange, out _, out _);
 
-        // continuesBeforeStart: a frame the uncut clip began before the cut, which SourceVideo reads back from its offset.
-        public Interval Map(Interval time, TimeRange elementRange, out bool continuesBeforeStart)
+        public MediaTime TargetStart(TimeRange elementRange) => _targetClock!.GetRange(elementRange).Start;
+
+        // continuesBeforeStart: the interval reaches the target before its start where the uncut clip had reached it.
+        // replacesInherited: a GridOffset above zero places the uncut time before the target, so this answer replaces
+        // the outer controller's instead of adding to it.
+        public Interval Map(Interval time, TimeRange elementRange, out bool continuesBeforeStart, out bool replacesInherited)
         {
             continuesBeforeStart = false;
+            replacesInherited = false;
             if (MapBeforeFrames(time, elementRange) is not ({ } local, var targetStart))
                 return time;
             if (_frameRate > 0)
+                local = new Interval(Quantize(local.Min), Quantize(local.Max));
+            if (_gridOffset > MediaTime.Zero && local.Min < MediaTime.Zero)
             {
-                var counted = new Interval(Quantize(local.Min), Quantize(local.Max));
-                continuesBeforeStart = _gridOffset > MediaTime.Zero && local.Min >= MediaTime.Zero && counted.Min < MediaTime.Zero;
-                local = counted;
+                replacesInherited = true;
+                continuesBeforeStart = Add(local.Min, _gridOffset) >= RoundingSlack;
             }
             return local.Shift(targetStart);
         }
+
+        // Truncating speed in playback against rounding in the editor can leave the uncut time a flick or two below zero
+        // at the frame the uncut clip begins.
+        private static readonly MediaTime RoundingSlack = new(-2);
 
         // The time from its target's start that this controller plays at time, before it counts frames.
         public MediaTime? TimeBeforeFrames(Interval time, TimeRange elementRange)
@@ -465,7 +488,8 @@ internal sealed partial class MediaTimeMapping
         }
 
         private MediaTime Quantize(MediaTime time)
-            => MediaTime.FromSeconds(Math.Floor((time + _gridOffset).ToSeconds() * _frameRate) / _frameRate) - _gridOffset;
+            => Add(MediaTime.FromSeconds(Math.Floor(Add(time, _gridOffset).ToSeconds() * _frameRate) / _frameRate),
+                -_gridOffset);
 
     }
 

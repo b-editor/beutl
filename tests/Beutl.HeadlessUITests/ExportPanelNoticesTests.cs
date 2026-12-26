@@ -1,0 +1,273 @@
+﻿using Avalonia.Headless.NUnit;
+using Beutl.Graphics.Shapes;
+using Beutl.Language;
+using Beutl.Media;
+using Beutl.Media.Source;
+using Beutl.RuntimeComponents;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels.Export;
+
+namespace Beutl.HeadlessUITests;
+
+// What the export panel (#6191) tells before an export starts, and what the user can do about it there.
+[TestFixture, NonParallelizable]
+[SetUICulture("en-US")]
+public sealed class ExportPanelNoticesTests
+{
+    [AvaloniaTest]
+    public async Task An_export_that_nothing_is_wrong_with_has_no_notice()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-none");
+
+        Assert.That((harness.Panel.CanExport.Value, harness.Panel.Notices.Count), Is.EqualTo((true, 0)));
+    }
+
+    [AvaloniaTest]
+    public async Task A_file_without_a_name_cannot_be_exported()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-name");
+
+        foreach (string name in new[] { "", "  ", ".mp4" })
+        {
+            harness.Panel.FileName.Value = "before.mp4";
+            await harness.SettleAsync();
+            harness.Panel.FileName.Value = name;
+            Assert.That(harness.Panel.CanExport.Value, Is.False, "At once, as the button could be next.");
+            await harness.SettleAsync();
+            Assert.That((harness.Panel.CanExport.Value, harness.Notices.Single()), Is.EqualTo((false, ExportStrings.FileNameInvalid)), $"'{name}'");
+        }
+
+        harness.Panel.FileName.Value = "a.mp4";
+        await harness.SettleAsync();
+        Assert.That((harness.Panel.CanExport.Value, harness.Panel.Notices.Count), Is.EqualTo((true, 0)));
+
+        // Not even the systems that take the most characters take this one.
+        harness.Panel.FileName.Value = "1/2.mp4";
+        await harness.SettleAsync();
+        harness.Panel.CompleteName();
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Single(), harness.Panel.FileName.Value),
+            Is.EqualTo((false, SettingsStrings.The_following_characters_are_not_allowed, "1/2.mp4")));
+    }
+
+    // It is looked at again while the panel is open.
+    [AvaloniaTest]
+    public async Task An_empty_scene_has_nothing_to_export()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-empty", filled: 0);
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Single()), Is.EqualTo((false, ExportStrings.SceneEmpty)));
+
+        await TestShell.AddElementAsync(harness.Editor, () => new RectShape(), MediaTime.Zero, harness.Scene.Duration.Value);
+
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.CanExport.Value, TimeSpan.FromSeconds(5));
+        Assert.That(harness.Panel.Notices, Is.Empty);
+    }
+
+    [AvaloniaTest]
+    public async Task A_format_that_no_encoder_writes_cannot_be_exported()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-encoder");
+
+        ExportPanelHarness.RemoveEncoders();
+        await harness.SelectAsync(ExportPurpose.X);
+
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Single()), Is.EqualTo((false, ExportStrings.NoEncoder)));
+    }
+
+    [AvaloniaTest]
+    public async Task Missing_media_stops_the_export_of_the_part_that_shows_it()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-missing", filled: 5);
+        await TestShell.AddElementAsync(harness.Editor, () =>
+        {
+            var source = new VideoSource();
+            source.ReadFrom(new Uri(harness.PathOf("gone.mov")));
+            return new Graphics.SourceVideo { Source = { Value = source } };
+        }, MediaTime.FromSeconds(5), MediaTime.FromSeconds(5));
+        string text = string.Format(ExportStrings.MissingMedia, 1);
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Notices.Contains(text), TimeSpan.FromSeconds(5));
+        Assert.That((harness.Panel.CanExport.Value, harness.Panel.Notices.Single(notice => notice.Text == text).Action), Is.EqualTo((false, ExportStrings.Relink)));
+
+        harness.Panel.RangeEnd.Value = 0.4;
+        await harness.SettleAsync();
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Contains(text)), Is.EqualTo((true, false)));
+    }
+
+    [AvaloniaTest]
+    public async Task An_empty_end_can_be_left_out()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-end", seconds: 20, filled: 12.5);
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Single()), Is.EqualTo((true, string.Format(ExportStrings.EmptyEnd, "8 s"))));
+
+        await harness.ActOnAsync(ExportStrings.ExcludeFromRange);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(harness.Panel.Draft.Value.Range.Value, Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(12.5))));
+            Assert.That(harness.Panel.RangeEnd.Value, Is.EqualTo(0.625).Within(0.001));
+            Assert.That(harness.Panel.Notices, Is.Empty);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_name_that_is_taken_can_get_a_number()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-same");
+        File.WriteAllText(harness.PathOf("movie.mp4"), "");
+        File.WriteAllText(harness.PathOf("movie 2.mp4"), "");
+
+        harness.Panel.FileName.Value = "movie.mp4";
+        await harness.SettleAsync();
+        // Replacing the file is what the user may want.
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Single()), Is.EqualTo((true, ExportStrings.SameName)));
+        await harness.ActOnAsync(ExportStrings.AddNumber);
+
+        Assert.That((harness.Panel.FileName.Value, harness.Panel.Notices.Count), Is.EqualTo(("movie 3.mp4", 0)));
+    }
+
+    [AvaloniaTest]
+    public async Task A_name_that_is_in_the_queue_can_get_a_number()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-queued");
+        await harness.AddSoundAsync("song.mp3");
+        await harness.SettleAsync();
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Single()), Is.EqualTo((true, ExportStrings.SameNameInQueue)));
+
+        await harness.ActOnAsync(ExportStrings.AddNumber);
+        Assert.That((harness.Panel.FileName.Value, harness.Panel.Notices.Count), Is.EqualTo(("song 2.mp3", 0)));
+
+        // The next export takes the place of the entry whose settings are open.
+        harness.Panel.ActiveJobs.Single().Edit();
+        await harness.SettleAsync();
+        Assert.That((harness.Panel.FileName.Value, harness.Panel.Notices.Count), Is.EqualTo(("song.mp3", 0)));
+    }
+
+    // It keeps its place, unlike one that waits, and its file is replaced later.
+    [AvaloniaTest]
+    public async Task A_name_that_the_running_export_has_is_like_that_of_a_file()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-running");
+        TaskCompletionSource release = harness.Hold();
+        await harness.AddSoundAsync("song.mp3");
+        harness.Panel.ExportAll();
+        await harness.WaitUntilHalfWayAsync();
+
+        await harness.NameSoundAsync("song.mp3");
+        Assert.That(harness.Notices, Is.EqualTo(new[] { ExportStrings.SameName }));
+
+        harness.Panel.AddToQueue();
+        Assert.That(harness.Panel.ActiveJobs.Select(job => job.State), Is.EqualTo(new[] { ExportJobState.Running, ExportJobState.Added }));
+        release.SetResult();
+        await harness.WaitUntilIdleAsync();
+    }
+
+    [AvaloniaTest]
+    [TestCase("X", 200, nameof(ExportStrings.TooLongForX), "2:20", 140)]
+    [TestCase("Gif", 60, nameof(ExportStrings.LongGif), "0:15", 15)]
+    [TestCase("Discord", 600, nameof(ExportStrings.LowQualityForLength), "1:00", 60)]
+    public async Task A_video_that_is_too_long_for_its_purpose_can_be_shortened(string purpose, double seconds, string text, string length, double limit)
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-long", seconds: seconds);
+        await harness.SelectAsync(Enum.Parse<ExportPurpose>(purpose));
+        string expected = string.Format(typeof(ExportStrings).GetProperty(text)!.GetValue(null) as string ?? "", "10:00");
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Single()), Is.EqualTo((true, expected)));
+
+        await harness.ActOnAsync(string.Format(ExportStrings.ShortenTo, length));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(harness.Panel.Draft.Value.Range.Value?.Duration, Is.EqualTo(MediaTime.FromSeconds(limit)));
+            Assert.That(harness.Panel.Notices, Is.Empty);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_file_that_may_not_fit_on_the_disk_is_told_of()
+    {
+        // About 50 TB.
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-space");
+        harness.Video.Bitrate.Value = 2_000_000_000;
+        harness.Scene.Children[0].Length.Value = harness.Scene.Duration.Value = MediaTime.FromSeconds(200_000);
+
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.Notices.Count > 0, TimeSpan.FromSeconds(10));
+
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Single()[..45]), Is.EqualTo((true, ExportStrings.NotEnoughSpace[..45])));
+    }
+
+    [AvaloniaTest]
+    public async Task Supersampling_beyond_what_can_be_rendered_stops_the_export_and_says_so()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-supersampling", width: 5000, height: 48);
+        harness.Panel.Draft.Value.SupersampleFactor.Value = 4;
+        await harness.SettleAsync();
+        string? warning = harness.Panel.Draft.Value.SupersampleWarning.Value;
+        Assert.That(warning, Is.Not.Null);
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Single()), Is.EqualTo((false, warning)));
+
+        harness.Panel.Draft.Value.SupersampleFactor.Value = 1;
+        await harness.SettleAsync();
+        Assert.That((harness.Panel.CanExport.Value, harness.Panel.Notices.Count), Is.EqualTo((true, 0)));
+    }
+
+    [AvaloniaTest]
+    public async Task FFmpeg_can_be_installed_from_the_panel()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-ffmpeg");
+        var installation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var component = new MissingFFmpeg(installation.Task);
+        RuntimeComponentInstaller[] others = [.. TestShell.Components.Installers.Where(installer => installer.Component.Id == component.Id)];
+        Assume.That(others, Is.Empty);
+        TestShell.Components.Register(component);
+        try
+        {
+            await harness.SelectAsync(ExportPurpose.Gif);
+            ExportNoticeViewModel notice = harness.Panel.Notices.Single();
+            Assert.That((harness.Panel.CanExport.Value, notice.Text, notice.Action, notice.IsWarning),
+                Is.EqualTo((false, ExportStrings.NeedsFFmpeg, ExportStrings.Install, false)));
+
+            // The purposes that need no FFmpeg go on without it.
+            await harness.SelectAsync(ExportPurpose.Mp4);
+            Assert.That((harness.Panel.CanExport.Value, harness.Panel.Notices.Count), Is.EqualTo((true, 0)));
+
+            await harness.SelectAsync(ExportPurpose.Gif);
+            await harness.ActOnAsync(ExportStrings.Install);
+            Assert.That(harness.Panel.Notices.Single().Action, Is.EqualTo(ExportStrings.Installing));
+            harness.Panel.Notices.Single().Act();
+
+            installation.SetResult();
+            await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.CanExport.Value, TimeSpan.FromSeconds(10));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(harness.Panel.Notices, Is.Empty);
+                Assert.That(component.Installations, Is.EqualTo(1));
+                Assert.That(harness.Panel.Purpose.Value, Is.EqualTo(ExportPurpose.Gif));
+            }
+        }
+        finally
+        {
+            installation.TrySetResult();
+            TestShell.Components.Unregister(component);
+        }
+    }
+
+    // Stands for FFmpeg on a machine that does not have it.
+    private sealed class MissingFFmpeg(Task installation) : RuntimeComponent
+    {
+        private volatile bool _isInstalled;
+
+        public int Installations;
+
+        public override string Id => "ffmpeg";
+
+        public override string DisplayName => "FFmpeg";
+
+        public override Task<RuntimeComponentInfo?> FindInstalledAsync(CancellationToken cancellationToken)
+            => Task.FromResult(_isInstalled ? new RuntimeComponentInfo("8.0", "ffmpeg") : null);
+
+        public override async Task InstallAsync(RuntimeComponentInstallContext context, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref Installations);
+            await installation.WaitAsync(cancellationToken);
+            _isInstalled = true;
+        }
+    }
+}

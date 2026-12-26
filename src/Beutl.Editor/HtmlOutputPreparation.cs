@@ -4,6 +4,7 @@ using Beutl.IO;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
+using Beutl.Models;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Editor;
@@ -54,8 +55,9 @@ internal static class HtmlOutputPreparation
     {
         var visitedScenes = new HashSet<(Scene, CompositionTarget?)>();
         Rational rate = frameRate ?? scene.GetFrameRate();
+        var frames = new ExportFrames(scene, range.Start, rate);
         foreach (IFileSource source in ProxySourceEnumerator.EnumerateRenderableSceneSources(
-                     scene, visitedScenes, CompositionTarget.Graphics, range, rate, range.Start))
+                     scene, visitedScenes, CompositionTarget.Graphics, range, rate, frames))
         {
             if (source is HtmlSource && source.Uri is { IsFile: true } uri && File.Exists(uri.LocalPath))
             {

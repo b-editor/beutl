@@ -308,10 +308,15 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>The elements that undo has taken out of the scene since the file was written, and that have not come back, by id.</summary>
         public HashSet<Guid> Undone { get; } = [];
 
+        /// <summary>
+        /// The sound that had been put away from the picture of a video when that was deleted, by the id of the clip. Undo brings the picture back without it.
+        /// </summary>
+        public Dictionary<string, Guid> PutAway { get; } = new(StringComparer.Ordinal);
+
         /// <summary>The variables whose values were changed since the file was written, in the order they were changed.</summary>
         public List<DirtyVariable> DirtyVariables { get; } = [];
 
-        /// <summary>The attributes of each clip that give its layer and its media, as the file had them when it was last read.</summary>
+        /// <summary>The layer, media and resolved timeline times of each clip at the last reading.</summary>
         public Dictionary<string, ClipRaw> Raw { get; } = new(StringComparer.Ordinal);
 
         /// <summary>What each variable's default was when the file was last read, as JSON.</summary>
@@ -378,7 +383,7 @@ internal sealed partial class HtmlCompositionSync
     private readonly record struct LaidOutPicture(string? Source, bool IsStep = false);
 
     private readonly record struct ClipRaw(
-        int? TrackIndex, int? ZIndex, string? Source, double? MediaStart, double? PlaybackRate, double? Volume);
+        int? TrackIndex, int? ZIndex, string? Source, double? MediaStart, double? PlaybackRate, double? Volume, long? Start, long? Length);
 
     // The composition that an element which comes back was of. The same file can have been added anew since that one went.
     private RetiredComposition? FindRetired(string path, Element element)

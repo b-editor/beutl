@@ -221,14 +221,16 @@ internal sealed partial class VectorFieldPanel : Panel
     private void PlaceInTable(double width)
     {
         bool hasButton = Menu.DesiredSize.Width > 0;
-        TableRow row = GetTableRow(this) ?? FindTable(Count, width + 2 * Border, _name, hasButton);
-        if (hasButton && row.End < Inset + MenuWidth) row = row with { End = Inset + MenuWidth };
+        // More than the button for keyframes can follow the numbers, which moves the letters above them as well.
+        double more = Math.Max(Menu.DesiredSize.Width - MenuWidth, 0);
+        TableRow row = GetTableRow(this) ?? FindTable(Count, width - more + 2 * Border, _name, hasButton);
+        if (hasButton) row = row with { End = Math.Max(row.End, Inset + MenuWidth) + more };
         if (Editor is { } editor) editor.FieldRow = row;
 
         double[] ends = Ends(width + 2 * Border, Count, row);
         double column = row.Step - (row.IsNarrow ? NarrowColumnGap : ColumnGap);
         double[] letters = row.IsNarrow ? VectorLetters.Measure(Editor!) : [];
-        double[] cells = Fit(width, cells => cells.Index().All(cell =>
+        double[] cells = Fit(width - more, cells => cells.Index().All(cell =>
             row.IsNarrow ? letters[cell.Index] + LetterGap + LightPadding + cell.Item <= column
             : cell.Index > 0 ? cell.Item <= column
             : cell.Item <= ends[0] - Border - _name + NameMarginSlack));

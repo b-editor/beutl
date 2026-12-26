@@ -68,7 +68,17 @@ public sealed partial class PropertyFieldPanel : Panel
         {
             // Without a limit it is not known yet how much room the name gets, as in the first pass of a field with several
             // numbers, where the name is all there is in here.
-            if (double.IsFinite(availableSize.Width)) TellNameCut(needed > availableSize.Width + NameMarginSlack);
+            if (double.IsFinite(availableSize.Width))
+            {
+                TellNameCut(needed > availableSize.Width + NameMarginSlack);
+                // A text that wraps is higher in the width there is.
+                if (Children.Count == 1 && needed > availableSize.Width)
+                {
+                    Children[0].Measure(availableSize);
+                    height = Children[0].DesiredSize.Height;
+                }
+            }
+
             return new Size(start + Math.Min(needed, availableSize.Width), height);
         }
 
@@ -107,8 +117,13 @@ public sealed partial class PropertyFieldPanel : Panel
 
     private void TellNameCut(bool isCut)
     {
+        // A text whose name is in a line above it is in a panel of its own.
+        if (Children[0] is not TextBlock name) return;
+
         if (this.FindAncestorOfType<PropertyEditor>() is { } editor)
             editor.IsNameCut = isCut;
+        else
+            ToolTip.SetTip(name, isCut ? name.Text : null);
     }
 
     private double ValueNeeds

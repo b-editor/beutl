@@ -24,11 +24,11 @@ on Windows; on Linux/macOS use `-f net11.0` where a single framework is needed.
 ```bash
 dotnet build Beutl.slnx                                            # build
 dotnet test Beutl.slnx -f net11.0 --settings coverlet.runsettings  # test
-dotnet format Beutl.slnx                                           # format
+dotnet run build/format.cs                                         # format
 ./build.sh <Target>                                                # Nuke (same as CI)
 ```
 
-`dotnet format` is enforced in CI ([Format check](.github/workflows/format-check.yml)),
+`dotnet run build/format.cs` is enforced in CI ([Format check](.github/workflows/format-check.yml)),
 so run it before pushing.
 
 ### Running / Debugging

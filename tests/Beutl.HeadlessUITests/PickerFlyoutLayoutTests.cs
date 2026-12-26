@@ -9,8 +9,6 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
-using Beutl.Editor.Components.OutputTab.ViewModels;
-using Beutl.Editor.Components.OutputTab.Views;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Components.TimelineTab.Views;
@@ -42,27 +40,6 @@ public sealed class PickerFlyoutLayoutTests
 
     [TearDown]
     public void RestorePopupHost() => TestAppBuilder.HeadlessOptions.OverlayPopups = _previousOverlayPopups;
-
-    [AvaloniaTest]
-    public async Task Output_picker_grows_when_search_is_shown()
-    {
-        var (_, _, editor) = await TestShell.OpenNewSceneAsync("output-picker-layout");
-        using var model = new OutputTabViewModel(editor);
-        var view = new OutputTabView { DataContext = model };
-        var window = CreateWindow(view);
-        try
-        {
-            window.Show();
-            HeadlessTestHelpers.Render();
-            view.FindControl<DropDownButton>("ProfilesButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var presenter = GetPresenter<OutputPickerFlyoutPresenter>(window);
-            double height = TopLevel.GetTopLevel(presenter)!.ClientSize.Height;
-            presenter.ShowSearchBox = true;
-            VerifyFits(presenter, "output-search");
-            Assert.That(TopLevel.GetTopLevel(presenter)!.ClientSize.Height, Is.GreaterThan(height));
-        }
-        finally { window.Close(); }
-    }
 
     [AvaloniaTest]
     [TestCase("error")]

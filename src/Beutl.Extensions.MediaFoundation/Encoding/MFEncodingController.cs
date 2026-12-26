@@ -28,9 +28,9 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
     private static readonly TimeSpan s_finalizePollInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan s_cancelledFinalizeLimit = TimeSpan.FromSeconds(5);
 
-    public override MFVideoEncoderSettings VideoSettings { get; } = new();
+    public override MFVideoEncoderSettings VideoSettings { get; } = new() { OutputFile = outputFile };
 
-    public override MFAudioEncoderSettings AudioSettings { get; } = new();
+    public override MFAudioEncoderSettings AudioSettings { get; } = new() { OutputFile = outputFile };
 
     public override bool IsVideoEnabled
         => MFEncodingFormat.FromFile(OutputFile).VideoCodecs.Length > 0 && VideoSettings.Codec.Value != MFVideoCodec.None;
@@ -408,7 +408,12 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
         using (var canvas = new SKCanvas(scaled))
         {
             canvas.Clear(SKColors.Black);
-            canvas.DrawBitmap(source, new SKRect(0, 0, size.Width, size.Height),
+            // An output of another aspect ratio gets the whole frame with black bars rather than a stretched one.
+            float scale = Math.Min((float)size.Width / converted.Width, (float)size.Height / converted.Height);
+            float width = converted.Width * scale, height = converted.Height * scale;
+            // Sizes are rounded, and what that takes needs no bars.
+            if (size.Width - width <= 2 && size.Height - height <= 2) (width, height) = (size.Width, size.Height);
+            canvas.DrawBitmap(source, SKRect.Create((size.Width - width) / 2, (size.Height - height) / 2, width, height),
                 new SKSamplingOptions(SKFilterMode.Linear));
         }
 

@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve"><value>Xuất</value></data>
+  <data name="Queue" xml:space="preserve"><value>Hàng đợi</value></data>
+  <data name="Close" xml:space="preserve"><value>Đóng</value></data>
+  <data name="Export" xml:space="preserve"><value>Xuất</value></data>
+  <data name="AddToQueue" xml:space="preserve"><value>Thêm vào hàng đợi</value></data>
+  <data name="ExportAll" xml:space="preserve"><value>Xuất tất cả</value></data>
+  <data name="StopAll" xml:space="preserve"><value>Dừng tất cả</value></data>
+  <data name="StopAfterCurrent" xml:space="preserve"><value>Dừng sau lượt xuất hiện tại</value></data>
+  <data name="Completed" xml:space="preserve"><value>Đã xuất xong</value></data>
+  <data name="Failed" xml:space="preserve"><value>Xuất thất bại</value></data>
+  <data name="FailedTitle" xml:space="preserve"><value>Không thể xuất</value></data>
+  <data name="PercentAndRemaining" xml:space="preserve"><value>{0} · còn {1}</value></data>
+  <data name="Remaining" xml:space="preserve"><value>Còn {0}</value></data>
+  <data name="Purpose_Vertical" xml:space="preserve"><value>Video dọc</value></data>
+  <data name="Purpose_Audio" xml:space="preserve"><value>Chỉ âm thanh</value></data>
+  <data name="Purpose_Editing" xml:space="preserve"><value>Để biên tập</value></data>
+  <data name="Purpose_Mp4_Tip" xml:space="preserve"><value>Phát được trên hầu hết thiết bị.</value></data>
+  <data name="Purpose_YouTube_Tip" xml:space="preserve"><value>Xuất với cài đặt do YouTube khuyến nghị.</value></data>
+  <data name="Purpose_X_Tip" xml:space="preserve"><value>Xuất với cài đặt do X khuyến nghị. Thời lượng tối đa là 2:20.</value></data>
+  <data name="Purpose_Vertical_Tip" xml:space="preserve"><value>Dành cho TikTok, Reels và Shorts.</value></data>
+  <data name="Purpose_Discord_Tip" xml:space="preserve"><value>Giữ dung lượng tệp trong giới hạn.</value></data>
+  <data name="Purpose_Audio_Tip" xml:space="preserve"><value>Xuất âm thanh, không kèm hình ảnh.</value></data>
+  <data name="Purpose_Gif_Tip" xml:space="preserve"><value>Ảnh không có âm thanh, phát lặp lại.</value></data>
+  <data name="Purpose_Editing_Tip" xml:space="preserve"><value>ProRes, ít suy hao, dùng cho phần mềm biên tập khác.</value></data>
+  <data name="FileName" xml:space="preserve"><value>Tên tệp</value></data>
+  <data name="Folder" xml:space="preserve"><value>Lưu vào</value></data>
+  <data name="FrameSize" xml:space="preserve"><value>Kích thước khung hình</value></data>
+  <data name="CustomSize" xml:space="preserve"><value>Kích thước tùy chỉnh</value></data>
+  <data name="Quality" xml:space="preserve"><value>Chất lượng</value></data>
+  <data name="AspectRatio" xml:space="preserve"><value>Tỷ lệ khung hình</value></data>
+  <data name="SizeAdjustment" xml:space="preserve"><value>Cách vừa khung</value></data>
+  <data name="SizeLimit" xml:space="preserve"><value>Giới hạn dung lượng</value></data>
+  <data name="CustomSizeLimit" xml:space="preserve"><value>Giới hạn tùy chỉnh</value></data>
+  <data name="Format" xml:space="preserve"><value>Định dạng</value></data>
+  <data name="AudioQuality" xml:space="preserve"><value>Chất lượng âm thanh</value></data>
+  <data name="FrameRate" xml:space="preserve"><value>Tốc độ khung hình</value></data>
+  <data name="Custom" xml:space="preserve"><value>Tùy chỉnh</value></data>
+  <data name="Low" xml:space="preserve"><value>Thấp</value></data>
+  <data name="Standard" xml:space="preserve"><value>Tiêu chuẩn</value></data>
+  <data name="High" xml:space="preserve"><value>Cao</value></data>
+  <data name="Highest" xml:space="preserve"><value>Cao nhất</value></data>
+  <data name="Crop" xml:space="preserve"><value>Cắt xén</value></data>
+  <data name="ShowAll" xml:space="preserve"><value>Hiện toàn bộ</value></data>
+  <data name="Small" xml:space="preserve"><value>Nhỏ</value></data>
+  <data name="Medium" xml:space="preserve"><value>Vừa</value></data>
+  <data name="Large" xml:space="preserve"><value>Lớn</value></data>
+  <data name="Size_Same_Tip" xml:space="preserve"><value>{0}. Bằng kích thước cảnh.</value></data>
+  <data name="Size_Larger_Tip" xml:space="preserve"><value>{0}. Lớn hơn cảnh.</value></data>
+  <data name="Size_Smaller_Tip" xml:space="preserve"><value>{0}. Nhỏ hơn cảnh.</value></data>
+  <data name="Quality_Low_Tip" xml:space="preserve"><value>Tệp nhỏ, phù hợp để kiểm tra hoặc gửi đi.</value></data>
+  <data name="Quality_Standard_Tip" xml:space="preserve"><value>Phù hợp để đăng tải và lưu trữ.</value></data>
+  <data name="Quality_High_Tip" xml:space="preserve"><value>Giữ được chất lượng ở cảnh có nhiều chuyển động.</value></data>
+  <data name="Quality_Highest_Tip" xml:space="preserve"><value>Gần như không suy hao. Tệp có dung lượng lớn.</value></data>
+  <data name="Crop_Tip" xml:space="preserve"><value>Cắt bỏ phần không vừa khung.</value></data>
+  <data name="ShowAll_Tip" xml:space="preserve"><value>Lấp phần còn lại bằng hình ảnh làm mờ.</value></data>
+  <data name="SizeLimit_Tip" xml:space="preserve"><value>Tốc độ bit được tính để tệp không vượt quá giới hạn.</value></data>
+  <data name="FrameRate_Same_Tip" xml:space="preserve"><value>Giống với cảnh.</value></data>
+  <data name="Details" xml:space="preserve"><value>Chi tiết</value></data>
+  <data name="Video" xml:space="preserve"><value>Video</value></data>
+  <data name="Audio" xml:space="preserve"><value>Âm thanh</value></data>
+  <data name="Other" xml:space="preserve"><value>Khác</value></data>
+  <data name="Encoder" xml:space="preserve"><value>Bộ mã hóa</value></data>
+  <data name="Supersampling" xml:space="preserve"><value>Supersampling</value></data>
+  <data name="Reset" xml:space="preserve"><value>Đặt lại</value></data>
+  <data name="EstimatedTime" xml:space="preserve"><value>Thời gian ước tính  {0}</value></data>
+  <data name="About" xml:space="preserve"><value>khoảng {0}</value></data>
+  <data name="AtMost" xml:space="preserve"><value>tối đa {0}</value></data>
+  <data name="Seconds" xml:space="preserve"><value>{0} giây</value></data>
+  <data name="Minutes" xml:space="preserve"><value>{0} phút</value></data>
+  <data name="MinutesAndSeconds" xml:space="preserve"><value>{0} phút {1} giây</value></data>
+  <data name="MissingMedia" xml:space="preserve"><value>Không thể bắt đầu xuất. Số phương tiện bị thiếu: {0}</value></data>
+  <data name="Relink" xml:space="preserve"><value>Liên kết lại</value></data>
+  <data name="EmptyEnd" xml:space="preserve"><value>Không có gì trong {0} cuối cùng.</value></data>
+  <data name="ExcludeFromRange" xml:space="preserve"><value>Loại khỏi phạm vi</value></data>
+  <data name="SameName" xml:space="preserve"><value>Đã có tệp cùng tên. Khi xuất, tệp đó sẽ bị ghi đè.</value></data>
+  <data name="SameNameInQueue" xml:space="preserve"><value>Hàng đợi đã có lượt xuất cùng tên. Lượt xuất này sẽ thay thế lượt đó.</value></data>
+  <data name="AddNumber" xml:space="preserve"><value>Thêm số</value></data>
+  <data name="NeedsFFmpeg" xml:space="preserve"><value>Lượt xuất này cần FFmpeg.</value></data>
+  <data name="Install" xml:space="preserve"><value>Cài đặt</value></data>
+  <data name="Installing" xml:space="preserve"><value>Đang cài đặt…</value></data>
+  <data name="TooLongForX" xml:space="preserve"><value>X chỉ nhận video dài tối đa 2:20.</value></data>
+  <data name="LowQualityForLength" xml:space="preserve"><value>Với thời lượng {0}, chất lượng hình ảnh giảm mạnh.</value></data>
+  <data name="LongGif" xml:space="preserve"><value>GIF càng dài thì dung lượng càng lớn.</value></data>
+  <data name="ShortenTo" xml:space="preserve"><value>Rút ngắn còn {0}</value></data>
+  <data name="FileNameInvalid" xml:space="preserve"><value>Hãy nhập tên tệp.</value></data>
+  <data name="SceneEmpty" xml:space="preserve"><value>Cảnh không có phần tử nào.</value></data>
+  <data name="Waiting" xml:space="preserve"><value>Đang chờ</value></data>
+  <data name="Stopped" xml:space="preserve"><value>Đã dừng</value></data>
+  <data name="Finishing" xml:space="preserve"><value>Đang hoàn tất…</value></data>
+  <data name="History" xml:space="preserve"><value>Lịch sử</value></data>
+  <data name="RemoveFromQueue" xml:space="preserve"><value>Gỡ khỏi hàng đợi</value></data>
+  <data name="Stop" xml:space="preserve"><value>Dừng</value></data>
+  <data name="EditSettings" xml:space="preserve"><value>Sửa cài đặt</value></data>
+  <data name="ExportAgain" xml:space="preserve"><value>Xuất lại</value></data>
+  <data name="Retry" xml:space="preserve"><value>Thử lại</value></data>
+  <data name="EmptyQueue" xml:space="preserve"><value>Các lượt xuất bạn thêm vào hàng đợi sẽ hiện ở đây.</value></data>
+  <data name="Today" xml:space="preserve"><value>Hôm nay {0}</value></data>
+  <data name="Yesterday" xml:space="preserve"><value>Hôm qua {0}</value></data>
+  <data name="OpenFolder" xml:space="preserve"><value>Mở thư mục</value></data>
+  <data name="CopyFile" xml:space="preserve"><value>Sao chép tệp</value></data>
+  <data name="OtherFormat" xml:space="preserve"><value>Xuất sang định dạng khác</value></data>
+  <data name="ShowQueue" xml:space="preserve"><value>Hiện hàng đợi</value></data>
+  <data name="ChangeFolder" xml:space="preserve"><value>Đổi thư mục</value></data>
+  <data name="Play" xml:space="preserve"><value>Phát</value></data>
+  <data name="Preset" xml:space="preserve"><value>Cài đặt sẵn</value></data>
+  <data name="NoPreset" xml:space="preserve"><value>Không có</value></data>
+  <data name="SaveAsPreset" xml:space="preserve"><value>Lưu làm cài đặt sẵn</value></data>
+  <data name="Stereo" xml:space="preserve"><value>Stereo</value></data>
+  <data name="Mono" xml:space="preserve"><value>Mono</value></data>
+  <data name="Channels" xml:space="preserve"><value>{0} kênh</value></data>
+  <data name="Colors256" xml:space="preserve"><value>256 màu</value></data>
+  <data name="SameAsScene" xml:space="preserve">
+    <value>Giống cảnh</value>
+  </data>
+  <data name="KeyframeInterval" xml:space="preserve">
+    <value>Khoảng khung hình chính</value>
+  </data>
+  <data name="Bitrate" xml:space="preserve">
+    <value>Tốc độ bit</value>
+  </data>
+  <data name="SampleRate" xml:space="preserve">
+    <value>Tần số lấy mẫu</value>
+  </data>
+  <data name="AudioChannels" xml:space="preserve">
+    <value>Kênh</value>
+  </data>
+  <data name="FrameUnit" xml:space="preserve">
+    <value>khung hình</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>Tự động</value>
+  </data>
+  <data name="Surround" xml:space="preserve">
+    <value>Surround {0}</value>
+  </data>
+  <data name="Failure_Denied" xml:space="preserve">
+    <value>Beutl không có quyền ghi vào thư mục này.</value>
+  </data>
+  <data name="Failure_NoFolder" xml:space="preserve">
+    <value>Thư mục không tồn tại.</value>
+  </data>
+  <data name="Failure_DiskFull" xml:space="preserve">
+    <value>Không đủ dung lượng trống cho tệp.</value>
+  </data>
+  <data name="ShowDetails" xml:space="preserve">
+    <value>Hiện chi tiết</value>
+  </data>
+  <data name="HideDetails" xml:space="preserve">
+    <value>Ẩn chi tiết</value>
+  </data>
+  <data name="ExportAllAgain" xml:space="preserve">
+    <value>Xuất lại tất cả</value>
+  </data>
+  <data name="WaitingAbout" xml:space="preserve">
+    <value>Đang chờ · {0}</value>
+  </data>
+  <data name="Color" xml:space="preserve">
+    <value>Màu</value>
+  </data>
+  <data name="CustomColor" xml:space="preserve">
+    <value>Màu tùy chỉnh</value>
+  </data>
+  <data name="PresetName" xml:space="preserve">
+    <value>Tên cài đặt sẵn</value>
+  </data>
+  <data name="SavePreset" xml:space="preserve">
+    <value>Lưu</value>
+  </data>
+  <data name="DeletePreset" xml:space="preserve">
+    <value>Xóa cài đặt sẵn</value>
+  </data>
+  <data name="More" xml:space="preserve">
+    <value>Thao tác khác</value>
+  </data>
+  <data name="Background" xml:space="preserve">
+    <value>Nền</value>
+  </data>
+  <data name="Opaque" xml:space="preserve">
+    <value>Đục</value>
+  </data>
+  <data name="Transparent" xml:space="preserve">
+    <value>Trong suốt</value>
+  </data>
+  <data name="Opaque_Tip" xml:space="preserve">
+    <value>Vùng trống có màu đen.</value>
+  </data>
+  <data name="Transparent_Tip" xml:space="preserve">
+    <value>Vùng trống vẫn trong suốt. Tệp sẽ lớn hơn.</value>
+  </data>
+  <data name="Failure_AboveLimit" xml:space="preserve">
+    <value>Tệp không vừa trong giới hạn {0}. Hãy rút ngắn phạm vi.</value>
+  </data>
+  <data name="NoEncoder" xml:space="preserve">
+    <value>Không có bộ mã hóa nào ghi được định dạng này.</value>
+  </data>
+  <data name="NotEnoughSpace" xml:space="preserve">
+    <value>Có thể không đủ dung lượng trống cho tệp. Tệp cần khoảng {0}, còn trống {1}.</value>
+  </data>
+  <data name="Others" xml:space="preserve">
+    <value>Các lượt xuất khác</value>
+  </data>
+  <data name="Command" xml:space="preserve">
+    <value>Xuất…</value>
+  </data>
+  <data name="Command_Description" xml:space="preserve">
+    <value>Mở bảng điều khiển để xuất cảnh.</value>
+  </data>
+  <data name="Separator" xml:space="preserve">
+    <value>·</value>
+  </data>
+  <data name="Queue_Unreadable" xml:space="preserve">
+    <value>Không thể đọc hàng đợi xuất trong "{0}". Các thay đổi đối với hàng đợi sẽ không được lưu cho đến khi bạn sửa tệp và mở lại cảnh, hoặc đặt lại hàng đợi. Khi đặt lại, tệp vẫn được giữ lại dưới dạng bản sao.</value>
+  </data>
+  <data name="Queue_Reset" xml:space="preserve">
+    <value>Đã đặt lại hàng đợi xuất. Tệp không đọc được vẫn được lưu tại "{0}".</value>
+  </data>
+  <data name="Queue_ResetFailed" xml:space="preserve">
+    <value>Không thể đặt lại "{0}": {1}</value>
+  </data>
+</root>

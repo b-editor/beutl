@@ -76,6 +76,50 @@
                 <Setter Property="IsVisible" Value="False" />
             </Style>
         </Style>
+
+        <Style Selector="^:field">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="FieldBorder"
+                            Theme="{StaticResource PropertyFieldBorder}"
+                            ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <local:PropertyFieldPanel Margin="0,0,11,0" StretchesValue="True">
+                                <TextBlock Name="PART_HeaderTextBlock"
+                                           Text="{TemplateBinding Header}"
+                                           Theme="{StaticResource PropertyFieldName}" />
+                                <AutoCompleteBox x:Name="PART_InnerAutoCompleteBox"
+                                                 MinWidth="0"
+                                                 MinHeight="0"
+                                                 Padding="0"
+                                                 VerticalAlignment="Center"
+                                                 Background="Transparent"
+                                                 BorderThickness="0"
+                                                 FilterMode="{TemplateBinding FilterMode}"
+                                                 IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                                 IsTextCompletionEnabled="True"
+                                                 ItemsSource="{TemplateBinding ItemsSource}"
+                                                 Text="{TemplateBinding Text, Mode=TwoWay}">
+                                    <AutoCompleteBox.Styles>
+                                        <Style Selector="AutoCompleteBox /template/ TextBox#PART_TextBox">
+                                            <Setter Property="Theme" Value="{StaticResource PropertyFieldTextBox}" />
+                                        </Style>
+                                    </AutoCompleteBox.Styles>
+                                </AutoCompleteBox>
+                            </local:PropertyFieldPanel>
+
+                            <ContentPresenter Name="PART_MenuContentPresenter"
+                                              Grid.Column="1"
+                                              VerticalAlignment="Center"
+                                              Content="{TemplateBinding MenuContent}"
+                                              ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
     </ControlTheme>
 
 </ResourceDictionary>

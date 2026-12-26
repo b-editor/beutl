@@ -28,6 +28,7 @@ using Beutl.ViewModels.Dock;
 using Beutl.Views.Dialogs;
 using Dock.Model.Controls;
 using FluentAvalonia.UI.Controls;
+using FluentIcons.Avalonia.Fluent;
 
 namespace Beutl.HeadlessUITests;
 
@@ -648,19 +649,31 @@ public class NewProjectTemplateTests
             TextBox[] sizeBoxes = [.. size.GetVisualDescendants().OfType<TextBox>()];
             ComboBox channels = dialog.GetVisualDescendants().OfType<ComboBox>().Single(c => !c.IsEditable);
             channels.SelectedIndex = 2;
-            Rect sizeBounds = Bounds(size, dialog);
-            Rect channelsBounds = Bounds(channels, dialog);
+            // The boxes with the names inside them, from the name of the project down to the channels.
+            Border[] fields =
+            [
+                .. Part<ScrollViewer>(dialog, "SettingsScroller").GetVisualDescendants().OfType<Border>()
+                    .Where(border => border.Name == "FieldBorder" && border.BorderThickness != default),
+                (Border)channels.Parent!,
+            ];
+            // What a press at the end of a field opens or does.
+            Control[] ends =
+            [
+                .. dialog.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("field-button")),
+                .. dialog.GetVisualDescendants().OfType<FluentIcon>().Where(icon => icon.Name == "DropDownGlyph"),
+            ];
 
             Assert.Multiple(() =>
             {
                 Assert.That(units, Is.EqualTo(new[] { "fps", "Hz" }));
                 Assert.That(sizeBoxes.Select(t => t.Text), Is.EqualTo(new[] { "1920", "1080" }));
-                Assert.That(sizeBoxes.Select(t => t.HorizontalContentAlignment), Is.All.EqualTo(Avalonia.Layout.HorizontalAlignment.Left));
-                Assert.That(sizeBoxes.Select(t => AutomationProperties.GetName(t)), Is.EqualTo(new[] { Strings.Width, Strings.Height }));
+                Assert.That(sizeBoxes.Select(t => AutomationProperties.GetName(t)), Is.EqualTo(new[] { $"{Strings.Size} {Strings.Width}", $"{Strings.Size} {Strings.Height}" }));
                 Assert.That(vm.ChannelLayout.Value, Is.EqualTo(SpeakerLayout.Surround51));
-                // The size box lines up with the fields below it, though its label takes two lines.
-                Assert.That(sizeBounds.Left, Is.EqualTo(channelsBounds.Left).Within(0.5));
-                Assert.That(sizeBounds.Height, Is.EqualTo(channelsBounds.Height).Within(1));
+                Assert.That(fields, Has.Length.EqualTo(6));
+                Assert.That(fields.Select(field => Bounds(field, dialog)).Select(bounds => (bounds.Left, bounds.Right, bounds.Height)).Distinct().Count(),
+                    Is.EqualTo(1), "The fields are as wide and as high as each other.");
+                Assert.That(ends, Has.Length.EqualTo(5));
+                Assert.That(ends.Select(end => Bounds(end, dialog).Center.X), Is.All.EqualTo(Bounds(ends[0], dialog).Center.X).Within(0.5));
             });
 
             if (Environment.GetEnvironmentVariable("BEUTL_NEW_PROJECT_CAPTURE") is { Length: > 0 } directory)

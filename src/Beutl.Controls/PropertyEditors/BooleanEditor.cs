@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Interactivity;
 using Beutl.Extensibility;
+using Beutl.Language;
 
 namespace Beutl.Controls.PropertyEditors;
 
@@ -12,8 +13,10 @@ public partial class BooleanEditor : PropertyEditor, IValueEditorControl<bool>
     [GeneratedDirectProperty(DefaultBindingMode = BindingMode.TwoWay)]
     public partial bool Value { get; set; }
 
-    // The word for on or off.
-    internal override double? SharedValueWidth => 40;
+    // Behind the word for on or off.
+    internal override double? SharedValueWidth => 12;
+
+    internal override IReadOnlyList<string> SharedValueWords => [Strings.On, Strings.Off];
 
     public void Connect(IValueEditorContext<bool> context) => ConnectConfirmedValue(context, ValueProperty);
 

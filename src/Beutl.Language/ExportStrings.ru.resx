@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve"><value>Экспорт</value></data>
+  <data name="Queue" xml:space="preserve"><value>Очередь</value></data>
+  <data name="Close" xml:space="preserve"><value>Закрыть</value></data>
+  <data name="Export" xml:space="preserve"><value>Экспортировать</value></data>
+  <data name="AddToQueue" xml:space="preserve"><value>Добавить в очередь</value></data>
+  <data name="ExportAll" xml:space="preserve"><value>Экспортировать всё</value></data>
+  <data name="StopAll" xml:space="preserve"><value>Остановить всё</value></data>
+  <data name="StopAfterCurrent" xml:space="preserve"><value>Остановить после текущего экспорта</value></data>
+  <data name="Completed" xml:space="preserve"><value>Экспорт завершён</value></data>
+  <data name="Failed" xml:space="preserve"><value>Ошибка экспорта</value></data>
+  <data name="FailedTitle" xml:space="preserve"><value>Не удалось выполнить экспорт</value></data>
+  <data name="PercentAndRemaining" xml:space="preserve"><value>{0} · осталось {1}</value></data>
+  <data name="Remaining" xml:space="preserve"><value>Осталось {0}</value></data>
+  <data name="Purpose_Vertical" xml:space="preserve"><value>Вертикаль</value></data>
+  <data name="Purpose_Audio" xml:space="preserve"><value>Только аудио</value></data>
+  <data name="Purpose_Editing" xml:space="preserve"><value>Для монтажа</value></data>
+  <data name="Purpose_Mp4_Tip" xml:space="preserve"><value>Воспроизводится почти на любом устройстве.</value></data>
+  <data name="Purpose_YouTube_Tip" xml:space="preserve"><value>Экспорт с настройками, которые рекомендует YouTube.</value></data>
+  <data name="Purpose_X_Tip" xml:space="preserve"><value>Экспорт с настройками, которые рекомендует X. Ограничение — 2:20.</value></data>
+  <data name="Purpose_Vertical_Tip" xml:space="preserve"><value>Для TikTok, Reels и Shorts.</value></data>
+  <data name="Purpose_Discord_Tip" xml:space="preserve"><value>Размер файла остаётся в пределах лимита.</value></data>
+  <data name="Purpose_Audio_Tip" xml:space="preserve"><value>Экспорт звука без изображения.</value></data>
+  <data name="Purpose_Gif_Tip" xml:space="preserve"><value>Изображение без звука, воспроизводимое по кругу.</value></data>
+  <data name="Purpose_Editing_Tip" xml:space="preserve"><value>ProRes с малыми потерями для других программ монтажа.</value></data>
+  <data name="FileName" xml:space="preserve"><value>Имя файла</value></data>
+  <data name="Folder" xml:space="preserve"><value>Сохранить в</value></data>
+  <data name="FrameSize" xml:space="preserve"><value>Размер кадра</value></data>
+  <data name="CustomSize" xml:space="preserve"><value>Свой размер</value></data>
+  <data name="Quality" xml:space="preserve"><value>Качество</value></data>
+  <data name="AspectRatio" xml:space="preserve"><value>Соотношение сторон</value></data>
+  <data name="SizeAdjustment" xml:space="preserve"><value>Вписывание</value></data>
+  <data name="SizeLimit" xml:space="preserve"><value>Лимит размера</value></data>
+  <data name="CustomSizeLimit" xml:space="preserve"><value>Свой лимит</value></data>
+  <data name="Format" xml:space="preserve"><value>Формат</value></data>
+  <data name="AudioQuality" xml:space="preserve"><value>Качество звука</value></data>
+  <data name="FrameRate" xml:space="preserve"><value>Частота кадров</value></data>
+  <data name="Custom" xml:space="preserve"><value>Своё значение</value></data>
+  <data name="Low" xml:space="preserve"><value>Низкое</value></data>
+  <data name="Standard" xml:space="preserve"><value>Среднее</value></data>
+  <data name="High" xml:space="preserve"><value>Высокое</value></data>
+  <data name="Highest" xml:space="preserve"><value>Макс.</value></data>
+  <data name="Crop" xml:space="preserve"><value>Обрезать</value></data>
+  <data name="ShowAll" xml:space="preserve"><value>Показать целиком</value></data>
+  <data name="Small" xml:space="preserve"><value>Малый</value></data>
+  <data name="Medium" xml:space="preserve"><value>Средний</value></data>
+  <data name="Large" xml:space="preserve"><value>Большой</value></data>
+  <data name="Size_Same_Tip" xml:space="preserve"><value>{0}. Как в сцене.</value></data>
+  <data name="Size_Larger_Tip" xml:space="preserve"><value>{0}. Больше, чем в сцене.</value></data>
+  <data name="Size_Smaller_Tip" xml:space="preserve"><value>{0}. Меньше, чем в сцене.</value></data>
+  <data name="Quality_Low_Tip" xml:space="preserve"><value>Небольшой файл для проверки или отправки.</value></data>
+  <data name="Quality_Standard_Tip" xml:space="preserve"><value>Для публикации и хранения.</value></data>
+  <data name="Quality_High_Tip" xml:space="preserve"><value>Сохраняет качество в сценах с активным движением.</value></data>
+  <data name="Quality_Highest_Tip" xml:space="preserve"><value>Почти без потерь. Файл получается большим.</value></data>
+  <data name="Crop_Tip" xml:space="preserve"><value>Обрезает то, что не помещается.</value></data>
+  <data name="ShowAll_Tip" xml:space="preserve"><value>Заполняет остальную часть размытым изображением.</value></data>
+  <data name="SizeLimit_Tip" xml:space="preserve"><value>Битрейт рассчитывается так, чтобы файл уложился в лимит.</value></data>
+  <data name="FrameRate_Same_Tip" xml:space="preserve"><value>Как в сцене.</value></data>
+  <data name="Details" xml:space="preserve"><value>Подробности</value></data>
+  <data name="Video" xml:space="preserve"><value>Видео</value></data>
+  <data name="Audio" xml:space="preserve"><value>Аудио</value></data>
+  <data name="Other" xml:space="preserve"><value>Прочее</value></data>
+  <data name="Encoder" xml:space="preserve"><value>Кодировщик</value></data>
+  <data name="Supersampling" xml:space="preserve"><value>Суперсэмплинг</value></data>
+  <data name="Reset" xml:space="preserve"><value>Сбросить</value></data>
+  <data name="EstimatedTime" xml:space="preserve"><value>Примерное время  {0}</value></data>
+  <data name="About" xml:space="preserve"><value>около {0}</value></data>
+  <data name="AtMost" xml:space="preserve"><value>не более {0}</value></data>
+  <data name="Seconds" xml:space="preserve"><value>{0} с</value></data>
+  <data name="Minutes" xml:space="preserve"><value>{0} мин</value></data>
+  <data name="MinutesAndSeconds" xml:space="preserve"><value>{0} мин {1} с</value></data>
+  <data name="MissingMedia" xml:space="preserve"><value>Экспорт невозможно начать. Отсутствующих медиа: {0}.</value></data>
+  <data name="Relink" xml:space="preserve"><value>Восстановить связь</value></data>
+  <data name="EmptyEnd" xml:space="preserve"><value>В конце диапазона пусто: {0}.</value></data>
+  <data name="ExcludeFromRange" xml:space="preserve"><value>Исключить</value></data>
+  <data name="SameName" xml:space="preserve"><value>Файл с таким именем уже существует. Экспорт заменит его.</value></data>
+  <data name="SameNameInQueue" xml:space="preserve"><value>В очереди уже есть экспорт с таким именем. Этот заменит его.</value></data>
+  <data name="AddNumber" xml:space="preserve"><value>Добавить номер</value></data>
+  <data name="NeedsFFmpeg" xml:space="preserve"><value>Для этого экспорта требуется FFmpeg.</value></data>
+  <data name="Install" xml:space="preserve"><value>Установить</value></data>
+  <data name="Installing" xml:space="preserve"><value>Установка…</value></data>
+  <data name="TooLongForX" xml:space="preserve"><value>X принимает видео длиной до 2:20.</value></data>
+  <data name="LowQualityForLength" xml:space="preserve"><value>При длительности {0} качество изображения заметно ухудшается.</value></data>
+  <data name="LongGif" xml:space="preserve"><value>Чем длиннее GIF, тем больше файл.</value></data>
+  <data name="ShortenTo" xml:space="preserve"><value>Сократить до {0}</value></data>
+  <data name="FileNameInvalid" xml:space="preserve"><value>Введите имя файла.</value></data>
+  <data name="SceneEmpty" xml:space="preserve"><value>В сцене нет элементов.</value></data>
+  <data name="Waiting" xml:space="preserve"><value>Ожидание</value></data>
+  <data name="Stopped" xml:space="preserve"><value>Остановлено</value></data>
+  <data name="Finishing" xml:space="preserve"><value>Завершение…</value></data>
+  <data name="History" xml:space="preserve"><value>История</value></data>
+  <data name="RemoveFromQueue" xml:space="preserve"><value>Убрать из очереди</value></data>
+  <data name="Stop" xml:space="preserve"><value>Остановить</value></data>
+  <data name="EditSettings" xml:space="preserve"><value>Изменить настройки</value></data>
+  <data name="ExportAgain" xml:space="preserve"><value>Экспортировать снова</value></data>
+  <data name="Retry" xml:space="preserve"><value>Повторить</value></data>
+  <data name="EmptyQueue" xml:space="preserve"><value>Здесь отображаются задачи экспорта, добавленные в очередь.</value></data>
+  <data name="Today" xml:space="preserve"><value>Сегодня {0}</value></data>
+  <data name="Yesterday" xml:space="preserve"><value>Вчера {0}</value></data>
+  <data name="OpenFolder" xml:space="preserve"><value>Открыть папку</value></data>
+  <data name="CopyFile" xml:space="preserve"><value>Копировать файл</value></data>
+  <data name="OtherFormat" xml:space="preserve"><value>Другой формат</value></data>
+  <data name="ShowQueue" xml:space="preserve"><value>Показать очередь</value></data>
+  <data name="ChangeFolder" xml:space="preserve"><value>Изменить папку</value></data>
+  <data name="Play" xml:space="preserve"><value>Воспроизвести</value></data>
+  <data name="Preset" xml:space="preserve"><value>Пресет</value></data>
+  <data name="NoPreset" xml:space="preserve"><value>Нет</value></data>
+  <data name="SaveAsPreset" xml:space="preserve"><value>Сохранить как пресет</value></data>
+  <data name="Stereo" xml:space="preserve"><value>Стерео</value></data>
+  <data name="Mono" xml:space="preserve"><value>Моно</value></data>
+  <data name="Channels" xml:space="preserve"><value>Каналов: {0}</value></data>
+  <data name="Colors256" xml:space="preserve"><value>256 цветов</value></data>
+  <data name="SameAsScene" xml:space="preserve">
+    <value>Как в сцене</value>
+  </data>
+  <data name="KeyframeInterval" xml:space="preserve">
+    <value>Интервал ключевых кадров</value>
+  </data>
+  <data name="Bitrate" xml:space="preserve">
+    <value>Битрейт</value>
+  </data>
+  <data name="SampleRate" xml:space="preserve">
+    <value>Частота дискретизации</value>
+  </data>
+  <data name="AudioChannels" xml:space="preserve">
+    <value>Каналы</value>
+  </data>
+  <data name="FrameUnit" xml:space="preserve">
+    <value>кадр.</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>Автоматически</value>
+  </data>
+  <data name="Surround" xml:space="preserve">
+    <value>Объёмный звук {0}</value>
+  </data>
+  <data name="Failure_Denied" xml:space="preserve">
+    <value>У Beutl нет прав на запись в эту папку.</value>
+  </data>
+  <data name="Failure_NoFolder" xml:space="preserve">
+    <value>Папка не существует.</value>
+  </data>
+  <data name="Failure_DiskFull" xml:space="preserve">
+    <value>Недостаточно свободного места для файла.</value>
+  </data>
+  <data name="ShowDetails" xml:space="preserve">
+    <value>Показать подробности</value>
+  </data>
+  <data name="HideDetails" xml:space="preserve">
+    <value>Скрыть подробности</value>
+  </data>
+  <data name="ExportAllAgain" xml:space="preserve">
+    <value>Экспортировать всё снова</value>
+  </data>
+  <data name="WaitingAbout" xml:space="preserve">
+    <value>Ожидание · {0}</value>
+  </data>
+  <data name="Color" xml:space="preserve">
+    <value>Цвет</value>
+  </data>
+  <data name="CustomColor" xml:space="preserve">
+    <value>Свой цвет</value>
+  </data>
+  <data name="PresetName" xml:space="preserve">
+    <value>Имя пресета</value>
+  </data>
+  <data name="SavePreset" xml:space="preserve">
+    <value>Сохранить</value>
+  </data>
+  <data name="DeletePreset" xml:space="preserve">
+    <value>Удалить пресет</value>
+  </data>
+  <data name="More" xml:space="preserve">
+    <value>Другие действия</value>
+  </data>
+  <data name="Background" xml:space="preserve">
+    <value>Фон</value>
+  </data>
+  <data name="Opaque" xml:space="preserve">
+    <value>Непрозрачный</value>
+  </data>
+  <data name="Transparent" xml:space="preserve">
+    <value>Прозрачный</value>
+  </data>
+  <data name="Opaque_Tip" xml:space="preserve">
+    <value>Пустые области будут чёрными.</value>
+  </data>
+  <data name="Transparent_Tip" xml:space="preserve">
+    <value>Пустые области остаются прозрачными. Файл получается больше.</value>
+  </data>
+  <data name="Failure_AboveLimit" xml:space="preserve">
+    <value>Файл не укладывается в {0}. Сократите диапазон.</value>
+  </data>
+  <data name="NoEncoder" xml:space="preserve">
+    <value>Ни один кодировщик не может записать этот формат.</value>
+  </data>
+  <data name="NotEnoughSpace" xml:space="preserve">
+    <value>Возможно, для файла не хватит свободного места. Он займёт около {0}, свободно: {1}.</value>
+  </data>
+  <data name="Others" xml:space="preserve">
+    <value>Другие задачи экспорта</value>
+  </data>
+  <data name="Command" xml:space="preserve">
+    <value>Экспорт…</value>
+  </data>
+  <data name="Command_Description" xml:space="preserve">
+    <value>Открывает панель экспорта сцены.</value>
+  </data>
+  <data name="Separator" xml:space="preserve">
+    <value>·</value>
+  </data>
+  <data name="Queue_Unreadable" xml:space="preserve">
+    <value>Не удалось прочитать очередь экспорта из файла «{0}». Изменения в очереди не будут сохраняться, пока вы не исправите файл и не откроете сцену снова или не сбросите очередь. При сбросе файл сохраняется в виде копии.</value>
+  </data>
+  <data name="Queue_Reset" xml:space="preserve">
+    <value>Очередь экспорта сброшена. Файл, который не удалось прочитать, сохранён как «{0}».</value>
+  </data>
+  <data name="Queue_ResetFailed" xml:space="preserve">
+    <value>Не удалось сбросить «{0}»: {1}</value>
+  </data>
+</root>

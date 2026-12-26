@@ -39,7 +39,8 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
     [Range(0, float.MaxValue)]
     public IExpressionProperty<float> FrameRate { get; } = Property.CreateExpression<float>();
 
-    // What the clip this one was split from had played before it counted frames at the cut; a split writes it (#3894).
+    // What the clip this one was split from played before the cut: a split writes it for a frame-counting controller,
+    // and for one whose back piece starts before its target, so both keep the uncut clip's grid or place (#3894, #6296).
     [Browsable(false)]
     public IProperty<MediaTime> GridOffset { get; } = Property.CreateValue<MediaTime>();
 
@@ -56,9 +57,10 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
     public IExpressionProperty<bool> HoldLastFrame { get; } = Property.CreateExpression<bool>();
 
     private MediaTime CalculateTargetTime(MediaTime currentTime, Resource resource, Drawable? targetDrawable,
-        out bool continuesBeforeStart)
+        out bool continuesBeforeStart, out bool beforeTargetStart)
     {
         continuesBeforeStart = false;
+        beforeTargetStart = false;
         if (targetDrawable == null)
             return currentTime;
 
@@ -118,15 +120,20 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
         if (resource.FrameRate > 0)
         {
             double frameNum = (baseTime + resource.GridOffset).ToSeconds() * resource.FrameRate;
-            MediaTime counted = MediaTime.FromSeconds(Math.Floor(frameNum) / resource.FrameRate) - resource.GridOffset;
-            // A frame the clip this one was split from began before the cut lies before the target's start.
-            continuesBeforeStart = resource.GridOffset > MediaTime.Zero && baseTime >= MediaTime.Zero && counted < MediaTime.Zero;
-            baseTime = counted;
+            baseTime = MediaTime.FromSeconds(Math.Floor(frameNum) / resource.FrameRate) - resource.GridOffset;
         }
+
+        beforeTargetStart = baseTime < MediaTime.Zero;
+        continuesBeforeStart = ContinuesTargetBeforeStart(baseTime, resource.GridOffset);
 
         // Convert to absolute time by adding Target's Start
         return targetStart + baseTime;
     }
+
+    // A time before the target's start continues the uncut clip when its uncut time, result + GridOffset, had reached
+    // the target's start. Truncating speed in playback can leave that a flick or two below zero at the frame it begins.
+    private static bool ContinuesTargetBeforeStart(MediaTime result, MediaTime gridOffset)
+        => gridOffset > MediaTime.Zero && result < MediaTime.Zero && result + gridOffset >= new MediaTime(-2);
 
     public partial class Resource
     {
@@ -197,7 +204,8 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
             try
             {
                 context.DisplayTime ??= originalContextTime;
-                context.Time = obj.CalculateTargetTime(context.Time, this, targetDrawable, out bool continuesBeforeStart);
+                context.Time = obj.CalculateTargetTime(context.Time, this, targetDrawable,
+                    out bool continuesBeforeStart, out bool beforeTargetStart);
                 context.TimeRemappedTarget = targetDrawable;
                 // Counted from the target's own start, what another element holds runs on that element's clock, which
                 // the cut did not move, so what an outer controller or effect continues stops at this one.
@@ -207,7 +215,11 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
                     context.ContinuesBeforeStart = false;
                 }
 
-                context.ContinuesBeforeStart |= continuesBeforeStart;
+                // A GridOffset places the uncut time before this target, so its answer replaces the outer one.
+                if (GridOffset > MediaTime.Zero && beforeTargetStart)
+                    context.ContinuesBeforeStart = continuesBeforeStart;
+                else
+                    context.ContinuesBeforeStart |= continuesBeforeStart;
                 bool changed = false;
                 if (_flowTarget != null)
                     _flowTarget.Reconcile(context, ref _target, ref changed);

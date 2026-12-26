@@ -66,7 +66,6 @@
                 <ResourceInclude Source="/Styling/PropertyEditors/BrushEditorFlyoutPresenter.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/GradientStopsSlider.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/LibraryItemPickerFlyoutPresenter.axaml" />
-                <ResourceInclude Source="/Styling/PropertyEditors/OutputPickerFlyoutPresenter.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/FontFamilyPickerFlyoutPresenter.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/SearchablePickerFlyoutPresenter.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/ExpressionEditorFlyoutPresenter.axaml" />
@@ -74,6 +73,7 @@
                 <ResourceInclude Source="/Styling/Dock/DockFluent.axaml" />
                 <!--  Dock also defines WindowDrawnDecorations; keep FluentAvalonia's caption buttons.  -->
                 <ResourceInclude Source="avares://FluentAvalonia/Styling/ControlThemes/BasicControls/WindowDecorations.axaml" />
+                <ResourceInclude Source="/Styling/ControlFills.axaml" />
                 <!--  Last, so the theme-resource overrides win the reverse merged-dictionary lookup.  -->
                 <ResourceInclude Source="/Styling/CornerRadius.axaml" />
             </ResourceDictionary.MergedDictionaries>

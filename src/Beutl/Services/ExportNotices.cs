@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
 
-// What the user is told of an export, whether an output profile or an agent ran it.
+// What the user is told of an export, whether the queue or an agent ran it.
 internal static class ExportNotices
 {
     private static readonly ILogger s_logger = Log.CreateLogger(typeof(ExportNotices));
@@ -25,7 +25,7 @@ internal static class ExportNotices
         }
     }
 
-    private static void OpenContainingFolder(string filePath)
+    internal static void OpenContainingFolder(string filePath)
     {
         try
         {

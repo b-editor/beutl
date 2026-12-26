@@ -10,6 +10,7 @@ using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transitions;
 using Beutl.Media;
 using Beutl.Media.Source;
+using Beutl.Models;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
 using Beutl.ProjectSystem;
@@ -362,6 +363,62 @@ public sealed class ExportSourceValidatorTests
         scene.Children[2].Start.Value = MediaTime.FromSeconds(start + offset + (nested ? 0.18 : 0.30));
         Assert.That(ExportSourceValidator.CollectRenderableSources(root, range, true, false, new Rational(4, 1)), Is.Empty,
             "a missing input active only between output frames is unused even when successive counts are equal");
+    }
+
+    // At 59 fps a frame is not a whole number of flicks. The export is at frame 15 on its second frame from frame 14, not a
+    // flick short of it (#6293), so it draws a source that starts on frame 15 and ends before frame 16.
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void MatteAndPortalSources_AreAskedForAtTheExportFrameTimes(bool nested, bool throughPortal)
+    {
+        var rate = new Rational(59);
+        string path = Path.Combine(_root, "from-frame-15.mov");
+        // A nested scene's frames are those of the export, moved by whole flicks.
+        MediaTime offset = nested ? new MediaTime(1000) : MediaTime.Zero;
+        var scene = new Scene(64, 32, string.Empty) { FrameRate = { Value = rate } };
+        Element consumer = ElementWith(_root, new RectShape(), length: MediaTime.FromSeconds(2));
+        consumer.ZIndex.Value = 5;
+        consumer.MatteMode.Value = MatteMode.Alpha;
+        Element video = CreateVideoElement(_root, path);
+        video.Start.Value = MediaTime.FromFrames(15, rate) + offset;
+        video.Length.Value = new MediaTime(MediaTime.FromFrames(1, rate).Flicks / 2);
+        video.IsVisibleInOutput.Value = false;
+        scene.Children.AddRange([consumer, video]);
+        if (throughPortal)
+        {
+            consumer.MatteSourceKind.Value = MatteSourceKind.Layer;
+            consumer.MatteSourceZIndex.Value = 1;
+            var portal = new PortalObject { Count = { Value = 1 } };
+            portal.Count.Expression = new StringExpression<int>("1");
+            Element matte = ElementWith(_root, portal, length: MediaTime.FromSeconds(2));
+            matte.ZIndex.Value = 1;
+            matte.IsVisibleInOutput.Value = false;
+            scene.Children.Add(matte);
+            video.ZIndex.Value = 2;
+        }
+        else
+        {
+            consumer.MatteSourceKind.Value = MatteSourceKind.Above;
+            video.ZIndex.Value = 4;
+        }
+
+        Scene root = scene;
+        if (nested)
+        {
+            root = new Scene(64, 32, string.Empty) { FrameRate = { Value = rate } };
+            var drawable = new SceneDrawable { OffsetPosition = { Value = offset } };
+            drawable.ReferencedScene.Expression = SceneReferenceTestHelper.Create(root, scene);
+            root.Children.Add(ElementWith(_root, drawable, length: MediaTime.FromSeconds(2)));
+        }
+
+        root.Start.Value = MediaTime.FromFrames(14, rate);
+        root.Duration.Value = MediaTime.FromSeconds(1);
+
+        Assert.That(
+            ExportSourceValidator.CollectRenderableSources(root, ExportRange.From(root), true, false, rate),
+            Is.EquivalentTo(new[] { path }));
     }
 
     [TestCase(false)]

@@ -22,5 +22,7 @@ internal sealed class TestRunningOutput(string name, Guid? agentThreadId = null)
 
     IReadOnlyReactiveProperty<OutputProgress> IRunningOutput.Progress => Progress;
 
-    public void StopWithItsRun() => StopCount++;
+    public void Stop() => StopCount++;
+
+    public void StopWithItsQueue() => StopCount++;
 }

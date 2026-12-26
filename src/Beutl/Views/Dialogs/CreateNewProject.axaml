@@ -113,6 +113,7 @@
     </controls:LargeContentDialog.Resources>
 
     <controls:LargeContentDialog.Styles>
+        <StyleInclude Source="avares://Beutl.Editor.Components/ElementPropertyTab/Views/PropertySectionStyles.axaml" />
         <Style Selector="ListBox.cards">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Padding" Value="0" />
@@ -160,14 +161,23 @@
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
         </Style>
-        <Style Selector="TextBlock.field">
-            <Setter Property="VerticalAlignment" Value="Center" />
+        <!-- At the end of a field, under the arrows of those that open a list. -->
+        <Style Selector="Button.field-button">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="TextBox Button.field-button">
+            <Setter Property="Margin" Value="4,0,-6,0" />
+        </Style>
+        <Style Selector=":is(pe|PropertyEditor) Button.field-button">
+            <Setter Property="Margin" Value="-7,0,5,0" />
         </Style>
         <!-- The units sit in the frame rate and sample rate boxes, before the drop-down glyph. -->
         <Style Selector="ComboBox.fps /template/ TextBox#PART_EditableTextBox">
             <Setter Property="InnerRightContent">
                 <Template>
-                    <TextBlock Margin="0,0,2,0"
+                    <TextBlock Margin="4,0,0,0"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Text="fps" />
@@ -177,7 +187,7 @@
         <Style Selector="ComboBox.hz /template/ TextBox#PART_EditableTextBox">
             <Setter Property="InnerRightContent">
                 <Template>
-                    <TextBlock Margin="0,0,2,0"
+                    <TextBlock Margin="4,0,0,0"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Text="Hz" />
@@ -230,7 +240,8 @@
                         <!-- A deleted template can be put back until the dialog closes. -->
                         <Border x:Name="TemplateDeletedBar"
                                 Padding="12,4,4,4"
-                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                Background="{DynamicResource PropertyFieldBackground}"
+                                BorderBrush="{DynamicResource PropertyFieldBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="{DynamicResource ControlCornerRadius}"
                                 IsVisible="{CompiledBinding TemplateDeletedMessage.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -257,7 +268,8 @@
                                  SelectedItem="{CompiledBinding SelectedUserTemplate.Value, Mode=TwoWay}" />
                         <Border Margin="0,0,0,6"
                                 Padding="12"
-                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                Background="{DynamicResource PropertyFieldBackground}"
+                                BorderBrush="{DynamicResource PropertyFieldBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="{DynamicResource ControlCornerRadius}"
                                 IsVisible="{CompiledBinding ShowsUserTemplatesHint.Value}">
@@ -297,134 +309,102 @@
             </Border>
         </Grid>
 
-        <!-- Settings. They scroll when the window leaves too little room for them, or saved layouts take many rows. -->
+        <!-- Settings. They scroll when the window leaves too little room for them, or saved layouts take many rows, with
+             the bar in the margin of the dialog. -->
         <ScrollViewer x:Name="SettingsScroller"
                       Grid.Column="1"
+                      Margin="0,0,-16,0"
                       HorizontalScrollBarVisibility="Disabled">
-            <Grid ColumnDefinitions="104,*"
-                  ColumnSpacing="12"
-                  RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*">
-                <TextBlock Classes="field" Text="{x:Static lang:Strings.Name}" />
-                <TextBox x:Name="NameBox"
-                         Grid.Column="1"
-                         Text="{CompiledBinding Name.Value, Mode=TwoWay}" />
-
-                <TextBlock Grid.Row="1"
-                           Margin="0,8,0,0"
-                           Classes="field"
-                           Text="{x:Static lang:Strings.Location}" />
-                <TextBox Grid.Row="1"
-                         Grid.Column="1"
-                         Margin="0,8,0,0"
-                         Text="{CompiledBinding Location.Value, Mode=TwoWay}">
-                    <TextBox.InnerRightContent>
-                        <Button Click="PickLocation"
-                                ToolTip.Tip="{x:Static lang:Strings.Browse}"
-                                Theme="{StaticResource TransparentButton}">
-                            <icons:FluentIcon Icon="OpenFolder" />
-                        </Button>
-                    </TextBox.InnerRightContent>
-                </TextBox>
-                <TextBlock Grid.Row="2"
-                           Grid.Column="1"
-                           Margin="2,6,0,0"
+            <StackPanel Margin="0,0,16,0">
+                <StackPanel Spacing="8">
+                    <TextBox x:Name="NameBox"
+                             Tag="{x:Static lang:Strings.Name}"
+                             Text="{CompiledBinding Name.Value, Mode=TwoWay}"
+                             Theme="{StaticResource PropertyFieldNamedTextBox}" />
+                    <TextBox Tag="{x:Static lang:Strings.Location}"
+                             Text="{CompiledBinding Location.Value, Mode=TwoWay}"
+                             Theme="{StaticResource PropertyFieldNamedTextBox}">
+                        <TextBox.InnerRightContent>
+                            <Button Classes="field-button"
+                                    AutomationProperties.Name="{x:Static lang:Strings.Browse}"
+                                    Click="PickLocation"
+                                    ToolTip.Tip="{x:Static lang:Strings.Browse}"
+                                    Theme="{StaticResource TransparentButton}">
+                                <icons:FluentIcon Icon="OpenFolder" />
+                            </Button>
+                        </TextBox.InnerRightContent>
+                    </TextBox>
+                </StackPanel>
+                <TextBlock Margin="11,6,11,0"
                            FontSize="12"
                            Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                            Text="{CompiledBinding Destination.Value}"
                            TextTrimming="PathSegmentEllipsis"
                            ToolTip.Tip="{CompiledBinding Destination.Value}" />
 
-                <Separator Grid.Row="3"
-                           Grid.ColumnSpan="2"
-                           Height="1"
-                           Margin="0,14,0,14"
+                <Separator Height="1"
+                           Margin="0,14"
                            Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
 
-                <StackPanel Grid.Row="4" VerticalAlignment="Center">
-                    <TextBlock Text="{x:Static lang:Strings.Size}" />
-                    <TextBlock FontSize="11"
-                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                               Text="{CompiledBinding AspectRatio.Value}" />
+                <StackPanel Spacing="8">
+                    <DataValidationErrors Owner="{Binding #SizeEditor}" Theme="{StaticResource PropertyFieldErrors}">
+                        <pe:Vector2Editor x:Name="SizeEditor"
+                                          x:TypeArguments="x:Int32"
+                                          EditorStyle="Field"
+                                          FirstHeader="{x:Static lang:Strings.Width}"
+                                          Header="{x:Static lang:Strings.Size}"
+                                          IsReadOnly="{CompiledBinding !CanEditFormat.Value}"
+                                          SecondHeader="{x:Static lang:Strings.Height}">
+                            <pe:PropertyEditor.NameContent>
+                                <TextBlock VerticalAlignment="Center"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                           IsHitTestVisible="False"
+                                           Text="{CompiledBinding AspectRatio.Value}" />
+                            </pe:PropertyEditor.NameContent>
+                            <pe:PropertyEditor.MenuContent>
+                                <Button Classes="field-button"
+                                        AutomationProperties.Name="{x:Static lang:Strings.SwapWidthAndHeight}"
+                                        Click="SwapSize_Click"
+                                        IsEnabled="{CompiledBinding CanEditFormat.Value}"
+                                        ToolTip.Tip="{x:Static lang:Strings.SwapWidthAndHeight}"
+                                        Theme="{StaticResource TransparentButton}">
+                                    <icons:FluentIcon Icon="ArrowSwap" />
+                                </Button>
+                            </pe:PropertyEditor.MenuContent>
+                        </pe:Vector2Editor>
+                    </DataValidationErrors>
+                    <ComboBox Classes="fps"
+                              IsEditable="True"
+                              IsEnabled="{CompiledBinding CanEditFormat.Value}"
+                              ItemsSource="{CompiledBinding FrameRates}"
+                              Tag="{x:Static lang:Strings.FrameRate}"
+                              Text="{CompiledBinding FrameRate.Value, Mode=TwoWay}"
+                              Theme="{StaticResource PropertyFieldEditableComboBox}" />
+                    <ComboBox Classes="hz"
+                              IsEditable="True"
+                              IsEnabled="{CompiledBinding CanEditFormat.Value}"
+                              ItemsSource="{CompiledBinding SampleRates}"
+                              Tag="{x:Static lang:Strings.SampleRate}"
+                              Text="{CompiledBinding SampleRate.Value, Mode=TwoWay}"
+                              Theme="{StaticResource PropertyFieldEditableComboBox}" />
+                    <Border Theme="{StaticResource PropertyFieldBorder}">
+                        <ComboBox AutomationProperties.Name="{x:Static lang:Strings.AudioChannels}"
+                                  IsEnabled="{CompiledBinding CanEditFormat.Value}"
+                                  ItemsSource="{x:Static components:EnumIndexConverters.SpeakerLayoutNames}"
+                                  SelectedIndex="{Binding ChannelLayout.Value, Mode=TwoWay, Converter={x:Static components:EnumIndexConverters.SpeakerLayouts}}"
+                                  Tag="{x:Static lang:Strings.AudioChannels}"
+                                  Theme="{StaticResource PropertyFieldComboBox}" />
+                    </Border>
                 </StackPanel>
-                <Grid Grid.Row="4"
-                      Grid.Column="1"
-                      ColumnDefinitions="*,Auto"
-                      ColumnSpacing="4">
-                    <pe:Vector2Editor x:Name="SizeEditor"
-                                      x:TypeArguments="x:Int32"
-                                      VerticalAlignment="Center"
-                                      FirstHeader="{x:Static lang:Strings.Width}"
-                                      SecondHeader="{x:Static lang:Strings.Height}"
-                                      IsReadOnly="{CompiledBinding !CanEditFormat.Value}"
-                                      Theme="{StaticResource HeaderlessVector2EditorTheme}" />
-                    <Button Grid.Column="1"
-                            Width="32"
-                            Height="32"
-                            Padding="0"
-                            AutomationProperties.Name="{x:Static lang:Strings.SwapWidthAndHeight}"
-                            Click="SwapSize_Click"
-                            IsEnabled="{CompiledBinding CanEditFormat.Value}"
-                            ToolTip.Tip="{x:Static lang:Strings.SwapWidthAndHeight}"
-                            Theme="{StaticResource TransparentButton}">
-                        <icons:FluentIcon FontSize="16" Icon="ArrowSwap" />
-                    </Button>
-                </Grid>
 
-                <TextBlock Grid.Row="5"
-                           Margin="0,8,0,0"
-                           Classes="field"
-                           Text="{x:Static lang:Strings.FrameRate}" />
-                <ComboBox Grid.Row="5"
-                          Grid.Column="1"
-                          Margin="0,8,0,0"
-                          HorizontalAlignment="Stretch"
-                          Classes="fps"
-                          IsEditable="True"
-                          IsEnabled="{CompiledBinding CanEditFormat.Value}"
-                          ItemsSource="{CompiledBinding FrameRates}"
-                          Text="{CompiledBinding FrameRate.Value, Mode=TwoWay}" />
-
-                <TextBlock Grid.Row="6"
-                           Margin="0,8,0,0"
-                           Classes="field"
-                           Text="{x:Static lang:Strings.SampleRate}" />
-                <ComboBox Grid.Row="6"
-                          Grid.Column="1"
-                          Margin="0,8,0,0"
-                          HorizontalAlignment="Stretch"
-                          Classes="hz"
-                          IsEditable="True"
-                          IsEnabled="{CompiledBinding CanEditFormat.Value}"
-                          ItemsSource="{CompiledBinding SampleRates}"
-                          Text="{CompiledBinding SampleRate.Value, Mode=TwoWay}" />
-
-                <TextBlock Grid.Row="7"
-                           Margin="0,8,0,0"
-                           Classes="field"
-                           Text="{x:Static lang:Strings.AudioChannels}" />
-                <ComboBox Grid.Row="7"
-                          Grid.Column="1"
-                          Margin="0,8,0,0"
-                          HorizontalAlignment="Stretch"
-                          IsEnabled="{CompiledBinding CanEditFormat.Value}"
-                          ItemsSource="{x:Static components:EnumIndexConverters.SpeakerLayoutNames}"
-                          SelectedIndex="{Binding ChannelLayout.Value, Mode=TwoWay, Converter={x:Static components:EnumIndexConverters.SpeakerLayouts}}" />
-
-                <Separator Grid.Row="8"
-                           Grid.ColumnSpan="2"
-                           Height="1"
-                           Margin="0,14,0,14"
+                <Separator Height="1"
+                           Margin="0,14,0,6"
                            Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
 
-                <TextBlock Grid.Row="9"
-                           Grid.ColumnSpan="2"
-                           Margin="0,0,0,8"
-                           Text="{x:Static lang:Strings.DockLayout}"
-                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Classes="sectionTitle" Text="{x:Static lang:Strings.DockLayout}" />
                 <!-- The cards' frames end at the column's edges, where the scroller clips. -->
                 <ListBox x:Name="Layouts"
-                         Grid.Row="10"
-                         Grid.ColumnSpan="2"
                          Margin="-4,0"
                          VerticalAlignment="Top"
                          Classes="cards"
@@ -460,7 +440,7 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-            </Grid>
+            </StackPanel>
         </ScrollViewer>
     </Grid>
 </controls:LargeContentDialog>
