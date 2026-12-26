@@ -65,10 +65,11 @@ public sealed class PreviewFrameRendererTests
 
             Draw(surface.Canvas, frame, SKRect.Create(1027, 515), SKRect.Create(256, 128),
                 UIToneMappingOperator.Reinhard);
-            skia.Flush(submit: true, synchronous: true);
-
+            // While the draw is pending. After it, textures outside the budget are only kept when the budget has room.
             using var textures = new TextureSizes();
             skia.DumpMemoryStatistics(textures);
+            skia.Flush(submit: true, synchronous: true);
+
             Assert.That(textures.Bytes, Does.Contain((ulong)(1027 * 515 * 8)), "No upload of the half-float frame.");
         });
     }
@@ -287,7 +288,7 @@ public sealed class PreviewFrameRendererTests
         });
     }
 
-    // Each new frame leaves its mipmapped texture in Skia's cache, which the budget has to evict.
+    // The textures of a frame are outside the budget, so all textures in the cache count, not only budgeted bytes.
     [Test]
     public void Drawing_new_frames_keeps_the_gpu_cache_within_its_budget()
     {
@@ -296,11 +297,13 @@ public sealed class PreviewFrameRendererTests
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             GRContext skia = context.SkiaContext;
+            skia.PurgeUnlockedResources(scratchResourcesOnly: false);
             using BtlBitmap frame = CreatePatternFrame(1280, 720);
             using SKSurface surface = CreateGpuSurface(skia, 320, 180);
             long limit = skia.GetResourceCacheLimit();
             // Enough frames that their textures would fill the budget one and a half times.
             long count = limit * 3 / 2 / (1280 * 720 * 8) + 1;
+            long before = TextureBytes(skia);
             for (int i = 0; i < count; i++)
             {
                 frame.GetPixelSpan<Half>()[i * 4] = (Half)0.5f;
@@ -309,10 +312,73 @@ public sealed class PreviewFrameRendererTests
                 skia.Flush(submit: true, synchronous: true);
             }
 
-            skia.GetResourceCacheUsage(out _, out long used);
+            long grown = TextureBytes(skia) - before;
             skia.PurgeUnlockedResources(scratchResourcesOnly: false);
-            Assert.That(used, Is.LessThanOrEqualTo(limit), $"{count} frames");
+            Assert.That(grown, Is.LessThanOrEqualTo(limit), $"{count} frames");
         });
+    }
+
+    // The preview shares its context with the rest of the window, whose pictures Skia keeps as textures within a budget.
+    [Test]
+    public void New_frames_leave_the_textures_of_other_pictures_in_the_gpu_cache()
+    {
+        IGraphicsContext context = VulkanTestEnvironment.EnsureAvailable();
+
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            GRContext skia = context.SkiaContext;
+            long limit = skia.GetResourceCacheLimit();
+            using BtlBitmap frame = CreatePatternFrame(1920, 1080);
+            SKImage[] pictures = [.. Enumerable.Range(1, 8).Select(i => CreatePicture(333, 77, (byte)(i * 30)))];
+            try
+            {
+                skia.PurgeUnlockedResources(scratchResourcesOnly: false);
+                skia.GetResourceCacheUsage(out _, out long held);
+                // Avalonia's default budget, under which the app draws its preview, beyond what is still held.
+                skia.SetResourceCacheLimit(held + 1024 * 600 * 4 * 12);
+                using SKSurface surface = CreateGpuSurface(skia, 320, 180);
+                foreach (SKImage picture in pictures)
+                    surface.Canvas.DrawImage(picture, 0, 0, SKSamplingOptions.Default, null);
+                skia.Flush(submit: true, synchronous: true);
+                Assert.That(CountTextures(skia, 333 * 77 * 4), Is.EqualTo(pictures.Length), "Nothing to lose.");
+
+                for (int i = 0; i < 4; i++)
+                {
+                    Draw(surface.Canvas, frame, SKRect.Create(1920, 1080), SKRect.Create(320, 180),
+                        UIToneMappingOperator.Reinhard);
+                    skia.Flush(submit: true, synchronous: true);
+                }
+
+                Assert.That(CountTextures(skia, 333 * 77 * 4), Is.EqualTo(pictures.Length));
+            }
+            finally
+            {
+                skia.SetResourceCacheLimit(limit);
+                foreach (SKImage picture in pictures)
+                    picture.Dispose();
+            }
+        });
+    }
+
+    private static SKImage CreatePicture(int width, int height, byte red)
+    {
+        using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        bitmap.Erase(new SKColor(red, 100, 200));
+        return SKImage.FromBitmap(bitmap);
+    }
+
+    private static int CountTextures(GRContext skia, int bytes)
+    {
+        using var textures = new TextureSizes();
+        skia.DumpMemoryStatistics(textures);
+        return textures.Bytes.Count(size => size == (ulong)bytes);
+    }
+
+    private static long TextureBytes(GRContext skia)
+    {
+        using var textures = new TextureSizes();
+        skia.DumpMemoryStatistics(textures);
+        return textures.Bytes.Sum(size => (long)size);
     }
 
     private static SKImage CreateLinearWhite()

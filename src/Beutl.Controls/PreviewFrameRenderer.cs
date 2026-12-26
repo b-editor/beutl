@@ -135,13 +135,13 @@ internal static class PreviewFrameRenderer
             sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
 
         // Skia builds the mipmaps of an image in main memory on the CPU, hundreds of milliseconds for a 1920 x 1080
-        // half-float frame, and leaves those of a texture to the GPU. So a GPU canvas draws from an upload of the
-        // frame, which reads its pixels before this call returns and gives null if the upload fails.
-        using SKImage? texture = sampling.Mipmap != SKMipmapMode.None && !image.IsTextureBacked
-            && canvas.Context is GRContext context
-                ? image.ToTextureImage(context, mipmapped: false)
-                : null;
-        SKImage drawn = texture ?? image;
+        // half-float frame, and those of a texture on the GPU. The textures are made outside the cache's budget, so
+        // that a new frame does not push the window's other pictures out of the cache.
+        GRContext? context = sampling.Mipmap != SKMipmapMode.None && !image.IsTextureBacked
+            ? canvas.Context as GRContext : null;
+        using SKImage? upload = context is null ? null : image.ToTextureImage(context, mipmapped: false, budgeted: false);
+        using SKImage? texture = upload?.ToTextureImage(context!, mipmapped: true, budgeted: false);
+        SKImage drawn = texture ?? upload ?? image;
 
         if (needsToneMapping)
         {
