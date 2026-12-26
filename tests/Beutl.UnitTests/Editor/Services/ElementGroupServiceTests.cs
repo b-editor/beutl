@@ -411,6 +411,22 @@ public class ElementGroupServiceTests
         Assert.That(Service(timeline).FindTakenRows(timeline.Scene, [x], x, MediaTime.Zero, -3), Is.Not.Null);
     }
 
+    // The row right below the content of a locked group is not one of its rows, so nothing else says no.
+    [Test]
+    public void BelowTheContentOfALockedGroupTheGroupAroundItMakesRoom()
+    {
+        using var timeline = new GroupTestTimeline("o@0+3 0-9, g@1+1 0-9, a@2 0-9, b@3 0-9, x@5 0-4");
+        Element x = timeline["x"];
+        timeline["g"].IsLocked.Value = true;
+        ElementGroupService service = Service(timeline);
+        Assert.That(service.FindTakenRows(timeline.Scene, [x], x, MediaTime.Zero, -2), Is.EqualTo((timeline["o"], 3)));
+        Assert.That(service.PutInto(timeline.Scene, timeline["g"], [x], MediaTime.Zero, 3), Is.False);
+
+        using var alone = new GroupTestTimeline("g@0+1 0-4, a@1 0-4, other@2 0-9, x@4 1-3");
+        alone["g"].IsLocked.Value = true;
+        Assert.That(Service(alone).FindTakenRows(alone.Scene, [alone["x"]], alone["x"], MediaTime.Zero, -2), Is.Null);
+    }
+
     [Test]
     public void TheElementUnderThePointerGoesOnTheRowThereWhenTheRowsCloseUp()
     {

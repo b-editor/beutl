@@ -37,7 +37,8 @@ internal static class GroupRoom
     /// </summary>
     public static bool CanInsert(Scene scene, GroupElement group, int row, int rows, IReadOnlySet<Element> arriving)
     {
-        if ((long)row + rows >= int.MaxValue || !new SceneRowInsertion(scene, row, rows, arriving).CanApply) return false;
+        if (scene.IsElementLocked(group.Element) || (long)row + rows >= int.MaxValue
+            || !new SceneRowInsertion(scene, row, rows, arriving).CanApply) return false;
 
         // The groups that end right above the rows have to grow.
         List<GroupElement> holders = [group];

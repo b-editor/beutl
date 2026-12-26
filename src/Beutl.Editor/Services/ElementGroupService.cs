@@ -155,7 +155,8 @@ internal sealed class ElementGroupService : IElementGroupService
         GroupElement? target = null;
         foreach (GroupElement group in scene.GroupElements)
         {
-            if (!moving.Contains(group.Element) && layer > group.Layer && group.Layer > (target?.Layer ?? -1)
+            if (!moving.Contains(group.Element) && !scene.IsElementLocked(group.Element)
+                && layer > group.Layer && group.Layer > (target?.Layer ?? -1)
                 && group.Span.TakesIn(anchor, range)
                 && (layer <= group.LastLayer
                     || (group.CanResize && layer == group.GetContentEnd(group.GetMembers(scene).Where(member => !moving.Contains(member))) + 1)))
