@@ -128,7 +128,7 @@ public sealed partial class ElementPanelTests
             Assert.That(Content(panel).Items.Select(item => item.Depth.Value).Take(3), Is.EqualTo(new[] { 0, 1, 0 }));
             Assert.That(Content(panel).HiddenCount.Value, Is.Positive);
             Assert.That(OffTheLines(panel.View), Is.Empty);
-            Assert.That(rows.Select(row => (row.TranslatePoint(default, panel.View)!.Value.X, row.Bounds.Width)),
+            Assert.That(rows.Select(row => (Avalonia.VisualExtensions.TranslatePoint(row, default, panel.View)!.Value.X, row.Bounds.Width)),
                 Is.All.EqualTo((Edge, panel.View.Bounds.Width - (2 * Edge))), "a row is as wide as the fields");
         });
     }
