@@ -38,10 +38,14 @@ if (files is [])
     return 2;
 }
 
-// Code under a symbol that is not defined stays as it is. These are the symbols of a debug build.
+// Code under a symbol that is not defined stays as it is. These are the symbols of a default debug build.
 var parseOptions = new CSharpParseOptions(
     LanguageVersion.Preview,
-    preprocessorSymbols: ["DEBUG", "TRACE", "NET", "NET11_0", "NET11_0_OR_GREATER"]);
+    preprocessorSymbols:
+    [
+        "DEBUG", "TRACE", "NET", "NET11_0", "NET11_0_OR_GREATER",
+        "AVF_BUILD_IN", "FFMPEG_BUILD_IN", "MF_BUILD_IN",
+    ]);
 
 using var workspace = new AdhocWorkspace();
 var projectId = ProjectId.CreateNewId();
