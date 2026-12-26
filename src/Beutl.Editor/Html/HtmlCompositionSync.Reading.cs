@@ -479,7 +479,13 @@ internal sealed partial class HtmlCompositionSync
 
                 DirtyKinds pending = dirty.GetValueOrDefault(item.ClipId);
                 // Undo brings a picture back without the sound that had been put away from it when it was deleted.
-                if (pictures.ContainsKey(item.ClipId) && placement.PutAway.GetValueOrDefault(item.ClipId) == existing.Element.Id.Value)
+                Guid putAway;
+                lock (_gate)
+                {
+                    putAway = placement.PutAway.GetValueOrDefault(item.ClipId);
+                }
+
+                if (pictures.ContainsKey(item.ClipId) && putAway == existing.Element.Id.Value)
                 {
                     pending |= DirtyKinds.Timing;
                 }
@@ -653,8 +659,9 @@ internal sealed partial class HtmlCompositionSync
             RememberRaw(placement, plan);
             if (!isStep)
             {
-                // The variables that a lock had held back wait as well. What else the file says of their elements, those have been given.
-                foreach (HtmlCompositionElements.TiedElement t in tied)
+                // The variables that a lock had held back wait as well. What else the file says of their elements, those have been given, so that only a page
+                // and what it draws, which have variables, have anything left to wait with.
+                foreach (HtmlCompositionElements.TiedElement t in tied.Where(t => t.Content is HtmlElementContent.Page or HtmlElementContent.Drawn))
                 {
                     if (placement.Deferred.TryGetValue(t.Element.Id.Value, out DeferredEdit? waiting)
                         && deferred.TryAdd(
@@ -830,8 +837,10 @@ internal sealed partial class HtmlCompositionSync
     // 2. Nothing says with which. It belongs to this one
     //    a. if it starts with it, and lasts as long as it where another picture of the clip starts there too;
     //    b. if it has never followed the file and is where the file puts the clip;
-    //    c. if a lock keeps it from the file; or
-    //    d. if a lock keeps this picture from the file and it starts with no other picture of the clip.
+    //    c. if it was kept from the file when that was last read, as a lock does; or
+    //    d. if a lock holds this picture behind the file and it starts with no other picture of the clip. A lock does so where the picture was locked when
+    //       the file was last read, is not where the file puts the clip, and neither it nor a sound beside it has followed the file since the scene was
+    //       opened.
     //    Otherwise it belongs to another.
     // Where the clip has no picture in the scene, there is nothing to ask.
     private bool IsOfAnotherPiece(
@@ -850,11 +859,15 @@ internal sealed partial class HtmlCompositionSync
 
         bool StartsWithAnotherPicture()
             => tied.Any(t => t.ClipId == sound.ClipId && IsPicture(t) && t.Element != picture && StartsWith(t.Element));
+        bool IsHeldBehind()
+            => deferred.ContainsKey(picture.Id.Value)
+               && !IsAt(picture, planned[sound.ClipId].First())
+               && !_followers.Any(f => f.Key.Element == picture.Id.Value || f.Value.Picture == picture.Id.Value);
         bool isWithIt = StartsWith(picture) && (SameTime(sound.Element.Length.Value, picture.Length.Value) || !StartsWithAnotherPicture());
         return !isWithIt
                && !(follower is null && AgreesWithFile(sound, planned))
                && !deferred.ContainsKey(sound.Element.Id.Value)
-               && !(deferred.ContainsKey(picture.Id.Value) && !StartsWithAnotherPicture());
+               && !(IsHeldBehind() && !StartsWithAnotherPicture());
     }
 
     // Whether the element draws a video. One of the kind that the clip was before, which a lock keeps in the scene, is no picture of it.

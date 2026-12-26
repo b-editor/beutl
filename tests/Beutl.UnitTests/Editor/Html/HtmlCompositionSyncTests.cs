@@ -3745,6 +3745,7 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [TestCase("\"Hello\"", "\"Hi\"", "\"Hey\"", "intro")]
+    [TestCase("\"Hello\"", "\"Hi\"", "\"Hey\"", "film")]
     [TestCase("</div>", Outro + "</div>", "</div>", "outro")]
     public void Undo_goes_back_through_what_a_lock_had_held_back(string before, string read, string heldBack, string locked)
     {
@@ -5507,6 +5508,335 @@ public sealed class HtmlCompositionSyncTests
 
         Element sound = _scene.Children.Single(e => e.Id.Value == backSound);
         Assert.That((TimeOf(sound), OffsetOf(sound)), Is.EqualTo(((2d, 2d), 3d)));
+    }
+
+    // A lock on the picture does not make a sound that was put elsewhere beside it the picture's, whose offset a change of the sound would then take.
+    [Test]
+    public void A_sound_split_off_beside_a_locked_picture_stays_where_it_is([Values] bool isUnlocked, [Values] bool isOpenedAgain)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        LockLayer(picture.ZIndex.Value);
+        At("logo").Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+        if (isUnlocked)
+        {
+            _scene.Layers.Clear();
+        }
+
+        Element left = Split(sound, 2);
+        SetOffset(left, 3);
+        _scene.RemoveChild(sound);
+        sync.Flush();
+        if (isOpenedAgain)
+        {
+            left.Uri = _host.GetElementUri(left);
+            Guid id = left.Id.Value;
+            SaveAndReload();
+            sync = Follow();
+            left = _scene.Children.Single(e => e.Id.Value == id);
+            picture = At("demo");
+        }
+
+        At("logo").Start.Value = MediaTime.FromSeconds(3);
+        sync.Flush();
+        left.Objects.OfType<SourceSound>().Single().Gain.Value = 80;
+        sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TimeOf(left), Is.EqualTo((2d, 2d)));
+            Assert.That(OffsetOf(picture), Is.EqualTo(1d));
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(Edit(MediaComposition, LogoTimes, Timing(3, 3))));
+        }
+    }
+
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_a_sound_is_split_off_beside_a_locked_picture()
+    {
+        PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        LockLayer(picture.ZIndex.Value);
+        Element? left = null;
+
+        List<string> places = AssertEachPlaceInTheHistory(
+            () => At("logo").Start.Value = MediaTime.FromSeconds(2),
+            () =>
+            {
+                left = Split(sound, 2);
+                SetOffset(left, 3);
+                _scene.RemoveChild(sound);
+            },
+            () => At("logo").Start.Value = MediaTime.FromSeconds(3),
+            () => left!.Objects.OfType<SourceSound>().Single().Gain.Value = 80);
+
+        Assert.That(places[^1], Does.Contain("data-media-start=\"1\" data-volume=\"0.5\""));
+    }
+
+    [Test]
+    public void The_sound_of_a_back_piece_stays_where_it_was_put_beside_the_locked_front_picture([Values] bool isMoved)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        Element[] back = SplitVideo(front);
+        sync.Flush();
+        _scene.RemoveChild(front[1]);
+        sync.Flush();
+        LockLayer(front[0].ZIndex.Value);
+        At("logo").Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+        if (isMoved)
+        {
+            back[1].Start.Value = MediaTime.FromSeconds(6);
+        }
+        else
+        {
+            back[1].Start.Value = MediaTime.FromSeconds(2.5);
+            back[1].Length.Value = MediaTime.FromSeconds(1.5);
+            SetOffset(back[1], 3.5);
+        }
+
+        At("logo").Start.Value = MediaTime.FromSeconds(3);
+        sync.Flush();
+
+        Assert.That(TimeOf(back[1]), Is.EqualTo(isMoved ? (6d, 2d) : (2.5d, 1.5d)));
+    }
+
+    [Test]
+    public void The_sound_of_a_back_piece_stays_where_it_is_when_its_picture_is_deleted_and_the_front_one_is_locked()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        Element[] back = SplitVideo(front);
+        sync.Flush();
+        _scene.RemoveChild(front[1]);
+        _scene.RemoveChild(back[0]);
+        sync.Flush();
+        front[0].IsLocked.Value = true;
+        At("logo").Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+        At("logo").Start.Value = MediaTime.FromSeconds(3);
+        sync.Flush();
+
+        Assert.That(TimeOf(back[1]), Is.EqualTo((2d, 2d)));
+    }
+
+    // A picture that was unlocked has followed the file before, so neither a change of the file nor a trim makes a sound that was put elsewhere its own.
+    [Test]
+    public void A_sound_beside_a_picture_that_was_unlocked_stays_where_it_is_when_that_gets_another_length(
+        [Values] bool isTrimmed, [Values] bool isOpenedAgain)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        LockLayer(picture.ZIndex.Value);
+        At("logo").Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+        Element left = Split(sound, 2);
+        SetOffset(left, 3);
+        _scene.RemoveChild(sound);
+        sync.Flush();
+        if (isOpenedAgain)
+        {
+            left.Uri = _host.GetElementUri(left);
+            Guid id = left.Id.Value;
+            SaveAndReload();
+            sync = Follow();
+            left = _scene.Children.Single(e => e.Id.Value == id);
+            picture = At("demo");
+        }
+
+        _scene.Layers.Clear();
+        if (isTrimmed)
+        {
+            picture.Length.Value = MediaTime.FromSeconds(3);
+            sync.Flush();
+        }
+        else
+        {
+            File.WriteAllText(_media, Edit(File.ReadAllText(_media), DemoTimes, Timing(0, 3)));
+            sync.Reconcile(_media);
+        }
+
+        Assert.That((TimeOf(picture), TimeOf(left)), Is.EqualTo(((0d, 3d), (2d, 2d))));
+    }
+
+    // The sound that followed beside the locked picture once the scene was opened again is not replaced by one that is split off it.
+    [Test]
+    public void A_sound_split_off_after_the_scene_was_opened_again_stays_where_it_is_beside_a_picture_that_a_lock_holds()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        At("demo").IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+        SaveAndReload();
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(3, 4)));
+        sync = Follow();
+        Element sound = At("demo (audio)");
+        Element left = Split(sound, 5);
+        SetOffset(left, 3);
+        _scene.RemoveChild(sound);
+        sync.Flush();
+        At("logo").Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+
+        Assert.That(TimeOf(left), Is.EqualTo((5d, 2d)));
+    }
+
+    // Nothing has been read since the picture was unlocked, so it is still where the lock left it.
+    [Test]
+    public void The_sound_of_a_video_follows_the_file_where_its_picture_was_unlocked_just_before_the_scene_was_closed()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        At("demo").IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+        At("demo").IsLocked.Value = false;
+        SaveAndReload();
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(3, 4)));
+
+        Follow();
+
+        Assert.That((TimeOf(At("demo")), TimeOf(At("demo (audio)"))), Is.EqualTo(((3d, 4d), (3d, 4d))));
+    }
+
+    // A lock that the sound was under once says nothing of where it is now.
+    [Test]
+    public void A_sound_that_was_locked_once_stays_where_it_was_put_when_its_picture_is_deleted([Values] bool isLockedAfterwards, [Values] bool isTrimmed)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        void Put()
+        {
+            if (isTrimmed)
+            {
+                sound.Length.Value = MediaTime.FromSeconds(3);
+            }
+            else
+            {
+                sound.Start.Value = MediaTime.FromSeconds(3);
+            }
+        }
+
+        void LockAndReadBack()
+        {
+            LockLayer(sound.ZIndex.Value);
+            At("logo").Start.Value = MediaTime.FromSeconds(2);
+            sync.Flush();
+        }
+
+        if (isLockedAfterwards)
+        {
+            Put();
+            LockAndReadBack();
+        }
+        else
+        {
+            LockAndReadBack();
+            _scene.Layers.Clear();
+            Put();
+            sync.Flush();
+        }
+
+        Delete("demo");
+        sync.Flush();
+        _scene.Layers.Clear();
+        At("logo").Start.Value = MediaTime.FromSeconds(3);
+        sync.Flush();
+
+        (double Start, double Length) time = isTrimmed ? (0, 3) : (3, 4);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TimeOf(sound), Is.EqualTo(time));
+            Assert.That(File.ReadAllText(_media), Does.Contain(Timing(time.Start, time.Length)));
+        }
+
+        SaveAndReload();
+        Follow();
+        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo(time), "opened again");
+    }
+
+    // No lock has held the picture, so it is not behind the file where the file changes while the scene is closed.
+    [Test]
+    public void A_sound_that_was_put_elsewhere_stays_there_where_the_file_changes_while_the_scene_is_closed()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        Element left = Split(sound, 2);
+        SetOffset(left, 3);
+        _scene.RemoveChild(sound);
+        sync.Flush();
+        left.Uri = _host.GetElementUri(left);
+        Guid id = left.Id.Value;
+        SaveAndReload();
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(0, 3)));
+
+        Follow();
+
+        Assert.That((TimeOf(At("demo")), TimeOf(_scene.Children.Single(e => e.Id.Value == id))), Is.EqualTo(((0d, 3d), (2d, 2d))));
+    }
+
+    // A lock that a picture was under keeps nothing that it has of its own from the file when it takes its clip again.
+    [Test]
+    public void What_a_picture_that_comes_back_has_of_its_own_is_written_though_it_was_under_a_lock()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo");
+        LockLayer(picture.ZIndex.Value);
+        At("logo").Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+        _scene.Layers.Clear();
+        SetOffset(picture, 2);
+        _scene.RemoveChild(picture);
+        sync.Flush();
+        _scene.Children.Add(picture);
+        sync.Flush();
+
+        Assert.That(File.ReadAllText(_media), Does.Contain("data-media-start=\"2\""));
+    }
+
+    // Where the file says no length, the one that the sound was given is compared with that of the picture.
+    [Test]
+    public void The_length_that_a_sound_was_given_is_written_when_its_picture_is_deleted_though_the_file_says_none()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, "data-start=\"0\""));
+        sync.Reconcile(_media);
+        _scene.Groups.Clear();
+        At("demo (audio)").Length.Value = MediaTime.FromSeconds(3);
+        sync.PauseWriting();
+        SaveAndReload();
+        sync = Follow();
+
+        Delete("demo");
+        sync.Flush();
+
+        Assert.That(File.ReadAllText(_media), Does.Contain("data-track-index=\"1\" data-duration=\"3\""));
+    }
+
+    // The sound that a lock held while the front picture was cut is not taken for the back piece's once it is unlocked.
+    [Test]
+    public void A_sound_kept_over_a_deleted_front_picture_stays_where_it_is_after_the_scene_is_opened_again()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        LockLayer(sound.ZIndex.Value);
+        Element back = Split(picture, 2);
+        SetOffset(back, 3);
+        sync.Flush();
+        _scene.RemoveChild(picture);
+        sync.Flush();
+        _scene.Layers.Clear();
+        At("logo").Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+        Assert.That(TimeOf(sound), Is.EqualTo((0d, 4d)), "before the scene is closed");
+        back.Uri = _host.GetElementUri(back);
+        SaveAndReload();
+
+        Follow();
+
+        Element kept = At("demo (audio)");
+        Assert.That((TimeOf(kept), OffsetOf(kept)), Is.EqualTo(((0d, 4d), 1d)));
     }
 
     // The picture that the sound followed with is gone, and the one that follows the file now starts with it and plays the same part.
