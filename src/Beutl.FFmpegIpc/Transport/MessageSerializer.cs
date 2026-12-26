@@ -12,23 +12,39 @@ namespace Beutl.FFmpegIpc.Transport;
 public static class MessageSerializer
 {
     private const int LengthPrefixSize = 4;
+    private const int DefaultBufferSize = 512;
     private const int MaxMessageSize = 64 * 1024 * 1024; // 64MB
 
-    public static async ValueTask WriteMessageAsync(Stream stream, IpcMessage message, CancellationToken ct = default)
-    {
-        byte[] jsonBuf = JsonSerializer.SerializeToUtf8Bytes(message, IpcJsonContext.Default.Options);
-        if (jsonBuf.Length > MaxMessageSize)
-            throw new InvalidOperationException($"Message too large to send: {jsonBuf.Length} bytes (max {MaxMessageSize})");
-        int totalLength = LengthPrefixSize + jsonBuf.Length;
+    [ThreadStatic]
+    private static WriterCache? t_writerCache;
 
-        // 長さプレフィックス + JSONを単一バッファに結合して1回のWriteで送信
-        byte[] sendBuf = ArrayPool<byte>.Shared.Rent(totalLength);
+    public static ValueTask WriteMessageAsync(Stream stream, IpcMessage message, CancellationToken ct = default)
+    {
+        (byte[] sendBuf, int totalLength) = SerializeWithLengthPrefix(message);
         try
         {
-            BinaryPrimitives.WriteInt32LittleEndian(sendBuf, jsonBuf.Length);
-            jsonBuf.CopyTo(sendBuf, LengthPrefixSize);
+            ValueTask writeTask = stream.WriteAsync(sendBuf.AsMemory(0, totalLength), ct);
+            if (writeTask.IsCompletedSuccessfully)
+            {
+                writeTask.GetAwaiter().GetResult();
+                ArrayPool<byte>.Shared.Return(sendBuf);
+                return ValueTask.CompletedTask;
+            }
 
-            await stream.WriteAsync(sendBuf.AsMemory(0, totalLength), ct).ConfigureAwait(false);
+            return FinishWriteAsync(writeTask, sendBuf);
+        }
+        catch
+        {
+            ArrayPool<byte>.Shared.Return(sendBuf);
+            throw;
+        }
+    }
+
+    private static async ValueTask FinishWriteAsync(ValueTask writeTask, byte[] sendBuf)
+    {
+        try
+        {
+            await writeTask.ConfigureAwait(false);
         }
         finally
         {
@@ -36,40 +52,163 @@ public static class MessageSerializer
         }
     }
 
+    private static (byte[] Buffer, int TotalLength) SerializeWithLengthPrefix(IpcMessage message)
+    {
+        WriterCache? cache = t_writerCache;
+        t_writerCache = null;
+        cache ??= new WriterCache();
+
+        cache.BufferWriter.Initialize();
+        try
+        {
+            cache.JsonWriter.Reset(cache.BufferWriter);
+            message.WriteTo(cache.JsonWriter);
+            cache.JsonWriter.Flush();
+            (byte[] sendBuf, int totalLength) = cache.BufferWriter.DetachBuffer();
+
+            // Return the reusable writer pair to TLS only after clean serialization with no buffer attached.
+            t_writerCache = cache;
+
+            int jsonLength = totalLength - LengthPrefixSize;
+            if (jsonLength > MaxMessageSize)
+            {
+                ArrayPool<byte>.Shared.Return(sendBuf);
+                throw new InvalidOperationException(
+                    $"Message too large to send: {jsonLength} bytes (max {MaxMessageSize})");
+            }
+
+            BinaryPrimitives.WriteInt32LittleEndian(sendBuf, jsonLength);
+            return (sendBuf, totalLength);
+        }
+        catch
+        {
+            cache.BufferWriter.Abort();
+            throw;
+        }
+    }
+
     public static async ValueTask<IpcMessage?> ReadMessageAsync(Stream stream, CancellationToken ct = default)
     {
-        byte[] lengthBuf = ArrayPool<byte>.Shared.Rent(LengthPrefixSize);
+        byte[] buf = ArrayPool<byte>.Shared.Rent(DefaultBufferSize);
         try
         {
             int bytesRead = await stream.ReadAtLeastAsync(
-                lengthBuf.AsMemory(0, LengthPrefixSize), LengthPrefixSize, throwOnEndOfStream: false, ct)
+                buf.AsMemory(0, LengthPrefixSize), LengthPrefixSize, throwOnEndOfStream: false, ct)
                 .ConfigureAwait(false);
             if (bytesRead < LengthPrefixSize)
                 return null;
 
-            int length = BinaryPrimitives.ReadInt32LittleEndian(lengthBuf.AsSpan(0, LengthPrefixSize));
+            int length = BinaryPrimitives.ReadInt32LittleEndian(buf.AsSpan(0, LengthPrefixSize));
             if (length <= 0 || length > MaxMessageSize)
                 throw new InvalidOperationException($"Invalid message length: {length}");
 
-            byte[] jsonBuf = ArrayPool<byte>.Shared.Rent(length);
-            try
+            if (length <= buf.Length)
             {
                 bytesRead = await stream.ReadAtLeastAsync(
-                    jsonBuf.AsMemory(0, length), length, throwOnEndOfStream: false, ct).ConfigureAwait(false);
+                    buf.AsMemory(0, length), length, throwOnEndOfStream: false, ct).ConfigureAwait(false);
                 if (bytesRead < length)
                     return null;
 
-                return JsonSerializer.Deserialize<IpcMessage>(
-                    jsonBuf.AsSpan(0, length), IpcJsonContext.Default.Options);
+                return JsonSerializer.Deserialize(
+                    buf.AsSpan(0, length), IpcJsonContext.Default.IpcMessage);
+            }
+
+            byte[] largeBuf = ArrayPool<byte>.Shared.Rent(length);
+            try
+            {
+                bytesRead = await stream.ReadAtLeastAsync(
+                    largeBuf.AsMemory(0, length), length, throwOnEndOfStream: false, ct).ConfigureAwait(false);
+                if (bytesRead < length)
+                    return null;
+
+                return JsonSerializer.Deserialize(
+                    largeBuf.AsSpan(0, length), IpcJsonContext.Default.IpcMessage);
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(jsonBuf);
+                ArrayPool<byte>.Shared.Return(largeBuf);
             }
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(lengthBuf);
+            ArrayPool<byte>.Shared.Return(buf);
+        }
+    }
+
+    private sealed class WriterCache
+    {
+        public readonly PooledPrefixBufferWriter BufferWriter = new();
+        public readonly Utf8JsonWriter JsonWriter;
+
+        public WriterCache()
+        {
+            JsonWriter = new Utf8JsonWriter(BufferWriter);
+        }
+    }
+
+    private sealed class PooledPrefixBufferWriter : IBufferWriter<byte>
+    {
+        private byte[]? _buffer;
+        private int _written;
+
+        public void Initialize()
+        {
+            _buffer = ArrayPool<byte>.Shared.Rent(DefaultBufferSize);
+            _written = LengthPrefixSize;
+        }
+
+        public void Advance(int count)
+        {
+            if (count < 0 || _buffer is null || _written + count > _buffer.Length)
+                throw new InvalidOperationException("Invalid buffer advance.");
+            _written += count;
+        }
+
+        public Memory<byte> GetMemory(int sizeHint = 0)
+        {
+            EnsureCapacity(sizeHint);
+            return _buffer.AsMemory(_written);
+        }
+
+        public Span<byte> GetSpan(int sizeHint = 0)
+        {
+            EnsureCapacity(sizeHint);
+            return _buffer.AsSpan(_written);
+        }
+
+        public (byte[] Buffer, int TotalLength) DetachBuffer()
+        {
+            byte[] buffer = _buffer ?? throw new InvalidOperationException("Buffer writer is not initialized.");
+            int totalLength = _written;
+            _buffer = null;
+            _written = 0;
+            return (buffer, totalLength);
+        }
+
+        public void Abort()
+        {
+            if (_buffer is { } buffer)
+            {
+                _buffer = null;
+                _written = 0;
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
+        }
+
+        private void EnsureCapacity(int sizeHint)
+        {
+            byte[] buffer = _buffer ?? throw new InvalidOperationException("Buffer writer is not initialized.");
+            int required = Math.Max(sizeHint, 1);
+            if (buffer.Length - _written >= required)
+                return;
+
+            int minNewSize = checked(_written + required);
+            long doubled = (long)buffer.Length * 2;
+            int newSize = (int)Math.Min(Math.Max(minNewSize, doubled), Array.MaxLength);
+            byte[] newBuffer = ArrayPool<byte>.Shared.Rent(newSize);
+            Buffer.BlockCopy(buffer, 0, newBuffer, 0, _written);
+            _buffer = newBuffer;
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 }

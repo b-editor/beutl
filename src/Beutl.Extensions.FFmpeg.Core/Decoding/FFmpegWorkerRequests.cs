@@ -26,27 +26,50 @@ internal static class FFmpegWorkerRequests
     {
         Task<TResponse> request = connection.RequestAsync<TRequest, TResponse>(requestType, responseType, payload)
             .AsTask();
-        try
+        bool completed;
+        if (timeout == Timeout.InfiniteTimeSpan || timeout.TotalMilliseconds <= int.MaxValue)
         {
-            return request.WaitAsync(timeout).GetAwaiter().GetResult();
+            // Synchronous Task.Wait avoids allocating a WaitAsync wrapper task and TimerQueueTimer on every call.
+            try
+            {
+                completed = request.IsCompleted || request.Wait(timeout);
+            }
+            catch (AggregateException)
+            {
+                completed = true;
+            }
         }
-        catch (TimeoutException)
+        else
         {
-            _ = request.ContinueWith(
-                t =>
-                {
-                    if (t.IsFaulted)
-                        _ = t.Exception;
-                    else if (t.IsCompletedSuccessfully)
-                        onLateAnswer?.Invoke(t.Result);
-                },
-                CancellationToken.None,
-                TaskContinuationOptions.None,
-                TaskScheduler.Default);
+            try
+            {
+                return request.WaitAsync(timeout).GetAwaiter().GetResult();
+            }
+            catch (TimeoutException)
+            {
+                completed = false;
+            }
+        }
 
-            throw new TimeoutException(
-                $"The FFmpeg worker did not answer {requestType} within {timeout.TotalSeconds:0.###} seconds.");
+        if (completed)
+        {
+            return request.GetAwaiter().GetResult();
         }
+
+        _ = request.ContinueWith(
+            t =>
+            {
+                if (t.IsFaulted)
+                    _ = t.Exception;
+                else if (t.IsCompletedSuccessfully)
+                    onLateAnswer?.Invoke(t.Result);
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.None,
+            TaskScheduler.Default);
+
+        throw new TimeoutException(
+            $"The FFmpeg worker did not answer {requestType} within {timeout.TotalSeconds:0.###} seconds.");
     }
 
     // The returned task never faults; it completes when the worker answers, which it does only after disposing the

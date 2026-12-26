@@ -3,6 +3,7 @@ using Beutl.Audio;
 using Beutl.FFmpegIpc.Protocol;
 using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.FFmpegIpc.SharedMemory;
+using Beutl.FFmpegIpc.Tests;
 using Beutl.FFmpegWorker.Decoding;
 using Beutl.FFmpegWorker.Handlers;
 using Beutl.Media.Decoding;
@@ -200,6 +201,157 @@ public sealed class FFmpegReaderAudioConversionTests
         AudioConversion.Deinterleave(MemoryMarshal.Cast<byte, float>(bytes), audio);
         AssertTones(audio, new AudioChannelLayout(opened.AudioNumChannels, (AudioSpeakers)opened.AudioSpeakerMask));
         Assert.That(Read(opened.AudioSampleRate + 1).Success, Is.False, "the per-read capacity check must also use six channels");
+    }
+
+    [Test]
+    public void ConsecutiveSubSliceReads_ReuseConvertedFrameBuffer_AndMatchFullRead()
+    {
+        const int start = 12000;
+        const int totalSamples = 4096;
+        const int sliceSamples = 256;
+        const int channels = 6;
+        const int bytesPerSample = channels * sizeof(float);
+
+        byte[] fullBytes = new byte[totalSamples * bytesPerSample];
+        byte[] slicedBytes = new byte[totalSamples * bytesPerSample];
+
+        using (var fullReader = Open("surround51-tones.m4a"))
+        {
+            Assert.That(fullReader.ReadAudio(start, totalSamples, fullBytes, out AudioFrameInfo fullInfo), Is.True);
+            Assert.That(fullInfo.NumSamples, Is.EqualTo(totalSamples));
+        }
+
+        using (var sliceReader = Open("surround51-tones.m4a"))
+        {
+            int calls = totalSamples / sliceSamples;
+            for (int i = 0; i < calls; i++)
+            {
+                Span<byte> sliceDest = slicedBytes.AsSpan(i * sliceSamples * bytesPerSample, sliceSamples * bytesPerSample);
+                Assert.That(sliceReader.ReadAudio(start + (i * sliceSamples), sliceSamples, sliceDest, out AudioFrameInfo info), Is.True);
+                Assert.That(info.NumSamples, Is.EqualTo(sliceSamples));
+            }
+
+            Assert.That(slicedBytes, Is.EqualTo(fullBytes));
+            // 16 sub-slice reads of 256 samples span ~4-5 1024-sample AAC frames; each frame must convert once.
+            Assert.That(sliceReader.AudioConversionCountForTest, Is.LessThan(calls));
+            Assert.That(sliceReader.AudioReconfigureCountForTest, Is.EqualTo(1));
+        }
+
+        // Lossless PCM WAV also verifies exact sample-for-sample cache invalidation across forward and backward seeks.
+        string wavPath = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"subslice-{Guid.NewGuid():N}.wav");
+        const int wavRate = 48000;
+        TestWav.WriteSinePcmWav(wavPath, wavRate, wavRate);
+        try
+        {
+            using var wavReader = new FFmpegReader(wavPath, new MediaOptions(MediaMode.Audio), new FFmpegDecodingSettings());
+            const int wavSlice = 128;
+            const int wavCalls = 32;
+            byte[] buf = new byte[wavSlice * sizeof(float)];
+            for (int i = 0; i < wavCalls; i++)
+            {
+                int pos = i * wavSlice;
+                Assert.That(wavReader.ReadAudio(pos, wavSlice, buf, out AudioFrameInfo info), Is.True);
+                Assert.That(info.NumSamples, Is.EqualTo(wavSlice));
+                ReadOnlySpan<float> floats = MemoryMarshal.Cast<byte, float>(buf);
+                for (int s = 0; s < wavSlice; s++)
+                    Assert.That(floats[s], Is.EqualTo(TestWav.SineSample(pos + s, wavRate)));
+            }
+
+            int conversionsBeforeSeek = wavReader.AudioConversionCountForTest;
+            Assert.That(conversionsBeforeSeek, Is.LessThan(wavCalls));
+            Assert.That(wavReader.AudioReconfigureCountForTest, Is.EqualTo(1));
+
+            foreach (int seekPos in new[] { 24000, 500 })
+            {
+                int before = wavReader.AudioConversionCountForTest;
+                Assert.That(wavReader.ReadAudio(seekPos, wavSlice, buf, out AudioFrameInfo seekInfo), Is.True);
+                Assert.That(seekInfo.NumSamples, Is.EqualTo(wavSlice));
+                Assert.That(wavReader.AudioConversionCountForTest, Is.GreaterThan(before));
+                ReadOnlySpan<float> floats = MemoryMarshal.Cast<byte, float>(buf);
+                for (int s = 0; s < wavSlice; s++)
+                    Assert.That(floats[s], Is.EqualTo(TestWav.SineSample(seekPos + s, wavRate)));
+            }
+        }
+        finally
+        {
+            File.Delete(wavPath);
+        }
+    }
+
+    [Test]
+    public unsafe void FormatReconfiguration_OnlyReconfiguresWhenInputFormatRateOrLayoutChanges()
+    {
+        AVChannelLayout outputLayout = Layout(6);
+        using var converter = new FFmpegReader.AudioFrameConverter(48000, outputLayout);
+
+        using var fltpA = Frame(outputLayout, 64, 48000, [1, 2, 3, 4, 5, 6]);
+        using var fltpB = Frame(outputLayout, 32, 48000, [6, 5, 4, 3, 2, 1]);
+
+        // Two frames with identical format/rate/layout configure SwrContext only once.
+        using (MediaFrame outA = converter.ConvertFrame(fltpA))
+            AssertSamples(outA, 64, 48000, [1, 2, 3, 4, 5, 6]);
+        Assert.That(converter.ReconfigureCount, Is.EqualTo(1));
+
+        using (MediaFrame outB = converter.ConvertFrame(fltpB))
+            AssertSamples(outB, 32, 48000, [6, 5, 4, 3, 2, 1]);
+        Assert.That(converter.ReconfigureCount, Is.EqualTo(1));
+        Assert.That(converter.ConversionCount, Is.EqualTo(2));
+
+        // Changing sample format (FLTP -> S16) triggers reconfiguration.
+        using var s16Frame = S16Frame(outputLayout, 32, 48000, [1000, 2000, 3000, 4000, 5000, 6000]);
+        using (MediaFrame outS16 = converter.ConvertFrame(s16Frame))
+        {
+            Assert.That(outS16.NbSamples, Is.EqualTo(32));
+            for (int c = 0; c < 6; c++)
+            {
+                float expected = (c + 1) * 1000f / 32768f;
+                Assert.That(((float*)outS16.Data[0])[c], Is.EqualTo(expected).Within(1e-4f));
+            }
+        }
+        Assert.That(converter.ReconfigureCount, Is.EqualTo(2));
+
+        // Changing sample rate (48000 -> 44100) triggers reconfiguration and resamples cleanly.
+        using var rateChanged = Frame(outputLayout, 64, 44100, [1, 2, 3, 4, 5, 6]);
+        using (MediaFrame outResampled = converter.ConvertFrame(rateChanged))
+        {
+            Assert.That(outResampled.SampleRate, Is.EqualTo(48000));
+            Assert.That(outResampled.NbSamples, Is.GreaterThan(0));
+        }
+        Assert.That(converter.ReconfigureCount, Is.EqualTo(3));
+
+        // Changing channel layout (6ch -> 2ch) triggers reconfiguration.
+        using var stereo = Frame(Layout(2), 16, 48000, [1, 2]);
+        using (MediaFrame outStereo = converter.ConvertFrame(stereo))
+            AssertSamples(outStereo, 16, 48000, [1, 2, 0, 0, 0, 0]);
+        Assert.That(converter.ReconfigureCount, Is.EqualTo(4));
+
+        // Two distinct CUSTOM layouts with identical channel maps reconfigure once and survive disposal of the first frame.
+        using (var custom1 = Frame(CustomLayout("reversed"), 16, 48000, [2, 1, 3, 4, 5, 6]))
+        using (MediaFrame outCustom1 = converter.ConvertFrame(custom1))
+            AssertSamples(outCustom1, 16, 48000, [1, 2, 3, 4, 5, 6]);
+        Assert.That(converter.ReconfigureCount, Is.EqualTo(5));
+
+        using (var custom2 = Frame(CustomLayout("reversed"), 24, 48000, [2, 1, 3, 4, 5, 6]))
+        using (MediaFrame outCustom2 = converter.ConvertFrame(custom2))
+            AssertSamples(outCustom2, 24, 48000, [1, 2, 3, 4, 5, 6]);
+        Assert.That(converter.ReconfigureCount, Is.EqualTo(5));
+    }
+
+    private static unsafe MediaFrame S16Frame(AVChannelLayout layout, int samples, int rate, short[] values)
+    {
+        var frame = new MediaFrame
+        {
+            ChLayout = layout,
+            SampleRate = rate,
+            Format = (int)AVSampleFormat.AV_SAMPLE_FMT_S16,
+            NbSamples = samples
+        };
+        frame.AllocateBuffer();
+        short* dst = (short*)frame.Data[0];
+        for (int i = 0; i < samples; i++)
+            for (int c = 0; c < values.Length; c++)
+                dst[(i * values.Length) + c] = values[c];
+        return frame;
     }
 
     private static string Fixture(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
