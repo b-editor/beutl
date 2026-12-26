@@ -12,8 +12,6 @@ namespace Beutl.Editor.Components.OutputTab;
 
 public sealed class OutputProfileItem : IDisposable, IOutputExecutionController, IRunningOutput
 {
-    private const string CheckedKey = "Checked";
-
     // Of an output that does not tell how far it is, as one of an extension.
     private static readonly ReactivePropertySlim<OutputProgress> s_unknownProgress = new(new OutputProgress(OutputStage.Running));
 
@@ -43,11 +41,12 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
 
     public IReadOnlyReactiveProperty<bool> IsRunning => _isRunning;
 
-    // Whether Export Checked Profiles exports this profile. It is saved with the profile.
-    internal ReactivePropertySlim<bool> IsChecked { get; } = new();
+    // What came of the last run, or null before the first. It is there when the task of the run completes, and saved with the
+    // output.
+    internal OutputResult? Result { get; private set; }
 
-    // The run of the checked profiles that is exporting this profile now, or null. Set and read on the UI thread.
-    internal OutputBatchRun? BatchRun { get; set; }
+    // The queue that runs the output now, or null. Set and read on the UI thread.
+    internal OutputQueue? Queue { get; set; }
 
     // The destination the current execution writes, which the context can no longer change.
     string? IRunningOutput.DestinationFile => Volatile.Read(ref _runningDestination);
@@ -163,9 +162,11 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
     IReadOnlyReactiveProperty<OutputProgress> IRunningOutput.Progress
         => (Context as IOutputProgressSource)?.Progress ?? s_unknownProgress;
 
-    void IRunningOutput.StopWithItsRun()
+    void IRunningOutput.Stop() => Cancel();
+
+    void IRunningOutput.StopWithItsQueue()
     {
-        BatchRun?.StopNow();
+        Queue?.StopAfterCurrent();
         Cancel();
     }
 
@@ -178,6 +179,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
         CancellationToken executionToken = executionCancellation.Token;
         List<Exception>? failures = null;
         IDisposable? runningOutput = null;
+        long started = Stopwatch.GetTimestamp();
         try
         {
             _isRunning.Value = true;
@@ -203,6 +205,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
             }
 
             CaptureCleanupFailure(executionCancellation.Dispose, ref failures);
+            Result = DescribeRun(Stopwatch.GetElapsedTime(started), canceled, failures?[0]);
 
             lock (_outputOperationSync)
             {
@@ -219,6 +222,32 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
                 canceled,
                 executionToken);
         }
+    }
+
+    private OutputResult DescribeRun(TimeSpan took, bool canceled, Exception? failure)
+    {
+        DateTimeOffset now = DateTimeOffset.Now;
+        var report = Context as IOutputRunReport;
+        if (failure is not null)
+        {
+            string error = OutputFailureText.Describe(failure) ?? report?.DescribeFailure(failure) ?? failure.Message;
+            return new OutputResult(OutputEnd.Failed, now, took)
+            {
+                Error = error,
+                Detail = failure.Message == error ? null : failure.Message,
+                IsFolderAtFault = OutputFailureText.IsFolderAtFault(failure),
+            };
+        }
+
+        if (canceled) return new OutputResult(OutputEnd.Stopped, now, took);
+        if (report is not null)
+            return report.Written is { } written
+                ? new OutputResult(OutputEnd.Finished, now, took, written.File, written.Bytes)
+                : new OutputResult(OutputEnd.Finished, now, took);
+
+        // One of an extension that names its file.
+        var file = _runningDestination is { } path ? new FileInfo(path) : null;
+        return new OutputResult(OutputEnd.Finished, now, took, file?.FullName, file is { Exists: true } ? file.Length : 0);
     }
 
     private void CompleteExecution(
@@ -361,44 +390,6 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
         }
     }
 
-    internal bool TryClaimDisposalIfIdle()
-    {
-        lock (_outputOperationSync)
-        {
-            if (_disposeRequested)
-            {
-                return _contextDisposed;
-            }
-
-            if (_executionTask is not null)
-            {
-                return false;
-            }
-
-            _disposeRequested = true;
-            return true;
-        }
-    }
-
-    internal void CompleteClaimedDisposal()
-    {
-        bool disposeContext;
-        lock (_outputOperationSync)
-        {
-            if (!_disposeRequested)
-            {
-                throw new InvalidOperationException("Output profile disposal was not claimed.");
-            }
-
-            disposeContext = TryMarkContextDisposed();
-        }
-
-        if (disposeContext)
-        {
-            DisposeContext();
-        }
-    }
-
     private bool TryMarkContextDisposed()
     {
         if (!_disposeRequested
@@ -454,17 +445,12 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
             ["Extension"] = TypeFormat.ToString(item.Context.Extension.GetType()),
             ["ObjectId"] = item.Context.Object.Id.Value
         };
-        // Written only when set, so an unchecked profile is saved as older versions save it.
-        if (item.IsChecked.Value)
-        {
-            json[CheckedKey] = true;
-        }
-
         json[nameof(Context)] = ctxJson;
+        if (item.Result is { } result) json[nameof(Result)] = result.ToJson();
         return json;
     }
 
-    internal static bool TryClassifyObject(IEditorContext editorContext, JsonObject obj, out bool matchesCurrent)
+    internal static bool TryClassifyObject(CoreObject current, JsonObject obj, out bool matchesCurrent)
     {
         // Resolve a legacy filename in the scene directory that contains these profiles.
         // The directory can move, but sibling scene files must keep their own profiles.
@@ -474,12 +460,12 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
             {
                 if (value.TryGetValue<Guid>(out Guid guid))
                 {
-                    matchesCurrent = guid == editorContext.Object.Id.Value;
+                    matchesCurrent = guid == current.Id.Value;
                     return true;
                 }
                 if (value.TryGetValue<string>(out string? raw) && Guid.TryParse(raw, out Guid parsed))
                 {
-                    matchesCurrent = parsed == editorContext.Object.Id.Value;
+                    matchesCurrent = parsed == current.Id.Value;
                     return true;
                 }
             }
@@ -490,7 +476,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
             && fileNode is JsonValue fileValue
             && fileValue.TryGetValue<string>(out string? file)
             && file.Length > 0
-            && editorContext.Object.Uri is { IsFile: true } uri)
+            && current.Uri is { IsFile: true } uri)
         {
             matchesCurrent = FilePathComparison.AreSameCanonicalPath(
                 Path.Combine(Path.GetDirectoryName(uri.LocalPath)!, Path.GetFileName(file.Replace('\\', '/'))),
@@ -515,7 +501,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
                 x => x.GetType() == extensionType);
 
             obj.TryGetPropertyValue("ObjectId", out JsonNode? objectId);
-            bool matchesObject = TryClassifyObject(editorContext, obj, out bool matchesCurrent) && matchesCurrent;
+            bool matchesObject = TryClassifyObject(editorContext.Object, obj, out bool matchesCurrent) && matchesCurrent;
 
             if (contextJson != null
                 && extension != null
@@ -527,12 +513,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
                 context.ReadFromJson(contextJson.AsObject());
                 logger.LogInformation("OutputProfileItem created from JSON. ObjectId: {ObjectId}, Context: {Context}",
                     context.Object.Id.Value, context);
-                var item = new OutputProfileItem(context, editorContext, runHost);
-                item.IsChecked.Value = obj.TryGetPropertyValue(CheckedKey, out JsonNode? checkedNode)
-                                       && checkedNode is JsonValue checkedValue
-                                       && checkedValue.TryGetValue(out bool isChecked)
-                                       && isChecked;
-                return item;
+                return new OutputProfileItem(context, editorContext, runHost) { Result = OutputResult.FromJson(obj[nameof(Result)]) };
             }
             else
             {

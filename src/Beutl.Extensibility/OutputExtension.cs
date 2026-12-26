@@ -6,7 +6,7 @@ using Reactive.Bindings;
 
 namespace Beutl.Extensibility;
 
-/// <summary>Provides the settings and complete execution body for one output profile.</summary>
+/// <summary>Provides the settings and complete execution body for one output, which is an entry of the export queue.</summary>
 public interface IOutputContext : IDisposable, IJsonSerializable
 {
     OutputExtension Extension { get; }
@@ -24,7 +24,7 @@ public interface IOutputContext : IDisposable, IJsonSerializable
     Task RunAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>Controls host-admitted execution of an output profile.</summary>
+/// <summary>Controls host-admitted execution of an output.</summary>
 public interface IOutputExecutionController
 {
     /// <summary>Gets whether the host is currently running the output context.</summary>
@@ -34,9 +34,10 @@ public interface IOutputExecutionController
     /// Tries to admit output execution and returns its complete lifetime task when accepted.
     /// </summary>
     /// <remarks>
-    /// A <see langword="false"/> result means the workspace is busy; <paramref name="execution"/>
-    /// is <see langword="null"/> and the output context is not entered. An already-running profile
-    /// returns <see langword="true"/> and the same single-flight task. Await that task through all
+    /// The output takes its turn in the export queue, so it may start later. A <see langword="false"/> result means
+    /// the workspace is busy; <paramref name="execution"/> is <see langword="null"/> and the output context is not
+    /// entered. An already-running output returns <see langword="true"/> and the same single-flight task. Await that
+    /// task through all
     /// output I/O and cleanup. Use <see cref="Cancel"/> to request cancellation; callers that only
     /// want to stop waiting can await <c>execution.WaitAsync(cancellationToken)</c>.
     /// </remarks>
@@ -58,13 +59,17 @@ public interface ISupportOutputPreset
     JsonObject ToPreset();
 }
 
+/// <summary>
+/// Adds a kind of output. The export panel shows it as a purpose of its own under <see cref="Extension.DisplayName"/>, with
+/// the control that it creates, and exports it through the queue like any other.
+/// </summary>
 public abstract class OutputExtension : Extension
 {
-    /// <summary>Creates the control for one output profile.</summary>
+    /// <summary>Creates the control for one output.</summary>
     /// <remarks>
-    /// The control must use <paramref name="execution"/> for start and cancellation requests. A new
-    /// control is requested for each profile and must not retain another profile's context or
-    /// controller.
+    /// The control must use <paramref name="execution"/> for start and cancellation requests. It needs no button of its
+    /// own for them, as the panel exports what it is set to. A new control is requested for each output and must not
+    /// retain another output's context or controller.
     /// </remarks>
     public abstract bool TryCreateControl(
         IEditorContext editorContext,
@@ -72,7 +77,7 @@ public abstract class OutputExtension : Extension
         IOutputExecutionController execution,
         [NotNullWhen(true)] out Control? control);
 
-    /// <summary>Creates the serializable context for one output profile.</summary>
+    /// <summary>Creates the serializable context for one output.</summary>
     public abstract bool TryCreateContext(
         IEditorContext editorContext,
         [NotNullWhen(true)] out IOutputContext? context);

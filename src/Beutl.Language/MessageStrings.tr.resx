@@ -139,9 +139,6 @@
   <data name="Scene3DAntiAliasingReduced" xml:space="preserve">
     <value>Yeterli GPU belleği olmadığından 3B kenar yumuşatma {0}x değerine düşürüldü.</value>
   </data>
-  <data name="OutputException" xml:space="preserve">
-    <value>Dışa aktarma sırasında bir istisna oluştu.</value>
-  </data>
   <data name="PreviousSessionErrorTitle" xml:space="preserve">
     <value>Görünüşe göre son seferde bir hatayla sona erdi.</value>
   </data>

@@ -45,7 +45,7 @@ public sealed class AgentExportTests
         {
             TitleBarStatusViewModel status = TestShell.MainViewModel.Status;
             HeadlessTestHelpers.Settle();
-            RunningOutputViewModel row = status.RunningOutputs.Single();
+            using var row = new RunningOutputViewModel(TestShell.Editor.RunningOutputs.Value.Single());
             Assert.Multiple(() =>
             {
                 Assert.That(row.Title, Is.EqualTo(Title));
@@ -174,7 +174,7 @@ public sealed class AgentExportTests
             Assert.Multiple(() =>
             {
                 Assert.That(notification.Type, Is.EqualTo(NotificationType.Error));
-                Assert.That(notification.Title, Is.EqualTo(MessageStrings.OutputException));
+                Assert.That(notification.Title, Is.EqualTo(ExportStrings.FailedTitle));
                 Assert.That(notification.Message, Is.EqualTo("movie.held: disk full"));
             });
         }
@@ -202,7 +202,7 @@ public sealed class AgentExportTests
             HeadlessTestHelpers.Settle();
 
             Assert.That(notifications.All.Select(notification => notification.Title),
-                Is.EqualTo(new[] { Strings.Completed, MessageStrings.OutputException }));
+                Is.EqualTo(new[] { Strings.Completed, ExportStrings.FailedTitle }));
         }
         finally
         {

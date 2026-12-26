@@ -182,20 +182,8 @@
   <data name="Output_WorkspaceBusy" xml:space="preserve">
     <value>Another workspace operation is in progress. Wait for it to finish, then try again.</value>
   </data>
-  <data name="Output_ProfileRunning" xml:space="preserve">
-    <value>This profile is still exporting. Wait for it to finish or cancel it before removing the profile.</value>
-  </data>
   <data name="Output_DestinationBusy" xml:space="preserve">
     <value>Another export is already writing &quot;{0}&quot;. Wait for it to finish, or stop it from the title bar before starting this one.</value>
-  </data>
-  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
-    <value>Exported {0} of {1} checked profiles.</value>
-  </data>
-  <data name="Output_ExportCheckedFailed" xml:space="preserve">
-    <value>Exported {0} of {1} checked profiles. {2} failed.</value>
-  </data>
-  <data name="Output_ExportCheckedStopped" xml:space="preserve">
-    <value>Stopped after exporting {0} of {1} checked profiles.</value>
   </data>
   <data name="Output_DestinationMissing" xml:space="preserve">
     <value>Choose a destination file for "{0}".</value>
@@ -203,17 +191,8 @@
   <data name="Output_EncoderMissing" xml:space="preserve">
     <value>Choose an encoder for "{0}".</value>
   </data>
-  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
-    <value>Export Checked Profiles ({0})</value>
-  </data>
   <data name="Output_StopExporting" xml:space="preserve">
     <value>Stop Exporting</value>
-  </data>
-  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
-    <value>Stop After Current Profile</value>
-  </data>
-  <data name="Output_ExportingProfile" xml:space="preserve">
-    <value>Exporting {0} of {1}: {2}</value>
   </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>An export is running</value>
@@ -773,23 +752,8 @@
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>No projects yet.</value>
   </data>
-  <data name="AddOutputProfile" xml:space="preserve">
-    <value>Add Profile</value>
-  </data>
-  <data name="Encode" xml:space="preserve">
-    <value>Export</value>
-  </data>
-  <data name="DestinationToSaveTo_Tip" xml:space="preserve">
-    <value>Set the destination</value>
-  </data>
   <data name="DestinationToSaveTo" xml:space="preserve">
     <value>Destination to save to</value>
-  </data>
-  <data name="Encoder_Tip" xml:space="preserve">
-    <value>Select an encoder</value>
-  </data>
-  <data name="Encoder" xml:space="preserve">
-    <value>Encoder</value>
   </data>
   <data name="FrameSize" xml:space="preserve">
     <value>Frame size</value>
@@ -1697,15 +1661,6 @@
   <data name="Item" xml:space="preserve">
     <value>Item</value>
   </data>
-  <data name="Profiles" xml:space="preserve">
-    <value>Profiles</value>
-  </data>
-  <data name="Presets" xml:space="preserve">
-    <value>Presets</value>
-  </data>
-  <data name="Convert_to_preset" xml:space="preserve">
-    <value>Convert to Preset</value>
-  </data>
   <data name="Expression_Input" xml:space="preserve">
     <value>Input</value>
   </data>
@@ -2141,38 +2096,8 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="TemplateInvalidProperty" xml:space="preserve">
     <value>To apply a template at '{0}', specify an object property for replacement or an object list with its insertion index.</value>
   </data>
-  <data name="Preset_YouTube_1080p60" xml:space="preserve">
-    <value>YouTube 1080p 60fps</value>
-  </data>
-  <data name="Preset_YouTube_4K60" xml:space="preserve">
-    <value>YouTube 4K 60fps</value>
-  </data>
-  <data name="Preset_Twitter_1080p" xml:space="preserve">
-    <value>Twitter (X) 1080p (max 2:20)</value>
-  </data>
-  <data name="Preset_Instagram_Reels" xml:space="preserve">
-    <value>Instagram Reels 9:16 (max 90s)</value>
-  </data>
-  <data name="Preset_Instagram_Feed" xml:space="preserve">
-    <value>Instagram Feed 1:1</value>
-  </data>
-  <data name="Preset_TikTok" xml:space="preserve">
-    <value>TikTok 9:16</value>
-  </data>
-  <data name="Preset_Discord_8MB" xml:space="preserve">
-    <value>Discord 8MB (~1 min)</value>
-  </data>
   <data name="Encoding" xml:space="preserve">
     <value>Exporting...</value>
-  </data>
-  <data name="RemainingTime" xml:space="preserve">
-    <value>Remaining</value>
-  </data>
-  <data name="Frames" xml:space="preserve">
-    <value>Frames</value>
-  </data>
-  <data name="FileSize" xml:space="preserve">
-    <value>Size</value>
   </data>
   <data name="EstimatedSize" xml:space="preserve">
     <value>Estimated</value>
@@ -4542,15 +4467,6 @@ when history recording is enabled.</value>
   </data>
   <data name="RenameSceneMenu" xml:space="preserve">
     <value>Rename Scene…</value>
-  </data>
-  <data name="Output_ProfilesUnreadable" xml:space="preserve">
-    <value>Could not read the export profiles in &quot;{0}&quot;. Changes to the profiles are not saved until the file is fixed and the scene is opened again, or until you reset it. Reset keeps a copy of the file.</value>
-  </data>
-  <data name="Output_ProfilesReset" xml:space="preserve">
-    <value>Reset the export profiles. The file that could not be read is kept as &quot;{0}&quot;.</value>
-  </data>
-  <data name="Output_ProfilesResetFailed" xml:space="preserve">
-    <value>Could not reset &quot;{0}&quot;: {1}</value>
   </data>
   <data name="VersionControl_PruneLocalLfs" xml:space="preserve">
     <value>Clean up local Git LFS cache…</value>

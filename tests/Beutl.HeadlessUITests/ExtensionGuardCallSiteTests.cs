@@ -8,8 +8,6 @@ using Avalonia.VisualTree;
 using Beutl.Api.Services;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.OutputTab;
-using Beutl.Editor.Components.OutputTab.ViewModels;
-using Beutl.Editor.Components.OutputTab.Views;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
@@ -161,54 +159,19 @@ public sealed class ExtensionGuardCallSiteTests
     public async Task An_output_extension_whose_context_throws_is_reported_once()
     {
         EditViewModel editor = (await TestShell.OpenNewSceneAsync("throwing-output", 320, 180)).Editor;
-        using var model = new OutputTabViewModel(editor);
-        int profiles = model.Items.Count;
+        using var service = new OutputService(editor);
         var extension = new ThrowingOutput();
         ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Throwing.Package" });
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
-        model.AddItem(extension);
-        model.AddItem(extension);
+        OutputProfileItem? first = service.Create(extension);
+        OutputProfileItem? second = service.Create(extension);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(model.Items, Has.Count.EqualTo(profiles));
+            Assert.That(first, Is.Null);
+            Assert.That(second, Is.Null);
             Assert.That(notifications.Single().Title, Is.EqualTo(string.Format(ExtensionsStrings.ExtensionFailed, "Throwing output")));
-        }
-    }
-
-    [AvaloniaTest]
-    public async Task An_output_profile_whose_control_throws_shows_no_control_and_its_package_is_turned_off()
-    {
-        EditViewModel editor = (await TestShell.OpenNewSceneAsync("throwing-output-control", 320, 180)).Editor;
-        using var model = new OutputTabViewModel(editor);
-        OutputProfileItem? first = model.SelectedItem.Value;
-        var extension = new ThrowingOutput(throwOnContext: false);
-        ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Throwing.Package" });
-        using var notifications = new NotificationCapture(TestShell.Notifications);
-        var view = new OutputTabView { DataContext = model };
-        var window = new Window { Content = view, Width = 640, Height = 480 };
-        try
-        {
-            window.Show();
-            model.AddItem(extension);
-            OutputProfileItem added = model.SelectedItem.Value!;
-            HeadlessTestHelpers.Render();
-            model.SelectedItem.Value = first;
-            HeadlessTestHelpers.Render();
-            model.SelectedItem.Value = added;
-            HeadlessTestHelpers.Render();
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(view.FindControl<ContentControl>("contentControl")!.Presenter?.Child, Is.Null);
-                Assert.That(extension.ControlCalls, Is.EqualTo(1));
-                Assert.That(notifications.Single().Title, Is.EqualTo(string.Format(ExtensionsStrings.ExtensionFailed, "Throwing output")));
-            }
-        }
-        finally
-        {
-            window.Close();
         }
     }
 

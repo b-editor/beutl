@@ -4,7 +4,7 @@
 // but those its own unload causes.
 internal enum SessionActivityKind
 {
-    // An output or export reserving the project's files, or an output profile running.
+    // An export that reserves the project's files or runs.
     Output,
     ProjectFileWrite,
     EditorFileOpen,

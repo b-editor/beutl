@@ -134,9 +134,6 @@
   <data name="Scene3DAntiAliasingReduced" xml:space="preserve">
     <value>GPU メモリが足りないため、3D のアンチエイリアスを {0}x に下げました。</value>
   </data>
-  <data name="OutputException" xml:space="preserve">
-    <value>書き出し中に例外が発生しました。</value>
-  </data>
   <data name="PreviousSessionErrorTitle" xml:space="preserve">
     <value>前回エラーが発生して終了したようです。</value>
   </data>

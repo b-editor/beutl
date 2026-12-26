@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Beutl.ProjectSystem;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Tools;
-using Beutl.Views.Tools;
 
 namespace Beutl.Services.PrimitiveImpls;
 
@@ -34,21 +33,14 @@ public sealed class SceneOutputExtension : OutputExtension
 
     public override bool IsSupported(Type type) => type.IsAssignableTo(typeof(Scene));
 
+    // The export panel has the settings of a scene itself.
     public override bool TryCreateControl(
         IEditorContext editorContext,
         IOutputContext context,
         IOutputExecutionController execution,
         [NotNullWhen(true)] out Control? control)
     {
-        if (editorContext is EditViewModel && context is OutputViewModel)
-        {
-            control = new OutputView(execution);
-            return true;
-        }
-        else
-        {
-            control = null;
-            return false;
-        }
+        control = null;
+        return false;
     }
 }

@@ -1,9 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Beutl.Api.Services.SettingsSync;
-using Beutl.Configuration;
 using Beutl.Editor.Components.OutputTab;
-using Beutl.Language;
 using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
@@ -354,7 +352,7 @@ public sealed partial class SettingsSyncOutputPresetsTests
     [Test]
     public async Task An_apply_never_removes_or_duplicates_a_platform_preset()
     {
-        string platformName = Strings.Preset_YouTube_1080p60;
+        const string platformName = "YouTube 1080p 60fps";
         PresetProcess first = Launch("PC-1", Entry(platformName, "mine"), Entry("Web", "web"));
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
         PresetProcess second = Launch("PC-2");
@@ -417,7 +415,7 @@ public sealed partial class SettingsSyncOutputPresetsTests
             Assert.That(second.Outbox, Is.Empty);
         });
 
-        // The Output tab opens: the presets load from the file, and an edit of them is recorded from then on.
+        // The export panel opens: the presets load from the file, and an edit of them is recorded from then on.
         second.Load();
         Assert.That(second.UserPresets, Is.EquivalentTo(new[] { ("Web", "first"), ("Archive", "archive") }));
         second.Rename(second.Find("Archive"), "Master");
@@ -431,23 +429,6 @@ public sealed partial class SettingsSyncOutputPresetsTests
         {
             Assert.That(second.Loads, Is.EqualTo(1));
             Assert.That(first.UserPresets, Is.EquivalentTo(new[] { ("Web", "first"), ("Master", "archive") }));
-        });
-    }
-
-    // A home that never loaded its presets has not matched an old file's platform presets by name yet, and has not
-    // made the presets a home starts with. Both happen in the load, which therefore comes before the first sync.
-    [Test]
-    public async Task A_home_that_never_loaded_its_presets_loads_them_before_it_syncs()
-    {
-        PresetProcess process = Launch("PC-1", loaded: false, namesMatched: false, Entry("Web", "web"));
-
-        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(process.Loads, Is.EqualTo(1));
-            Assert.That(process.Preferences.Get(OutputPresetService.PlatformPresetNamesMatchedKey, false), Is.True);
-            Assert.That(CloudPresets().Select(pair => pair.Key), Is.EqualTo(new[] { "preset/Web" }));
         });
     }
 
@@ -469,10 +450,9 @@ public sealed partial class SettingsSyncOutputPresetsTests
         });
     }
 
-    // "Convert to preset" as the view does it, on a real output: AddItem and then SaveItems. The preset it makes has
-    // the output's destination file, which stays on this PC.
+    // A preset of an output that another version made has the output's destination file, which stays on this PC.
     [AvaloniaTest]
-    public async Task Convert_to_preset_is_recorded_without_the_destination_file()
+    public async Task A_preset_is_recorded_without_the_destination_file()
     {
         EditViewModel editor = (await TestShell.OpenNewSceneAsync("settings-sync-presets", 1920, 1080)).Editor;
         using var output = new OutputViewModel(editor);
@@ -482,7 +462,7 @@ public sealed partial class SettingsSyncOutputPresetsTests
         PresetProcess process = Launch("PC-1");
         await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
 
-        process.Presets.AddItem(output, "Scene (Preset)");
+        process.Presets.Items.Add(OutputPresetItem.CreateFromContext(output, "Scene (Preset)"));
         process.Presets.SaveItems();
         Assert.That(process.Outbox.Select(entry => entry.Key), Is.EqualTo(new[] { "preset/Scene (Preset)" }));
         await process.SyncAsync();
@@ -502,9 +482,7 @@ public sealed partial class SettingsSyncOutputPresetsTests
     internal static OutputPresetSyncStore NewFileStore()
     {
         string path = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"output-presets-{Guid.NewGuid():N}.json");
-        var preferences = new MemoryPreferences();
-        preferences.Set(OutputPresetService.PlatformPresetNamesMatchedKey, true);
-        return new OutputPresetSyncStore(path, preferences, () => new OutputPresetService(path, preferences));
+        return new OutputPresetSyncStore(path);
     }
 
     private static JsonObject Entry(
@@ -524,19 +502,16 @@ public sealed partial class SettingsSyncOutputPresetsTests
     private static string Marker(OutputPresetItem item) => item.Json["Marker"]!.GetValue<string>();
 
     private PresetProcess Launch(string machineName, params JsonObject[] entries)
-        => Launch(machineName, loaded: true, namesMatched: true, entries);
+        => Launch(machineName, loaded: true, entries);
 
+    // A process on a new home, whose file has a platform preset that an earlier version made and then the entries.
     private PresetProcess Launch(string machineName, bool loaded, params JsonObject[] entries)
-        => Launch(machineName, loaded, namesMatched: true, entries);
-
-    // A process on a new home, whose file has the home's platform preset and then the entries.
-    private PresetProcess Launch(string machineName, bool loaded, bool namesMatched, params JsonObject[] entries)
     {
         string home = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"settings-sync-{Guid.NewGuid():N}");
         Directory.CreateDirectory(home);
-        JsonObject platform = Entry(Strings.Preset_YouTube_1080p60, "platform-" + machineName, presetKey: PlatformKey);
+        JsonObject platform = Entry("YouTube 1080p 60fps", "platform-" + machineName, presetKey: PlatformKey);
         new JsonArray([platform, .. entries]).JsonSave(Path.Combine(home, OutputPresetService.FileName));
-        var process = new PresetProcess(_server, home, machineName, loaded, namesMatched);
+        var process = new PresetProcess(_server, home, machineName, loaded);
         _processes.Add(process);
         process.Process.SignIn(Account);
         return process;
@@ -547,19 +522,16 @@ public sealed partial class SettingsSyncOutputPresetsTests
     private int Puts() => _server.Requests.Count(request => request == $"PUT {OutputPresets}");
 
     // A test process that also syncs the output presets of its home. The presets load when the process starts, as
-    // after the Output tab was shown, or when Load is called.
+    // after something showed them, or when Load is called.
     private sealed class PresetProcess : IDisposable
     {
         private OutputPresetService? _presets;
 
-        public PresetProcess(FakeSettingsSyncServer server, string home, string machineName, bool loaded, bool namesMatched)
+        public PresetProcess(FakeSettingsSyncServer server, string home, string machineName, bool loaded)
         {
             Home = home;
             PresetsPath = Path.Combine(home, OutputPresetService.FileName);
-            if (namesMatched)
-                Preferences.Set(OutputPresetService.PlatformPresetNamesMatchedKey, true);
-
-            Store = new OutputPresetSyncStore(PresetsPath, Preferences, Load);
+            Store = new OutputPresetSyncStore(PresetsPath);
             if (loaded)
                 Load();
 
@@ -572,8 +544,6 @@ public sealed partial class SettingsSyncOutputPresetsTests
         public string Home { get; }
 
         public string PresetsPath { get; }
-
-        public MemoryPreferences Preferences { get; } = new();
 
         public OutputPresetSyncStore Store { get; }
 
@@ -594,7 +564,7 @@ public sealed partial class SettingsSyncOutputPresetsTests
         public (string Name, string Marker)[] UserPresets
             => [.. Presets.Items.Where(item => item.PresetKey == null).Select(item => (item.Name.Value, Marker(item)))];
 
-        // The platform presets in the list that these tests wrote, by what tells them apart. The load may add others.
+        // The platform presets in the list, by what tells them apart.
         public string[] PlatformPresets
             => [.. Presets.Items.Where(item => item.PresetKey == PlatformKey).Select(Marker)];
 
@@ -606,7 +576,7 @@ public sealed partial class SettingsSyncOutputPresetsTests
             if (_presets is null)
             {
                 Loads++;
-                _presets = new OutputPresetService(PresetsPath, Preferences);
+                _presets = new OutputPresetService(PresetsPath);
                 Store.Attach(_presets);
             }
 
@@ -648,16 +618,5 @@ public sealed partial class SettingsSyncOutputPresetsTests
             ];
 
         public void Dispose() => Process.Dispose();
-    }
-
-    // A home's preferences in memory.
-    internal sealed class MemoryPreferences : IPreferences
-    {
-        private readonly Dictionary<string, object?> _values = [];
-
-        public void Set<T>(string key, T value) => _values[key] = value;
-
-        public T Get<T>(string key, T defaultValue)
-            => _values.TryGetValue(key, out object? value) && value is T typed ? typed : defaultValue;
     }
 }

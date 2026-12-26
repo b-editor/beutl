@@ -1,10 +1,7 @@
 ﻿using System.Reactive.Linq;
 using System.Text.Json.Nodes;
-using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
-using Avalonia.VisualTree;
 using Beutl.Audio;
-using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Extensions.FFmpeg.Encoding;
@@ -16,47 +13,12 @@ using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Tools;
-using Beutl.Views.Tools;
 
 namespace Beutl.HeadlessUITests;
 
 [TestFixture]
 public sealed class OutputProjectRateTests
 {
-    [AvaloniaTest]
-    public async Task Output_view_shows_project_rates()
-    {
-        EditViewModel editor = await OpenEditor();
-        editor.Scene.ChannelLayout.Value = SpeakerLayout.Surround51;
-        const int packageId = 2858;
-        var encoder = new TestEncoder();
-        editor.ExtensionProvider.AddExtensions(packageId, [encoder]);
-        using var output = CreateOutput(editor, encoder);
-        var view = new OutputView { DataContext = output };
-        var window = new Window { Content = view, Width = 650, Height = 720 };
-        try
-        {
-            Assert.That(output.Controller.Value!.AudioSettings.Channels.Value, Is.EqualTo(6));
-            window.Show();
-            HeadlessTestHelpers.Render();
-            HeadlessCapture.SaveIfRequested(window, nameof(OutputProjectRateTests), "surround-export");
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(view.GetVisualDescendants().OfType<RationalEditor>().Single().Value,
-                    Is.EqualTo(new Rational(60, 1)));
-                Assert.That(view.GetVisualDescendants().OfType<NumberEditor<int>>().Select(control => control.Value),
-                    Does.Contain(48000));
-            });
-        }
-        finally
-        {
-            window.Close();
-            HeadlessTestHelpers.Settle();
-            editor.ExtensionProvider.RemoveExtensions(packageId);
-        }
-    }
-
     [AvaloniaTest]
     public async Task New_output_and_preview_use_project_rates()
     {

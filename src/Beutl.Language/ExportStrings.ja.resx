@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve"><value>書き出し</value></data>
+  <data name="Queue" xml:space="preserve"><value>キュー</value></data>
+  <data name="Close" xml:space="preserve"><value>閉じる</value></data>
+  <data name="Export" xml:space="preserve"><value>書き出す</value></data>
+  <data name="AddToQueue" xml:space="preserve"><value>キューに追加</value></data>
+  <data name="ExportAll" xml:space="preserve"><value>すべて書き出す</value></data>
+  <data name="StopAll" xml:space="preserve"><value>すべて停止</value></data>
+  <data name="StopAfterCurrent" xml:space="preserve"><value>現在の書き出しの後に停止</value></data>
+  <data name="Completed" xml:space="preserve"><value>書き出し完了</value></data>
+  <data name="Failed" xml:space="preserve"><value>書き出し失敗</value></data>
+  <data name="FailedTitle" xml:space="preserve"><value>書き出しに失敗しました</value></data>
+  <data name="PercentAndRemaining" xml:space="preserve"><value>{0} ・ 残り{1}</value></data>
+  <data name="Remaining" xml:space="preserve"><value>残り　{0}</value></data>
+  <data name="Purpose_Vertical" xml:space="preserve"><value>縦動画</value></data>
+  <data name="Purpose_Audio" xml:space="preserve"><value>音声のみ</value></data>
+  <data name="Purpose_Editing" xml:space="preserve"><value>編集用</value></data>
+  <data name="Purpose_Mp4_Tip" xml:space="preserve"><value>ほとんどの機器で再生できる形式です。</value></data>
+  <data name="Purpose_YouTube_Tip" xml:space="preserve"><value>YouTubeの推奨設定で書き出します。</value></data>
+  <data name="Purpose_X_Tip" xml:space="preserve"><value>Xの推奨設定で書き出します。長さの上限は2:20です。</value></data>
+  <data name="Purpose_Vertical_Tip" xml:space="preserve"><value>TikTok、リール、ショート向けの縦長の動画です。</value></data>
+  <data name="Purpose_Discord_Tip" xml:space="preserve"><value>ファイルサイズを上限以内に収めます。</value></data>
+  <data name="Purpose_Audio_Tip" xml:space="preserve"><value>映像を含めず、音声だけを書き出します。</value></data>
+  <data name="Purpose_Gif_Tip" xml:space="preserve"><value>音声のない、繰り返し再生される画像です。</value></data>
+  <data name="Purpose_Editing_Tip" xml:space="preserve"><value>ほかの編集ソフトで使うための、劣化の少ない形式（ProRes）です。</value></data>
+  <data name="FileName" xml:space="preserve"><value>ファイル名</value></data>
+  <data name="Folder" xml:space="preserve"><value>保存先</value></data>
+  <data name="FrameSize" xml:space="preserve"><value>フレームサイズ</value></data>
+  <data name="CustomSize" xml:space="preserve"><value>カスタムサイズ</value></data>
+  <data name="Quality" xml:space="preserve"><value>画質</value></data>
+  <data name="AspectRatio" xml:space="preserve"><value>縦横比</value></data>
+  <data name="SizeAdjustment" xml:space="preserve"><value>サイズ調整</value></data>
+  <data name="SizeLimit" xml:space="preserve"><value>サイズ上限</value></data>
+  <data name="CustomSizeLimit" xml:space="preserve"><value>カスタムの上限</value></data>
+  <data name="Format" xml:space="preserve"><value>形式</value></data>
+  <data name="AudioQuality" xml:space="preserve"><value>音質</value></data>
+  <data name="FrameRate" xml:space="preserve"><value>フレームレート</value></data>
+  <data name="Custom" xml:space="preserve"><value>カスタム</value></data>
+  <data name="Low" xml:space="preserve"><value>低</value></data>
+  <data name="Standard" xml:space="preserve"><value>標準</value></data>
+  <data name="High" xml:space="preserve"><value>高</value></data>
+  <data name="Highest" xml:space="preserve"><value>最高</value></data>
+  <data name="Crop" xml:space="preserve"><value>クロップ</value></data>
+  <data name="ShowAll" xml:space="preserve"><value>全体を表示</value></data>
+  <data name="Small" xml:space="preserve"><value>小</value></data>
+  <data name="Medium" xml:space="preserve"><value>中</value></data>
+  <data name="Large" xml:space="preserve"><value>大</value></data>
+  <data name="Size_Same_Tip" xml:space="preserve"><value>{0}。シーンと同じです。</value></data>
+  <data name="Size_Larger_Tip" xml:space="preserve"><value>{0}。シーンより大きくなります。</value></data>
+  <data name="Size_Smaller_Tip" xml:space="preserve"><value>{0}。シーンより小さくなります。</value></data>
+  <data name="Quality_Low_Tip" xml:space="preserve"><value>ファイルサイズを優先します。確認や送付に適しています。</value></data>
+  <data name="Quality_Standard_Tip" xml:space="preserve"><value>投稿や保存に適した画質です。</value></data>
+  <data name="Quality_High_Tip" xml:space="preserve"><value>動きの激しい場面でも画質を保ちます。</value></data>
+  <data name="Quality_Highest_Tip" xml:space="preserve"><value>劣化はほとんどありません。ファイルサイズは大きくなります。</value></data>
+  <data name="Crop_Tip" xml:space="preserve"><value>左右を切り取ります。</value></data>
+  <data name="ShowAll_Tip" xml:space="preserve"><value>余白を、ぼかした映像で埋めます。</value></data>
+  <data name="SizeLimit_Tip" xml:space="preserve"><value>上限に収まるビットレートを自動で計算します。</value></data>
+  <data name="FrameRate_Same_Tip" xml:space="preserve"><value>シーンと同じです。</value></data>
+  <data name="Details" xml:space="preserve"><value>詳細</value></data>
+  <data name="Video" xml:space="preserve"><value>動画</value></data>
+  <data name="Audio" xml:space="preserve"><value>音声</value></data>
+  <data name="Other" xml:space="preserve"><value>その他</value></data>
+  <data name="Encoder" xml:space="preserve"><value>エンコーダー</value></data>
+  <data name="Supersampling" xml:space="preserve"><value>スーパーサンプリング</value></data>
+  <data name="Reset" xml:space="preserve"><value>リセット</value></data>
+  <data name="EstimatedTime" xml:space="preserve"><value>推定時間　{0}</value></data>
+  <data name="About" xml:space="preserve"><value>約{0}</value></data>
+  <data name="AtMost" xml:space="preserve"><value>{0}以下</value></data>
+  <data name="Seconds" xml:space="preserve"><value>{0}秒</value></data>
+  <data name="Minutes" xml:space="preserve"><value>{0}分</value></data>
+  <data name="MinutesAndSeconds" xml:space="preserve"><value>{0}分{1}秒</value></data>
+  <data name="MissingMedia" xml:space="preserve"><value>欠損メディアが{0}個あります。書き出しを開始できません。</value></data>
+  <data name="Relink" xml:space="preserve"><value>再リンク</value></data>
+  <data name="EmptyEnd" xml:space="preserve"><value>末尾の{0}に要素がありません。</value></data>
+  <data name="ExcludeFromRange" xml:space="preserve"><value>範囲から除外</value></data>
+  <data name="SameName" xml:space="preserve"><value>同じ名前のファイルがあります。書き出すと上書きされます。</value></data>
+  <data name="SameNameInQueue" xml:space="preserve"><value>同じ名前の書き出しがキューにあります。この書き出しに置き換わります。</value></data>
+  <data name="AddNumber" xml:space="preserve"><value>番号を追加</value></data>
+  <data name="NeedsFFmpeg" xml:space="preserve"><value>この書き出しにはFFmpegが必要です。</value></data>
+  <data name="Install" xml:space="preserve"><value>インストール</value></data>
+  <data name="Installing" xml:space="preserve"><value>インストール中…</value></data>
+  <data name="TooLongForX" xml:space="preserve"><value>Xの上限は2:20です。</value></data>
+  <data name="LowQualityForLength" xml:space="preserve"><value>{0}の長さでは、画質が大きく低下します。</value></data>
+  <data name="LongGif" xml:space="preserve"><value>GIFは長いほどファイルサイズが大きくなります。</value></data>
+  <data name="ShortenTo" xml:space="preserve"><value>{0}に短縮</value></data>
+  <data name="FileNameInvalid" xml:space="preserve"><value>ファイル名を入力してください。</value></data>
+  <data name="SceneEmpty" xml:space="preserve"><value>シーンに要素がありません。</value></data>
+  <data name="Waiting" xml:space="preserve"><value>待機中</value></data>
+  <data name="Stopped" xml:space="preserve"><value>停止</value></data>
+  <data name="Finishing" xml:space="preserve"><value>仕上げ中…</value></data>
+  <data name="History" xml:space="preserve"><value>履歴</value></data>
+  <data name="RemoveFromQueue" xml:space="preserve"><value>キューから削除</value></data>
+  <data name="Stop" xml:space="preserve"><value>停止</value></data>
+  <data name="EditSettings" xml:space="preserve"><value>設定を編集</value></data>
+  <data name="ExportAgain" xml:space="preserve"><value>再書き出し</value></data>
+  <data name="Retry" xml:space="preserve"><value>再試行</value></data>
+  <data name="EmptyQueue" xml:space="preserve"><value>「キューに追加」した書き出しが、ここに表示されます。</value></data>
+  <data name="Today" xml:space="preserve"><value>今日 {0}</value></data>
+  <data name="Yesterday" xml:space="preserve"><value>昨日 {0}</value></data>
+  <data name="OpenFolder" xml:space="preserve"><value>フォルダーを開く</value></data>
+  <data name="CopyFile" xml:space="preserve"><value>ファイルをコピー</value></data>
+  <data name="OtherFormat" xml:space="preserve"><value>別の形式で書き出す</value></data>
+  <data name="ShowQueue" xml:space="preserve"><value>キューを表示</value></data>
+  <data name="ChangeFolder" xml:space="preserve"><value>保存先を変更</value></data>
+  <data name="Play" xml:space="preserve"><value>再生</value></data>
+  <data name="Preset" xml:space="preserve"><value>プリセット</value></data>
+  <data name="NoPreset" xml:space="preserve"><value>なし</value></data>
+  <data name="SaveAsPreset" xml:space="preserve"><value>プリセットとして保存</value></data>
+  <data name="Stereo" xml:space="preserve"><value>ステレオ</value></data>
+  <data name="Mono" xml:space="preserve"><value>モノラル</value></data>
+  <data name="Channels" xml:space="preserve"><value>{0}ch</value></data>
+  <data name="Colors256" xml:space="preserve"><value>256色</value></data>
+  <data name="SameAsScene" xml:space="preserve">
+    <value>シーンと同じ</value>
+  </data>
+  <data name="KeyframeInterval" xml:space="preserve">
+    <value>キーフレーム間隔</value>
+  </data>
+  <data name="Bitrate" xml:space="preserve">
+    <value>ビットレート</value>
+  </data>
+  <data name="SampleRate" xml:space="preserve">
+    <value>サンプルレート</value>
+  </data>
+  <data name="AudioChannels" xml:space="preserve">
+    <value>チャンネル</value>
+  </data>
+  <data name="FrameUnit" xml:space="preserve">
+    <value>フレーム</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>自動</value>
+  </data>
+  <data name="Surround" xml:space="preserve">
+    <value>{0}サラウンド</value>
+  </data>
+  <data name="Failure_Denied" xml:space="preserve">
+    <value>保存先のフォルダーに書き込めません。</value>
+  </data>
+  <data name="Failure_NoFolder" xml:space="preserve">
+    <value>保存先のフォルダーが見つかりません。</value>
+  </data>
+  <data name="Failure_DiskFull" xml:space="preserve">
+    <value>保存先の空き容量が不足しています。</value>
+  </data>
+  <data name="ShowDetails" xml:space="preserve">
+    <value>詳細を表示</value>
+  </data>
+  <data name="HideDetails" xml:space="preserve">
+    <value>詳細を隠す</value>
+  </data>
+  <data name="ExportAllAgain" xml:space="preserve">
+    <value>すべて再書き出し</value>
+  </data>
+  <data name="WaitingAbout" xml:space="preserve">
+    <value>待機中 ・ {0}</value>
+  </data>
+  <data name="Color" xml:space="preserve">
+    <value>カラー</value>
+  </data>
+  <data name="CustomColor" xml:space="preserve">
+    <value>カスタムカラー</value>
+  </data>
+  <data name="PresetName" xml:space="preserve">
+    <value>プリセット名</value>
+  </data>
+  <data name="SavePreset" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="DeletePreset" xml:space="preserve">
+    <value>プリセットを削除</value>
+  </data>
+  <data name="More" xml:space="preserve">
+    <value>その他の操作</value>
+  </data>
+  <data name="Background" xml:space="preserve">
+    <value>背景</value>
+  </data>
+  <data name="Opaque" xml:space="preserve">
+    <value>不透明</value>
+  </data>
+  <data name="Transparent" xml:space="preserve">
+    <value>透明</value>
+  </data>
+  <data name="Opaque_Tip" xml:space="preserve">
+    <value>何もない部分は黒になります。</value>
+  </data>
+  <data name="Transparent_Tip" xml:space="preserve">
+    <value>何もない部分を透明のまま残します。ファイルサイズは大きくなります。</value>
+  </data>
+  <data name="Failure_AboveLimit" xml:space="preserve">
+    <value>ファイルサイズを{0}以下にできませんでした。範囲を短くしてください。</value>
+  </data>
+  <data name="NoEncoder" xml:space="preserve">
+    <value>この形式を書き出せるエンコーダーがありません。</value>
+  </data>
+  <data name="NotEnoughSpace" xml:space="preserve">
+    <value>保存先の空き容量が不足する可能性があります。必要な容量は約{0}、空き容量は{1}です。</value>
+  </data>
+  <data name="Others" xml:space="preserve">
+    <value>ほかの書き出し</value>
+  </data>
+  <data name="Command" xml:space="preserve">
+    <value>書き出し…</value>
+  </data>
+  <data name="Command_Description" xml:space="preserve">
+    <value>シーンを書き出すパネルを開きます。</value>
+  </data>
+  <data name="Separator" xml:space="preserve">
+    <value>・</value>
+  </data>
+  <data name="Queue_Unreadable" xml:space="preserve">
+    <value>"{0}" から書き出しのキューを読み込めませんでした。ファイルを直してシーンを開き直すか、リセットするまで、キューの変更は保存されません。リセットしても元のファイルはコピーとして残ります。</value>
+  </data>
+  <data name="Queue_Reset" xml:space="preserve">
+    <value>書き出しのキューをリセットしました。読み込めなかったファイルは "{0}" として残しています。</value>
+  </data>
+  <data name="Queue_ResetFailed" xml:space="preserve">
+    <value>"{0}" をリセットできませんでした: {1}</value>
+  </data>
+</root>

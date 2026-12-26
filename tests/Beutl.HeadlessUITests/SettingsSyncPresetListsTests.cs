@@ -1,10 +1,8 @@
 ﻿using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Beutl.Api.Services.SettingsSync;
-using Beutl.Collections;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.OutputTab;
-using Beutl.Editor.Components.OutputTab.ViewModels;
 using Beutl.Editor.Components.SettingsSync;
 using Beutl.Language;
 using Beutl.Services;
@@ -17,7 +15,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace Beutl.HeadlessUITests;
 
 // The lists that show the dock layouts and the output presets (#5191), while a sync changes them: the View menu's
-// "Apply Dock Layout" and the Output tab's preset picker. Both follow their store, so neither needs a restart.
+// "Apply Dock Layout" and the presets of the export panel. Both follow their store, so neither needs a restart.
 [TestFixture, NonParallelizable]
 public sealed class SettingsSyncPresetListsTests
 {
@@ -41,7 +39,7 @@ public sealed class SettingsSyncPresetListsTests
         ]);
         other.SignIn(Account);
 
-        // This environment: the app's layouts, which the menu follows, and presets a picker is open on.
+        // This environment: the app's layouts, which the menu follows, and presets that are loaded.
         DockLayoutPresetService layouts = DockLayoutPresetService.Instance;
         (OutputPresetSyncStore store, OutputPresetService presets) = NewPresets(Path.Combine(scratch, "here.json"));
         using var environment = new SettingsSyncTestEnvironment(server, time, "PC-2", additionalDocuments:
@@ -51,7 +49,6 @@ public sealed class SettingsSyncPresetListsTests
         ]);
         IReadOnlyList<MainMenuItem> menu = TestShell.MainViewModel.MenuItems.Single(item => item.Header == Strings.View).Items!
             .Single(item => item.Header == Strings.ApplyDockLayout).Items!;
-        using var picker = new OutputPickerViewModel(new CoreList<OutputProfileItem>(), presets.Items);
 
         try
         {
@@ -69,7 +66,7 @@ public sealed class SettingsSyncPresetListsTests
             Assert.Multiple(() =>
             {
                 Assert.That(menu.Select(item => item.Header), Does.Contain("Synced layout"));
-                Assert.That(picker.PresetItems.Select(item => item.DisplayName), Does.Contain("Synced preset"));
+                Assert.That(presets.Items.Select(item => item.Name.Value), Does.Contain("Synced preset"));
             });
 
             otherLayouts.Rename(layout, "Renamed layout");
@@ -82,7 +79,7 @@ public sealed class SettingsSyncPresetListsTests
             Assert.Multiple(() =>
             {
                 Assert.That(menu.Select(item => item.Header), Does.Contain("Renamed layout").And.Not.Contain("Synced layout"));
-                Assert.That(picker.PresetItems.Select(item => item.DisplayName), Does.Not.Contain("Synced preset"));
+                Assert.That(presets.Items.Select(item => item.Name.Value), Does.Not.Contain("Synced preset"));
             });
         }
         finally
@@ -131,15 +128,15 @@ public sealed class SettingsSyncPresetListsTests
         }
     }
 
-    // Presets on a file of their own, loaded as after the Output tab was shown.
+    // Presets on a file of their own, loaded as after the export panel was shown.
     private static (OutputPresetSyncStore Store, OutputPresetService Presets) NewPresets(string path)
     {
         // A platform preset in the file, so that the load makes none of the presets a new home starts with.
         new JsonArray(OutputPresetItem.ToJson(new OutputPresetItem(
-            SceneOutputExtension.Instance, [], Strings.Preset_YouTube_1080p60, "Platform.YouTube_1080p60"))).JsonSave(path);
-        var preferences = new SettingsSyncOutputPresetsTests.MemoryPreferences();
-        var presets = new OutputPresetService(path, preferences);
-        var store = new OutputPresetSyncStore(path, preferences, () => presets);
+            SceneOutputExtension.Instance, [], "YouTube 1080p 60fps", "Platform.YouTube_1080p60"))).JsonSave(path);
+        var presets = new OutputPresetService(path);
+        var store = new OutputPresetSyncStore(path);
+        store.Attach(presets);
         store.Attach(presets);
         return (store, presets);
     }

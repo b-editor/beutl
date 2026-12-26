@@ -2,7 +2,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.Api.Services.SettingsSync;
-using Beutl.Configuration;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
@@ -16,11 +15,11 @@ internal readonly record struct OutputPresetSyncChange(string Key, JsonObject? V
 // file keeps it, so that a preset this PC cannot load is handled like any other.
 //
 // Until something shows the presets, the entries are read from and written to the file, and OutputPresetService stays
-// unloaded: loading it asks FFmpeg for its codecs, and at startup it would read the file before the extensions that
-// bring some presets' outputs are loaded. Once the service is loaded, the entries are its presets in memory.
+// unloaded: at startup it would read the file before the extensions that bring some presets' outputs are loaded. Once the
+// service is loaded, the entries are its presets in memory.
 //
-// Which presets sync is decided here: the user's own (a platform preset has a PresetKey, and each PC makes its own),
-// and of several with one name the first. The others stay in the file, untouched.
+// Which presets sync is decided here: the user's own (one that an earlier version of Beutl made for a platform has a
+// PresetKey), and of several with one name the first. The others stay in the file, untouched.
 internal sealed class OutputPresetSyncStore
 {
     internal const string KeyPrefix = "preset/";
@@ -34,25 +33,18 @@ internal sealed class OutputPresetSyncStore
 
     private readonly ILogger _logger = Log.CreateLogger<OutputPresetSyncStore>();
     private readonly string _filePath;
-    private readonly IPreferences _preferences;
-    private readonly Func<OutputPresetService> _load;
     private OutputPresetService? _service;
     // The synced presets as they were when the service was attached, and after each edit and replacement since.
     private Dictionary<string, JsonObject> _known = new(StringComparer.Ordinal);
 
-    // The function loads the service of the file, the same one each time.
-    public OutputPresetSyncStore(string filePath, IPreferences preferences, Func<OutputPresetService> load)
+    public OutputPresetSyncStore(string filePath)
     {
         _filePath = filePath;
-        _preferences = preferences;
-        _load = load;
     }
 
     // The app's presets. OutputPresetService.Instance attaches itself when something loads it.
     public static OutputPresetSyncStore App { get; } = new(
-        Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), OutputPresetService.FileName),
-        Preferences.Default,
-        () => OutputPresetService.Instance);
+        Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), OutputPresetService.FileName));
 
     // Raised with the synced presets that an edit of the user's changed. Replace does not raise it.
     public event Action<IReadOnlyList<OutputPresetSyncChange>>? Edited;
@@ -130,7 +122,7 @@ internal sealed class OutputPresetSyncStore
     // The file's entries in their order, or null when they could not be read.
     public JsonArray? Read()
     {
-        if (Resolve() is { } service)
+        if (_service is { } service)
             return service.ReadEntries();
 
         try
@@ -151,7 +143,7 @@ internal sealed class OutputPresetSyncStore
     // Replaces the file's entries, without raising Edited. False, and nothing changes, when they could not be written.
     public bool Replace(JsonArray entries)
     {
-        if (Resolve() is { } service)
+        if (_service is { } service)
         {
             if (!service.ReplaceEntries(entries))
                 return false;
@@ -184,17 +176,6 @@ internal sealed class OutputPresetSyncStore
         _service = service;
         _known = SyncedPresets(service.ReadEntries() ?? []);
         service.Saved += OnSaved;
-    }
-
-    // The loaded service, or null to go through the file. A home that never loaded its presets loads them first: the
-    // load creates the presets a home starts with, and matches the platform presets of an old file by name, which
-    // must happen before a synced preset can have a platform preset's name.
-    private OutputPresetService? Resolve()
-    {
-        if (_service is null && !_preferences.Get(OutputPresetService.PlatformPresetNamesMatchedKey, false))
-            Attach(_load());
-
-        return _service;
     }
 
     // An edit of the user's was saved. What it changed is the difference between the synced presets before and after.

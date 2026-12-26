@@ -133,9 +133,7 @@ public sealed class TitleBarStatusViewModelTests
                 Assert.That(status.Activities.Value, Is.EqualTo(TitleBarActivities.Output));
                 Assert.That(status.StartupText.Value, Is.EqualTo(StatusStrings.Done));
                 Assert.That(status.OutputsText.Value, Is.EqualTo(string.Format(StatusStrings.RunningCount, 1)));
-                Assert.That(status.RunningOutputs.Select(row => row.Title), Is.EqualTo(new[] { "intro.scene - Default" }));
                 // An output of an extension need not tell how far it is.
-                Assert.That(status.RunningOutputs.Single().IsIndeterminate.Value, Is.True);
                 Assert.That(status.OutputProgress.Value, Is.Null);
             });
         }
@@ -144,8 +142,7 @@ public sealed class TitleBarStatusViewModelTests
         Assert.Multiple(() =>
         {
             Assert.That(status.Activities.Value, Is.EqualTo(TitleBarActivities.None));
-            Assert.That(status.HasRunningOutputs.Value, Is.False);
-            Assert.That(status.RunningOutputs, Is.Empty);
+            Assert.That(status.RunningOutputCount.Value, Is.Zero);
         });
 
     }

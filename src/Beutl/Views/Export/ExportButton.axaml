@@ -1,0 +1,67 @@
+<UserControl x:Class="Beutl.Views.Export.ExportButton"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:local="using:Beutl.Views.Export"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:Beutl.ViewModels.Export"
+             d:DesignHeight="32"
+             d:DesignWidth="160"
+             x:CompileBindings="True"
+             x:DataType="vm:ExportPanelViewModel"
+             mc:Ignorable="d">
+    <UserControl.Styles>
+        <Style Selector="Button#button">
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.2" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button#button:pointerover">
+            <Setter Property="Opacity" Value="0.9" />
+        </Style>
+        <Style Selector="Button#button.running">
+            <Setter Property="Background" Value="#1D4FBF" />
+        </Style>
+        <Style Selector="Button#button.completed">
+            <Setter Property="Background" Value="#1F7A48" />
+        </Style>
+        <Style Selector="Button#button.failed">
+            <Setter Property="Background" Value="#A8323A" />
+        </Style>
+    </UserControl.Styles>
+    <Button x:Name="button"
+            Height="28"
+            VerticalAlignment="Center"
+            AutomationProperties.Name="{Binding ButtonText.Value}"
+            Classes.completed="{Binding IsCompleted.Value}"
+            Classes.failed="{Binding IsFailed.Value}"
+            Classes.running="{Binding IsRunning.Value}"
+            Command="{Binding Toggle}"
+            Theme="{StaticResource PropertyFieldButton}">
+        <StackPanel Margin="12,0" Orientation="Horizontal" Spacing="6">
+            <Panel Width="16" Height="16" VerticalAlignment="Center">
+                <icons:FluentIcon FontSize="16"
+                                  Foreground="White"
+                                  Icon="ArrowExport"
+                                  IsVisible="{Binding IsIdle.Value}" />
+                <local:ExportProgressRing IsVisible="{Binding IsRunning.Value}" Ratio="{Binding ButtonRatio.Value}" />
+                <icons:FluentIcon FontSize="16"
+                                  Foreground="White"
+                                  Icon="CheckmarkCircle"
+                                  IconVariant="Filled"
+                                  IsVisible="{Binding IsCompleted.Value}" />
+                <icons:FluentIcon FontSize="16"
+                                  Foreground="White"
+                                  Icon="ErrorCircle"
+                                  IconVariant="Filled"
+                                  IsVisible="{Binding IsFailed.Value}" />
+            </Panel>
+            <TextBlock VerticalAlignment="Center" Text="{Binding ButtonText.Value}" />
+        </StackPanel>
+    </Button>
+</UserControl>

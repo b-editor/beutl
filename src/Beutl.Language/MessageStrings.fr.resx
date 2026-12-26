@@ -139,9 +139,6 @@ car le nouveau nom entre en conflit avec un dossier existant.</value>
   <data name="Scene3DAntiAliasingReduced" xml:space="preserve">
     <value>L'anticrénelage 3D a été réduit à {0}x faute de mémoire GPU suffisante.</value>
   </data>
-  <data name="OutputException" xml:space="preserve">
-    <value>Une exception s'est produite pendant l'exportation.</value>
-  </data>
   <data name="PreviousSessionErrorTitle" xml:space="preserve">
     <value>Il semble que la dernière session se soit terminée par une erreur.</value>
   </data>

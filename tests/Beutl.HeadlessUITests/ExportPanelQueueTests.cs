@@ -1,0 +1,540 @@
+﻿using System.Text.Json.Nodes;
+using Avalonia.Headless.NUnit;
+using Beutl.Editor.Components.OutputTab;
+using Beutl.Language;
+using Beutl.Media;
+using Beutl.ProjectSystem;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using Beutl.ViewModels.Export;
+using Beutl.ViewModels.Tools;
+using Reactive.Bindings;
+
+namespace Beutl.HeadlessUITests;
+
+// The exports of a scene in the panel (#6191): the queue, what comes of each, and the button in the title bar.
+[TestFixture, NonParallelizable]
+[SetUICulture("en-US")]
+public sealed class ExportPanelQueueTests
+{
+    [AvaloniaTest]
+    public async Task An_export_closes_the_panel_and_the_button_tells_how_far_it_is_and_what_came_of_it()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-export");
+        ExportPanelViewModel panel = harness.Panel;
+        TaskCompletionSource release = harness.Hold();
+        await harness.NameSoundAsync("song.mp3");
+        Assert.That((panel.ButtonState.Value, panel.ButtonText.Value), Is.EqualTo((ExportButtonState.Idle, ExportStrings.Title)));
+
+        panel.Export();
+        await harness.WaitUntilHalfWayAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(panel.IsOpen.Value, Is.False);
+            Assert.That(panel.ButtonState.Value, Is.EqualTo(ExportButtonState.Running));
+            Assert.That(panel.ButtonText.Value, Does.StartWith("50%"));
+        }
+
+        // The queue is what there is to see meanwhile.
+        panel.Toggle();
+        Assert.That((panel.Page.Value, panel.ActiveJobs.Single().Title.Value), Is.EqualTo((ExportPage.Queue, "song.mp3")));
+        panel.Close();
+
+        release.SetResult();
+        await harness.WaitUntilIdleAsync();
+        Assert.That((panel.ButtonState.Value, panel.ButtonText.Value), Is.EqualTo((ExportButtonState.Completed, ExportStrings.Completed)));
+
+        await harness.OpenPanelAsync();
+        ExportJobViewModel job = panel.LastJob.Value!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(panel.Page.Value, Is.EqualTo(ExportPage.Result));
+            Assert.That((job.IsCompleted.Value, job.HasFile.Value, job.HasPicture.Value), Is.EqualTo((true, true, false)));
+            Assert.That(job.Facts.Value, Is.EqualTo($"1 KB · 1 s · {Path.GetFileName(harness.Folder)}"));
+            Assert.That(job.Item.Result?.File, Is.EqualTo(harness.PathOf("song.mp3")));
+            Assert.That(File.Exists(harness.PathOf("song.mp3")), Is.True);
+        }
+
+        // The user has seen it.
+        panel.Close();
+        Assert.That(panel.ButtonState.Value, Is.EqualTo(ExportButtonState.Idle));
+        await harness.OpenPanelAsync();
+        Assert.That(panel.Page.Value, Is.EqualTo(ExportPage.Export));
+
+        harness.Hold();
+        panel.Export();
+        Assert.That((panel.ButtonState.Value, panel.ButtonRatio.Value), Is.EqualTo((ExportButtonState.Running, 0d)));
+    }
+
+    [AvaloniaTest]
+    public async Task Exports_wait_in_the_queue_until_all_are_exported()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-all");
+        ExportPanelViewModel panel = harness.Panel;
+        await harness.AddSoundAsync("a.mp3");
+        await harness.AddSoundAsync("b.wav");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(panel.Page.Value, Is.EqualTo(ExportPage.Queue));
+            Assert.That(Titles(panel.ActiveJobs), Is.EqualTo(new[] { "a.mp3", "b.wav" }));
+            Assert.That(panel.ActiveJobs.Select(job => job.Status.Value), Is.All.EqualTo(ExportStrings.Waiting));
+            Assert.That(harness.Encoder.Encoded, Is.Empty);
+            Assert.That(panel.ExportAllText.Value, Is.EqualTo(ExportStrings.ExportAll));
+        }
+
+        panel.ExportAll();
+        await harness.WaitUntilIdleAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(harness.Encoder.Encoded.Select(file => file.File), Is.EqualTo(new[] { "a.mp3", "b.wav" }));
+            // The last one is what the user wants to see.
+            Assert.That(Titles(panel.PastJobs), Is.EqualTo(new[] { "b.wav", "a.mp3" }));
+            Assert.That(panel.HasActiveJobs.Value, Is.False);
+            // They ended before the user's eyes.
+            Assert.That(panel.ButtonState.Value, Is.EqualTo(ExportButtonState.Idle));
+            Assert.That(panel.ExportAllText.Value, Is.EqualTo(ExportStrings.ExportAllAgain));
+        }
+
+        // Those that are done stay out of it while there are new ones.
+        await harness.AddSoundAsync("c.mp3");
+        panel.ExportAll();
+        await harness.WaitUntilIdleAsync();
+        Assert.That(harness.Encoder.Encoded.Select(file => file.File), Is.EqualTo(new[] { "a.mp3", "b.wav", "c.mp3" }));
+        panel.ExportAll();
+        await harness.WaitUntilIdleAsync();
+        Assert.That(harness.Encoder.Encoded, Has.Count.EqualTo(6));
+    }
+
+    [AvaloniaTest]
+    public async Task An_export_to_the_same_file_takes_the_place_of_the_one_before()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-same");
+        await harness.AddSoundAsync("a.mp3");
+        await harness.AddSoundAsync("b.mp3");
+        OutputProfileItem before = harness.Panel.ActiveJobs[0].Item;
+
+        await harness.AddSoundAsync("a.mp3");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Titles(harness.Panel.ActiveJobs), Is.EqualTo(new[] { "a.mp3", "b.mp3" }));
+            Assert.That(harness.Panel.ActiveJobs[0].Item, Is.Not.SameAs(before));
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Exports_that_wait_get_names_of_their_own()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-names");
+        ExportPanelViewModel panel = harness.Panel;
+        await harness.SelectAsync(ExportPurpose.Audio);
+        panel.AddToQueue();
+        panel.ShowExport();
+        await harness.ChooseAsync(ExportStrings.Format, "AAC");
+        Assert.That(panel.FileName.Value, Is.EqualTo("queue-names.m4a"));
+        await harness.ChooseAsync(ExportStrings.Format, "MP3");
+        panel.RangeEnd.Value = 0.5;
+        await harness.SettleAsync();
+        Assert.That(panel.Notices, Is.Empty);
+        panel.AddToQueue();
+        Assert.That(Titles(panel.ActiveJobs), Is.EqualTo(new[] { "queue-names.mp3", "queue-names 2.mp3" }));
+
+        panel.ExportAll();
+        await harness.WaitUntilIdleAsync();
+        panel.Close();
+        await harness.OpenPanelAsync();
+
+        // Nothing waits any more, and the user may want to replace what was exported.
+        Assert.That((panel.FileName.Value, harness.Notices.Single()), Is.EqualTo(("queue-names.mp3", ExportStrings.SameName)));
+    }
+
+    [AvaloniaTest]
+    public async Task The_settings_of_an_entry_come_back_and_the_next_export_takes_its_place()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-edit");
+        ExportPanelViewModel panel = harness.Panel;
+        await harness.SelectAsync(ExportPurpose.Vertical);
+        await harness.ChooseAsync(ExportStrings.AspectRatio, "4:5");
+        await harness.ChooseAsync(ExportStrings.SizeAdjustment, ExportStrings.ShowAll);
+        harness.Audio.Channels.Value = 1;
+        panel.RangeStart.Value = 0.5;
+        panel.FileName.Value = "first.mp4";
+        await harness.SettleAsync();
+        panel.AddToQueue();
+        await harness.AddSoundAsync("second.mp3");
+        panel.ResetRange();
+
+        panel.ActiveJobs.Single(job => job.Title.Value == "first.mp4").Edit();
+        await harness.SettleAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((panel.Page.Value, panel.Purpose.Value, panel.FileName.Value), Is.EqualTo((ExportPage.Export, ExportPurpose.Vertical, "first.mp4")));
+            Assert.That(harness.Video.DestinationSize.Value, Is.EqualTo(new PixelSize(1080, 1350)));
+            Assert.That(panel.Choices.Select(choice => choice.Options.SingleOrDefault(option => option.IsSelected.Value)?.Text),
+                Is.EqualTo(new[] { "4:5", ExportStrings.ShowAll, ExportStrings.Standard }));
+            Assert.That(harness.Audio.Channels.Value, Is.EqualTo(1), "What was set in the details comes back too.");
+            Assert.That((panel.RangeStart.Value, panel.RangeEnd.Value), Is.EqualTo((0.5, 1d)));
+        }
+
+        panel.FileName.Value = "renamed.mp4";
+        await harness.SettleAsync();
+        panel.AddToQueue();
+        Assert.That(Titles(panel.ActiveJobs), Is.EqualTo(new[] { "renamed.mp4", "second.mp3" }));
+
+        // Closing the panel is how to leave the entry as it is.
+        panel.ActiveJobs[1].Edit();
+        panel.Close();
+        await harness.OpenPanelAsync();
+        await harness.AddSoundAsync("third.mp3");
+        Assert.That(Titles(panel.ActiveJobs), Is.EqualTo(new[] { "renamed.mp4", "second.mp3", "third.mp3" }));
+    }
+
+    // An option can be gone in another version, or the file edited by hand.
+    [AvaloniaTest]
+    public async Task An_entry_with_options_that_there_are_not_opens_with_the_usual_ones()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-options");
+        await harness.AddSoundAsync("a.mp3");
+        var output = (OutputViewModel)harness.Panel.ActiveJobs.Single().Item.Context;
+        output.PanelState!["Options"] = new JsonObject { ["Type"] = 9, ["Quality"] = -1, ["Size"] = "large" };
+
+        harness.Panel.ActiveJobs.Single().Edit();
+        await harness.SettleAsync();
+
+        Assert.That(harness.Panel.Choices.Select(choice => choice.Options.SingleOrDefault(option => option.IsSelected.Value)?.Text),
+            Is.EqualTo(new[] { "MP3", ExportStrings.Standard }));
+    }
+
+    [AvaloniaTest]
+    public async Task An_entry_that_waits_can_be_taken_out_and_one_that_runs_stopped()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-stop");
+        ExportPanelViewModel panel = harness.Panel;
+        harness.Hold();
+        foreach (string file in new[] { "a.mp3", "b.mp3", "c.mp3" }) await harness.AddSoundAsync(file);
+        panel.ExportAll();
+        await harness.WaitUntilHalfWayAsync();
+        Assert.That(panel.ActiveJobs.Select(job => job.State), Is.EqualTo(new[] { ExportJobState.Running, ExportJobState.Waiting, ExportJobState.Waiting }));
+
+        panel.ActiveJobs[1].Stop();
+        Assert.That(Titles(panel.ActiveJobs), Is.EqualTo(new[] { "a.mp3", "c.mp3" }));
+        panel.Close();
+        panel.StopAll();
+        await harness.WaitUntilIdleAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((Titles(panel.ActiveJobs), Titles(panel.PastJobs)), Is.EqualTo((new[] { "c.mp3" }, new[] { "a.mp3" })));
+            Assert.That((panel.PastJobs[0].Status.Value, panel.PastJobs[0].CanRetry.Value), Is.EqualTo((ExportStrings.Stopped, true)));
+            Assert.That(panel.ButtonState.Value, Is.EqualTo(ExportButtonState.Idle), "The user stopped it, so there is nothing to tell.");
+            Assert.That(harness.Encoder.Encoded, Is.Empty);
+        }
+
+        panel.PastJobs[0].Remove();
+        panel.ActiveJobs[0].Remove();
+        Assert.That((panel.HasActiveJobs.Value, panel.HasPastJobs.Value, panel.IsQueueEmpty.Value), Is.EqualTo((false, false, true)));
+    }
+
+    [AvaloniaTest]
+    public async Task An_export_that_fails_says_why_and_can_be_tried_again()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-fail");
+        ExportPanelViewModel panel = harness.Panel;
+        harness.Encoder.Failure = new InvalidOperationException("The encoder broke.");
+        await harness.NameSoundAsync("a.mp3");
+        panel.Export();
+        await harness.WaitUntilIdleAsync();
+        Assert.That((panel.ButtonState.Value, panel.ButtonText.Value), Is.EqualTo((ExportButtonState.Failed, ExportStrings.Failed)));
+
+        await harness.OpenPanelAsync();
+        ExportJobViewModel job = panel.LastJob.Value!;
+        Assert.That((panel.Page.Value, job.IsFailed.Value, job.IsFolderAtFault.Value, job.Status.Value, job.Detail.Value),
+            Is.EqualTo((ExportPage.Result, true, false, "The encoder broke.", (string?)null)));
+
+        harness.Encoder.Failure = null;
+        job.Export();
+        await harness.WaitUntilIdleAsync();
+        Assert.That((panel.IsOpen.Value, panel.ButtonState.Value, panel.PastJobs.Single().IsCompleted.Value), Is.EqualTo((false, ExportButtonState.Completed, true)));
+    }
+
+    // A folder that cannot be written is told in words, with what the system said below them, and another folder helps.
+    [AvaloniaTest]
+    public async Task An_export_that_fails_over_its_folder_goes_on_in_another_one()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-folder");
+        ExportPanelViewModel panel = harness.Panel;
+        harness.Encoder.Failure = new UnauthorizedAccessException("Access to the path is denied.");
+        await harness.NameSoundAsync("a.mp3");
+        panel.Export();
+        await harness.WaitUntilIdleAsync();
+        ExportJobViewModel job = panel.PastJobs.Single();
+        Assert.That((job.IsFolderAtFault.Value, job.Status.Value, job.Detail.Value), Is.EqualTo((true, ExportStrings.Failure_Denied, "Access to the path is denied.")));
+
+        harness.Encoder.Failure = null;
+        string other = Directory.CreateDirectory(harness.PathOf("other")).FullName;
+        panel.ExportTo(job.Item, other);
+        await harness.WaitUntilIdleAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.Exists(Path.Combine(other, "a.mp3")), Is.True);
+            Assert.That(panel.PastJobs.Single().IsCompleted.Value, Is.True);
+            Assert.That(panel.Folder.Value, Is.EqualTo(other), "The next export goes there too.");
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Several_results_show_in_the_queue()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-several");
+        ExportPanelViewModel panel = harness.Panel;
+        await harness.AddSoundAsync("a.mp3");
+        await harness.AddSoundAsync("b.mp3");
+        panel.ExportAll();
+        panel.Close();
+        await harness.WaitUntilIdleAsync();
+        Assert.That(panel.ButtonState.Value, Is.EqualTo(ExportButtonState.Completed));
+
+        await harness.OpenPanelAsync();
+
+        Assert.That((panel.Page.Value, panel.PastJobs.Count), Is.EqualTo((ExportPage.Queue, 2)));
+    }
+
+    // The estimate of the bit rate can be too low for what the scene shows.
+    [AvaloniaTest]
+    public async Task A_file_above_the_limit_is_encoded_again_with_a_lower_bit_rate()
+    {
+        TestGpu.RequireAnyDevice();
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-limit", 160, 90, seconds: 10);
+        await harness.SelectAsync(ExportPurpose.Discord);
+        await harness.ChooseAsync(ExportStrings.SizeLimit, "20 MB");
+        // A quarter more than the bit rate says.
+        harness.Encoder.Length = video => (int)(video.Bitrate.Value / 8d * 10 * 1.25);
+        harness.Panel.FileName.Value = "clip.mp4";
+        await harness.SettleAsync();
+
+        harness.Panel.Export();
+        await harness.WaitUntilIdleAsync();
+
+        long bytes = new FileInfo(harness.PathOf("clip.mp4")).Length;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(bytes, Is.LessThanOrEqualTo(20 * 1024 * 1024).And.GreaterThan(15 * 1024 * 1024));
+            Assert.That(harness.Encoder.Encoded.Count, Is.InRange(2, 4));
+            Assert.That(harness.Encoder.Encoded.Select(file => file.Bitrate), Is.Ordered.Descending);
+            Assert.That(harness.Panel.PastJobs.Single().IsCompleted.Value, Is.True);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_file_that_never_fits_fails_and_leaves_the_one_before_alone()
+    {
+        TestGpu.RequireAnyDevice();
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-never", 160, 90, seconds: 1);
+        await harness.SelectAsync(ExportPurpose.Discord);
+        await harness.ChooseAsync(ExportStrings.SizeLimit, "20 MB");
+        File.WriteAllText(harness.PathOf("clip.mp4"), "before");
+        harness.Encoder.Length = _ => 21 * 1024 * 1024;
+        harness.Panel.FileName.Value = "clip.mp4";
+        await harness.SettleAsync();
+
+        harness.Panel.Export();
+        await harness.WaitUntilIdleAsync();
+
+        ExportJobViewModel job = harness.Panel.PastJobs.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((job.IsFailed.Value, job.Status.Value), Is.EqualTo((true, string.Format(ExportStrings.Failure_AboveLimit, "20 MB"))));
+            Assert.That(File.ReadAllText(harness.PathOf("clip.mp4")), Is.EqualTo("before"));
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_queue_is_there_again_when_the_scene_is_opened_again()
+    {
+        string project;
+        using (ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-reopen"))
+        {
+            project = Directory.GetFiles(Path.GetDirectoryName(TestShell.ProjectRoot(harness.Editor))!, "*.bep", SearchOption.AllDirectories)
+                .Concat(Directory.GetFiles(TestShell.ProjectRoot(harness.Editor), "*.bep")).First();
+            await harness.AddSoundAsync("done.mp3");
+            harness.Panel.ExportAll();
+            await harness.WaitUntilIdleAsync();
+            await harness.AddSoundAsync("added.wav");
+            await harness.Editor.SaveAsync();
+
+            EditViewModel editor = await TestShell.ReopenAsync(project);
+            ExportPanelViewModel panel = editor.ExportPanel;
+            panel.Toggle();
+            await panel.Checking;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That((Titles(panel.ActiveJobs), Titles(panel.PastJobs)), Is.EqualTo((new[] { "added.wav" }, new[] { "done.mp3" })));
+                Assert.That(panel.PastJobs[0].Item.Result?.File, Does.EndWith("done.mp3"));
+                Assert.That(panel.Page.Value, Is.EqualTo(ExportPage.Export));
+            }
+        }
+    }
+
+    // An export goes on when its scene closes.
+    [AvaloniaTest]
+    public async Task What_came_of_an_export_is_saved_after_its_scene_has_closed()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-closed");
+        TaskCompletionSource release = harness.Hold();
+        string queue = Path.Combine(TestShell.ProjectRoot(harness.Editor), ".beutl", "output-profile.json");
+        await harness.AddSoundAsync("a.mp3");
+        await harness.AddSoundAsync("b.mp3");
+        harness.Panel.ExportAll();
+        await harness.WaitUntilHalfWayAsync();
+
+        await TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: true);
+        release.SetResult();
+        await HeadlessTestHelpers.WaitUntilAsync(() => ReadEnds(queue)[0] is not null, TimeSpan.FromSeconds(10));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ReadEnds(queue), Is.EqualTo(new[] { "Finished", null }));
+            Assert.That(harness.Encoder.Encoded.Select(file => file.File), Is.EqualTo(new[] { "a.mp3" }), "The one behind it waits for the user.");
+        }
+    }
+
+    // The profiles of the Output tab became entries that have not been exported.
+    [AvaloniaTest]
+    public async Task The_profiles_of_an_earlier_version_are_entries_of_the_queue()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("queue-profiles", duration: MediaTime.FromSeconds(1));
+        using ExportPanelHarness harness = ExportPanelHarness.Attach(editor);
+        string folder = Directory.CreateDirectory(Path.Combine(TestShell.ProjectRoot(editor), ".beutl")).FullName;
+        string extension = OutputProfileItem.ToJson(new OutputProfileItem(new OutputViewModel(editor), editor, editor.Workspace))["Extension"]!.GetValue<string>();
+        var context = new JsonObject
+        {
+            ["Name"] = "Upload",
+            ["DestinationFile"] = harness.PathOf("old.mp3"),
+            ["SelectedEncoder"] = TypeFormat.ToString(typeof(PanelEncoder)),
+            ["AudioSettings"] = new JsonObject { ["SampleRate"] = 22050 },
+            ["SupersampleFactor"] = 2,
+        };
+        File.WriteAllText(Path.Combine(folder, "output-profile.json"), new JsonArray(
+            new JsonObject { ["Extension"] = extension, ["ObjectId"] = scene.Id.Value, ["Context"] = context, ["IsChecked"] = true }).ToJsonString());
+
+        await harness.OpenPanelAsync();
+        harness.Panel.ShowQueue();
+        ExportJobViewModel job = harness.Panel.ActiveJobs.Single();
+        var output = (OutputViewModel)job.Item.Context;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((job.Title.Value, job.State), Is.EqualTo(("old.mp3", ExportJobState.Added)));
+            Assert.That((output.Controller.Value!.AudioSettings.SampleRate.Value, output.SupersampleFactor.Value), Is.EqualTo((22050, 2)));
+            Assert.That(harness.Panel.ButtonState.Value, Is.EqualTo(ExportButtonState.Idle));
+        }
+
+        harness.Panel.ExportAll();
+        await harness.WaitUntilIdleAsync();
+        Assert.That(File.Exists(harness.PathOf("old.mp3")), Is.True);
+
+        // Its file tells what it is for, and all that it was set to comes with it.
+        harness.Panel.PastJobs.Single().Edit();
+        await harness.SettleAsync();
+        Assert.That((harness.Panel.Purpose.Value, harness.Panel.FileName.Value, harness.Audio.SampleRate.Value, harness.Panel.Draft.Value.SupersampleFactor.Value),
+            Is.EqualTo((ExportPurpose.Audio, "old.mp3", 22050, 2)));
+    }
+
+    // The purposes have no ending for it, and FFmpeg writes it.
+    [AvaloniaTest]
+    public async Task A_file_with_another_ending_keeps_it_when_its_settings_open()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-ending");
+        harness.Panel.FileName.Value = "clip.mkv";
+        await harness.SettleAsync();
+        Assert.That(harness.Panel.CanExport.Value, Is.True);
+        harness.Panel.AddToQueue();
+        await harness.SelectAsync(ExportPurpose.Gif);
+
+        harness.Panel.ActiveJobs.Single().Edit();
+        await harness.SettleAsync();
+
+        Assert.That((harness.Panel.FileName.Value, Path.GetFileName(harness.Panel.Draft.Value.DestinationFile.Value), harness.Panel.Purpose.Value),
+            Is.EqualTo(("clip.mkv", "clip.mkv", ExportPurpose.Mp4)));
+    }
+
+    [AvaloniaTest]
+    public async Task Exports_of_other_scenes_and_of_agents_show_beside_the_queue()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-others");
+        ExportPanelViewModel panel = harness.Panel;
+        var first = new OtherRun("next.scene - trailer.mp4", 0.4);
+        var second = new OtherRun("clip.mp4", 0.8);
+        using IDisposable one = harness.Editor.Workspace.TrackRunningOutput(first);
+        using IDisposable two = harness.Editor.Workspace.TrackRunningOutput(second);
+        HeadlessTestHelpers.Settle();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(panel.Others.Select(other => other.Title), Is.EqualTo(new[] { "next.scene - trailer.mp4", "clip.mp4" }));
+            Assert.That((panel.ButtonState.Value, panel.ButtonText.Value), Is.EqualTo((ExportButtonState.Running, "60%")));
+            Assert.That(panel.IsQueueEmpty.Value, Is.False);
+            Assert.That(panel.ActiveJobs, Is.Empty);
+        }
+
+        panel.Others[1].Stop();
+        Assert.That((first.Stops, second.Stops), Is.EqualTo((0, 1)));
+        one.Dispose();
+        two.Dispose();
+        HeadlessTestHelpers.Settle();
+        Assert.That((panel.Others.Count, panel.ButtonState.Value), Is.EqualTo((0, ExportButtonState.Idle)));
+    }
+
+    // The first export of a scene tells how long the next ones take.
+    [AvaloniaTest]
+    public async Task The_time_of_an_export_is_known_from_the_one_before()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-time");
+        TaskCompletionSource release = harness.Hold();
+        await harness.NameSoundAsync("a.mp3");
+        Assert.That(harness.Panel.TimeText.Value, Is.Empty);
+        harness.Panel.Export();
+        await Task.Delay(1200);
+        release.SetResult();
+        await harness.WaitUntilIdleAsync();
+
+        await harness.OpenPanelAsync();
+        harness.Panel.ShowExport();
+        await harness.SelectAsync(ExportPurpose.Audio);
+        TimeSpan whole = harness.Panel.Estimate(harness.Panel.Draft.Value)!.Value;
+        harness.Panel.RangeEnd.Value = 0.5;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(whole.TotalSeconds, Is.InRange(1.1, 5));
+            Assert.That(harness.Panel.Estimate(harness.Panel.Draft.Value)!.Value, Is.EqualTo(whole / 2).Within(TimeSpan.FromMilliseconds(50)));
+            Assert.That(harness.Panel.TimeText.Value, Does.StartWith("Estimated time  about "));
+        }
+    }
+
+    private static string[] Titles(IEnumerable<ExportJobViewModel> jobs) => [.. jobs.Select(job => job.Title.Value)];
+
+    private static string?[] ReadEnds(string file)
+        => [.. JsonNode.Parse(File.ReadAllText(file))!.AsArray().Select(entry => entry!["Result"]?["End"]?.GetValue<string>())];
+
+    private sealed class OtherRun(string title, double ratio) : IRunningOutput
+    {
+        public int Stops { get; private set; }
+
+        public string Name => title;
+
+        public string Title => title;
+
+        public string? DestinationFile => null;
+
+        public bool IsByAgent => true;
+
+        public Guid? AgentThreadId => null;
+
+        public IReadOnlyReactiveProperty<OutputProgress> Progress { get; } = new ReactivePropertySlim<OutputProgress>(new(OutputStage.Running, ratio));
+
+        public void Stop() => Stops++;
+
+        public void StopWithItsQueue() => Stops++;
+    }
+}

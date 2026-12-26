@@ -1,10 +1,7 @@
 ﻿using System.Text.Json.Nodes;
-using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Beutl.Editor;
 using Beutl.Editor.Components.OutputTab;
-using Beutl.Editor.Components.OutputTab.ViewModels;
-using Beutl.Editor.Components.OutputTab.Views;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.Media;
@@ -38,9 +35,11 @@ public sealed class OutputProfilePersistenceTests
         Guid sceneId = scene.Id.Value;
         try
         {
-            using (var tab = new OutputTabViewModel(editor))
+            using (var service = new OutputService(editor))
             {
-                var output = (OutputViewModel)tab.Items.Single().Context;
+                service.RestoreItems();
+                service.Items.Add(service.Create(SceneOutputExtension.Instance)!);
+                var output = (OutputViewModel)service.Items.Single().Context;
                 output.Name.Value = "Delivery";
                 output.DestinationFile.Value = destination;
                 output.SelectedEncoder.Value = encoder;
@@ -50,9 +49,9 @@ public sealed class OutputProfilePersistenceTests
                 controller.VideoSettings.FrameRate.Value = new Rational(24000, 1001);
                 controller.VideoSettings.Bitrate.Value = 12_000_000;
                 controller.AudioSettings.SampleRate.Value = 48000;
-                tab.AddItem(SceneOutputExtension.Instance);
-                tab.Items[1].Context.Name.Value = "Preview";
-                tab.Save();
+                service.Items.Add(service.Create(SceneOutputExtension.Instance)!);
+                service.Items[1].Context.Name.Value = "Preview";
+                service.SaveItems();
             }
 
             // Closing the actual editor can save its tool tabs, so place the saved profiles back
@@ -77,11 +76,11 @@ public sealed class OutputProfilePersistenceTests
             Assert.That(File.Exists(scenePath), Is.False);
 
             EditViewModel reopened = await TestShell.ReopenAsync(movedProjectPath);
-            using var restored = new OutputTabViewModel(reopened);
+            using var restored = new OutputService(reopened);
+            restored.RestoreItems();
             Assert.That(reopened.Scene.Id.Value, Is.EqualTo(sceneId));
             Assert.That(restored.Items.Select(item => item.Context.Name.Value),
                 Is.EqualTo(new[] { "Delivery", "Preview" }));
-            Assert.That(restored.SelectedItem.Value, Is.SameAs(restored.Items[0]));
             var restoredOutput = (OutputViewModel)restored.Items[0].Context;
             Assert.That(restoredOutput.Object, Is.SameAs(reopened.Scene));
             Assert.That(restoredOutput.Controller.Value, Is.Not.Null);
@@ -97,33 +96,13 @@ public sealed class OutputProfilePersistenceTests
                 Assert.That(restoredController.AudioSettings.SampleRate.Value, Is.EqualTo(48000));
             });
 
-            restored.Save();
+            restored.SaveItems();
             JsonArray saved = JsonNode.Parse(File.ReadAllText(ProfilePath(reopened)))!.AsArray();
             Assert.That(saved, Has.Count.EqualTo(2));
             foreach (JsonNode? profile in saved)
             {
                 Assert.That(profile!["ObjectId"]!.GetValue<Guid>(), Is.EqualTo(sceneId));
                 Assert.That(profile.AsObject().ContainsKey("File"), Is.False);
-            }
-
-            if (HeadlessCapture.IsRequested)
-            {
-                var window = new Window
-                {
-                    Content = new OutputTabView { DataContext = restored },
-                    Width = 720,
-                    Height = 800
-                };
-                try
-                {
-                    window.Show();
-                    HeadlessTestHelpers.Settle();
-                    HeadlessCapture.SaveIfRequested(window, nameof(OutputProfilePersistenceTests), $"moved-legacy-{legacy}");
-                }
-                finally
-                {
-                    window.Close();
-                }
             }
         }
         finally
@@ -151,8 +130,9 @@ public sealed class OutputProfilePersistenceTests
 
         string path = ProfilePath(editor);
         JsonObject profile;
-        using (var template = new OutputTabViewModel(editor))
+        using (var template = new OutputService(editor))
         {
+            template.Items.Add(template.Create(SceneOutputExtension.Instance)!);
             template.Items.Single().Context.Name.Value = "Original scene";
             profile = OutputProfileItem.ToJson(template.Items[0]).AsObject();
         }
@@ -196,8 +176,8 @@ public sealed class OutputProfilePersistenceTests
     }
 
     // A file that cannot be read keeps saving stopped, so that the profiles it holds are not overwritten (#1806). The
-    // user is told so, as the tab shows a default profile meanwhile. Reset keeps the file under another name and saves
-    // what the tab shows.
+    // user is told so, as what is added meanwhile is not saved. Reset keeps the file under another name and saves the
+    // entries there are.
     [AvaloniaTest]
     public async Task UnreadableFile_IsReportedAndResetKeepsACopy()
     {
@@ -211,8 +191,9 @@ public sealed class OutputProfilePersistenceTests
             Directory.CreateDirectory(folder);
             File.WriteAllText(path, Broken);
 
-            using (var tab = new OutputTabViewModel(editor))
+            using (var service = new OutputService(editor))
             {
+                service.RestoreItems();
                 HeadlessTestHelpers.Settle();
                 Notification[] notices = notifications.All.Where(n => n.Message.Contains(path)).ToArray();
                 Assert.That(notices, Has.Length.EqualTo(1));
@@ -226,10 +207,10 @@ public sealed class OutputProfilePersistenceTests
                     Assert.That(notice.CancellationToken.IsCancellationRequested, Is.False);
                 });
 
-                // The tab shows a default profile, and saving still leaves the file alone.
-                Assert.That(tab.Items, Has.Count.EqualTo(1));
-                tab.Items[0].Context.Name.Value = "Edited";
-                tab.Save();
+                // An output can still be added, and saving leaves the file alone.
+                service.Items.Add(service.Create(SceneOutputExtension.Instance)!);
+                service.Items[0].Context.Name.Value = "Edited";
+                service.SaveItems();
                 Assert.That(File.ReadAllText(path), Is.EqualTo(Broken));
 
                 notice.Actions![0].Callback();
@@ -246,9 +227,9 @@ public sealed class OutputProfilePersistenceTests
                 });
             }
 
-            using var service = new OutputService(editor);
-            service.RestoreItems();
-            Assert.That(service.Items.Select(item => item.Context.Name.Value), Is.EqualTo(new[] { "Edited" }));
+            using var reread = new OutputService(editor);
+            reread.RestoreItems();
+            Assert.That(reread.Items.Select(item => item.Context.Name.Value), Is.EqualTo(new[] { "Edited" }));
         }
         finally
         {
@@ -270,11 +251,13 @@ public sealed class OutputProfilePersistenceTests
             Directory.CreateDirectory(folder);
             File.WriteAllText(path, "{ not json");
 
-            using (var tab = new OutputTabViewModel(editor))
+            using (var service = new OutputService(editor))
             {
+                service.RestoreItems();
                 HeadlessTestHelpers.Settle();
                 Notification notice = notifications.All.Single(n => n.Message.Contains(path));
-                tab.Items[0].Context.Name.Value = "Edited";
+                service.Items.Add(service.Create(SceneOutputExtension.Instance)!);
+                service.Items[0].Context.Name.Value = "Edited";
 
                 File.WriteAllText(path, "[]");
                 notice.Actions![0].Callback();
@@ -288,9 +271,9 @@ public sealed class OutputProfilePersistenceTests
                 });
             }
 
-            using var service = new OutputService(editor);
-            service.RestoreItems();
-            Assert.That(service.Items.Select(item => item.Context.Name.Value), Is.EqualTo(new[] { "Edited" }));
+            using var reread = new OutputService(editor);
+            reread.RestoreItems();
+            Assert.That(reread.Items.Select(item => item.Context.Name.Value), Is.EqualTo(new[] { "Edited" }));
         }
         finally
         {

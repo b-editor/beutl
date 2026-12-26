@@ -182,20 +182,8 @@
   <data name="Output_WorkspaceBusy" xml:space="preserve">
     <value>Une autre opération de l'espace de travail est en cours. Attendez qu'elle se termine, puis réessayez.</value>
   </data>
-  <data name="Output_ProfileRunning" xml:space="preserve">
-    <value>Ce profil est encore en cours d'exportation. Attendez la fin ou annulez-la avant de supprimer le profil.</value>
-  </data>
   <data name="Output_DestinationBusy" xml:space="preserve">
     <value>Une autre exportation écrit déjà dans "{0}". Attendez qu'elle se termine, ou arrêtez-la depuis la barre de titre avant de lancer celle-ci.</value>
-  </data>
-  <data name="Output_ExportCheckedCompleted" xml:space="preserve">
-    <value>{0} profil(s) coché(s) exporté(s) sur {1}.</value>
-  </data>
-  <data name="Output_ExportCheckedFailed" xml:space="preserve">
-    <value>{0} profil(s) coché(s) exporté(s) sur {1}. {2} en échec.</value>
-  </data>
-  <data name="Output_ExportCheckedStopped" xml:space="preserve">
-    <value>Arrêt après l'exportation de {0} profil(s) coché(s) sur {1}.</value>
   </data>
   <data name="Output_DestinationMissing" xml:space="preserve">
     <value>Choisissez un fichier de destination pour "{0}".</value>
@@ -203,17 +191,8 @@
   <data name="Output_EncoderMissing" xml:space="preserve">
     <value>Choisissez un encodeur pour "{0}".</value>
   </data>
-  <data name="Output_ExportCheckedProfilesTip" xml:space="preserve">
-    <value>Exporter les profils cochés ({0})</value>
-  </data>
   <data name="Output_StopExporting" xml:space="preserve">
     <value>Arrêter l'exportation</value>
-  </data>
-  <data name="Output_StopAfterCurrentProfile" xml:space="preserve">
-    <value>Arrêter après le profil en cours</value>
-  </data>
-  <data name="Output_ExportingProfile" xml:space="preserve">
-    <value>Exportation {0} sur {1} : {2}</value>
   </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>Une exportation est en cours</value>
@@ -773,23 +752,8 @@
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Aucun projet pour le moment.</value>
   </data>
-  <data name="AddOutputProfile" xml:space="preserve">
-    <value>Ajouter un profil</value>
-  </data>
-  <data name="Encode" xml:space="preserve">
-    <value>Exporter</value>
-  </data>
-  <data name="DestinationToSaveTo_Tip" xml:space="preserve">
-    <value>Définir la destination</value>
-  </data>
   <data name="DestinationToSaveTo" xml:space="preserve">
     <value>Destination d'enregistrement</value>
-  </data>
-  <data name="Encoder_Tip" xml:space="preserve">
-    <value>Sélectionner un encodeur</value>
-  </data>
-  <data name="Encoder" xml:space="preserve">
-    <value>Encodeur</value>
   </data>
   <data name="FrameSize" xml:space="preserve">
     <value>Taille d'image</value>
@@ -1697,15 +1661,6 @@
   <data name="Item" xml:space="preserve">
     <value>Élément</value>
   </data>
-  <data name="Profiles" xml:space="preserve">
-    <value>Profils</value>
-  </data>
-  <data name="Presets" xml:space="preserve">
-    <value>Préréglages</value>
-  </data>
-  <data name="Convert_to_preset" xml:space="preserve">
-    <value>Convertir en préréglage</value>
-  </data>
   <data name="Expression_Input" xml:space="preserve">
     <value>Entrée</value>
   </data>
@@ -2140,38 +2095,8 @@ Exemple : GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="TemplateInvalidProperty" xml:space="preserve">
     <value>Pour appliquer un modèle à '{0}', indiquez une propriété d'objet à remplacer ou une liste d'objets avec son index d'insertion.</value>
   </data>
-  <data name="Preset_YouTube_1080p60" xml:space="preserve">
-    <value>YouTube 1080p 60fps</value>
-  </data>
-  <data name="Preset_YouTube_4K60" xml:space="preserve">
-    <value>YouTube 4K 60fps</value>
-  </data>
-  <data name="Preset_Twitter_1080p" xml:space="preserve">
-    <value>Twitter (X) 1080p (max. 2:20)</value>
-  </data>
-  <data name="Preset_Instagram_Reels" xml:space="preserve">
-    <value>Instagram Reels 9:16 (max. 90 s)</value>
-  </data>
-  <data name="Preset_Instagram_Feed" xml:space="preserve">
-    <value>Instagram Feed 1:1</value>
-  </data>
-  <data name="Preset_TikTok" xml:space="preserve">
-    <value>TikTok 9:16</value>
-  </data>
-  <data name="Preset_Discord_8MB" xml:space="preserve">
-    <value>Discord 8 Mo (~1 min)</value>
-  </data>
   <data name="Encoding" xml:space="preserve">
     <value>Exportation...</value>
-  </data>
-  <data name="RemainingTime" xml:space="preserve">
-    <value>Restant</value>
-  </data>
-  <data name="Frames" xml:space="preserve">
-    <value>Images</value>
-  </data>
-  <data name="FileSize" xml:space="preserve">
-    <value>Taille</value>
   </data>
   <data name="EstimatedSize" xml:space="preserve">
     <value>Estimé</value>
@@ -4541,15 +4466,6 @@ lorsque l'enregistrement de l'historique est activé.</value>
   </data>
   <data name="RenameSceneMenu" xml:space="preserve">
     <value>Renommer la scène…</value>
-  </data>
-  <data name="Output_ProfilesUnreadable" xml:space="preserve">
-    <value>Impossible de lire les profils d'exportation dans "{0}". Les modifications des profils ne sont pas enregistrées tant que le fichier n'est pas corrigé et la scène rouverte, ou tant que vous ne le réinitialisez pas. La réinitialisation conserve une copie du fichier.</value>
-  </data>
-  <data name="Output_ProfilesReset" xml:space="preserve">
-    <value>Réinitialiser les profils d'exportation. Le fichier illisible est conservé sous le nom "{0}".</value>
-  </data>
-  <data name="Output_ProfilesResetFailed" xml:space="preserve">
-    <value>Impossible de réinitialiser "{0}" : {1}</value>
   </data>
   <data name="VersionControl_PruneLocalLfs" xml:space="preserve">
     <value>Nettoyer le cache Git LFS local…</value>

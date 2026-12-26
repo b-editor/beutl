@@ -19,7 +19,6 @@ using Beutl.Editor.Components.LibraryTab;
 using Beutl.Editor.Components.MissingMediaTab;
 using Beutl.Editor.Components.NodeGraphTab;
 using Beutl.Editor.Components.ObjectPropertyTab;
-using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Components.PathEditorTab;
 using Beutl.Editor.Components.PreviewSettingsTab;
 using Beutl.Editor.Components.ProxiesTab;
@@ -47,8 +46,6 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
     public static readonly Extension[] PrimitiveExtensions =
     [
         ExtensionsToolWindowExtension.Instance,
-        OutputTabExtension.Instance,
-        AudioChannelsPropertyExtension.Instance,
         SceneEditorExtension.Instance,
         SceneOutputExtension.Instance,
         TimelineTabExtension.Instance,

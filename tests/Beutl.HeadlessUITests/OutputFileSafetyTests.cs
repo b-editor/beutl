@@ -1,6 +1,6 @@
 ﻿using Avalonia.Headless.NUnit;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensibility;
-using Beutl.Language;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -35,7 +35,7 @@ public class OutputFileSafetyTests
             Assert.That(File.ReadAllText(destination), Is.EqualTo("previous complete output"));
             cancellation.Cancel();
             Assert.That(await execution, Is.InstanceOf<OperationCanceledException>());
-            Assert.That(output.ProgressText.Value, Is.EqualTo(MessageStrings.Canceled));
+            Assert.That(((IOutputRunReport)output).Written, Is.Null);
             Assert.That(File.ReadAllText(destination), Is.EqualTo("previous complete output"));
             AssertNoStaging(destination);
         }
@@ -58,9 +58,10 @@ public class OutputFileSafetyTests
         });
         using var output = CreateOutput(editor, destination, encoder);
 
-        Assert.That(await CaptureFailure(output.RunAsync(CancellationToken.None)), Is.TypeOf<IOException>());
+        Assert.That(await CaptureFailure(output.RunAsync(CancellationToken.None)),
+            Is.TypeOf<IOException>().With.Message.EqualTo("encoder failed after writing"));
         Assert.That(File.ReadAllText(destination), Is.EqualTo("previous complete output"));
-        Assert.That(output.ProgressText.Value, Is.EqualTo("encoder failed after writing"));
+        Assert.That(((IOutputRunReport)output).Written, Is.Null);
         AssertNoStaging(destination);
     }
 
@@ -93,7 +94,7 @@ public class OutputFileSafetyTests
         Assert.Multiple(() =>
         {
             Assert.That(File.ReadAllText(destination), Is.EqualTo("new"));
-            Assert.That(output.ProgressText.Value, Is.EqualTo(Strings.Completed));
+            Assert.That(((IOutputRunReport)output).Written?.File, Is.EqualTo(destination));
             Assert.That(output.Controller.Value, Is.SameAs(settings));
             Assert.That(executionController!.OutputFile, Is.Not.EqualTo(destination));
             Assert.That(Path.GetFileName(executionController.OutputFile), Is.EqualTo(Path.GetFileName(destination)));
@@ -137,13 +138,14 @@ public class OutputFileSafetyTests
         });
         using var output = CreateOutput(editor, destination, encoder);
 
-        Assert.That(await CaptureFailure(output.RunAsync(CancellationToken.None)), Is.Not.Null);
-        Assert.That(output.ProgressText.Value, Is.Not.EqualTo(MessageStrings.Canceled));
+        Exception? failure = await CaptureFailure(output.RunAsync(CancellationToken.None));
+        Assert.That(failure, Is.Not.Null.And.Not.InstanceOf<OperationCanceledException>());
+        Assert.That(((IOutputRunReport)output).Written, Is.Null);
         Assert.That(File.ReadAllText(Path.Combine(destination, "keep.txt")), Is.EqualTo("keep"));
         // The finished encode stays where the error says.
         string kept = Directory.GetDirectories(Path.GetDirectoryName(destination)!, ".beutl-output-*").Single();
         Assert.That(File.ReadAllText(Path.Combine(kept, "directory.mp4")), Is.EqualTo("new"));
-        Assert.That(output.ProgressText.Value, Does.Contain(kept));
+        Assert.That(failure!.Message, Does.Contain(kept));
     }
 
     private static async Task<EditViewModel> OpenEditorAsync()

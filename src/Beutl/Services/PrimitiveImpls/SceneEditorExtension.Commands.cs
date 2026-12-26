@@ -33,6 +33,7 @@ public sealed partial class SceneEditorExtension
     internal const string Viewport3DBottomViewCommandId = "editor.viewport3DBottomView";
     internal const string CompareFilterEffectCommandId = "editor.compareFilterEffect";
     internal const string TogglePreviewFrameOnlyCommandId = "editor.togglePreviewFrameOnly";
+    internal const string ExportCommandId = "editor.export";
 
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
     [
@@ -41,6 +42,15 @@ public sealed partial class SceneEditorExtension
         {
             CanExecuteOn = (editor, execution) => !execution.IsFromTextInput && CanRun(editor.Player.PlayPause),
             ExecuteOnAsync = (editor, _) => editor.Player.PlayPause.ExecuteAsync()
+        },
+        new ContextCommandDefinition<EditViewModel>(ExportCommandId, ExportStrings.Command, ExportStrings.Command_Description,
+            [new("Ctrl+E"), new("Cmd+E", OSPlatform.OSX)])
+        {
+            ExecuteOnAsync = (editor, _) =>
+            {
+                editor.ExportPanel.Toggle();
+                return Task.CompletedTask;
+            }
         },
         PlayerCommand("editor.next", Strings.MoveToNext, Strings.MoveToNext_Description,
             [new("Right")], player => player.Next),

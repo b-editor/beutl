@@ -1,8 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Text.Json.Nodes;
-using Beutl.Configuration;
 using Beutl.Editor.Components.OutputTab;
-using Beutl.Language;
 using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
@@ -20,8 +18,7 @@ public sealed class OutputPresetMergeOnSaveTests
     // The output of an extension that is not installed here, so its preset does not load.
     private const string NotInstalled = "[Not.Installed]Not.Installed:FancyOutputExtension";
 
-    // Every platform preset of this build. A file that has them all, each already applying its frame size and rates,
-    // is one a load neither adds to nor updates, whether or not FFmpeg is installed here.
+    // The platform presets that earlier versions made.
     private static readonly string[] s_platformKeys =
     [
         "Platform.YouTube_1080p60", "Platform.YouTube_4K60", "Platform.Twitter_1080p", "Platform.Instagram_Reels",
@@ -498,60 +495,7 @@ public sealed class OutputPresetMergeOnSaveTests
         });
     }
 
-    // Every start on a home without presets creates the presets a home starts with, and the settings of each
-    // start's presets have ids of their own. A's start and first save fall into B's start, after B found no file.
-    [Test]
-    public void Two_instances_that_start_on_a_home_without_presets_save_one_copy_of_each_preset()
-    {
-        OutputPresetService? a = null;
-        var b = new OutputPresetService(FilePath, new InterruptingPreferences(() =>
-        {
-            a = new OutputPresetService(FilePath, new SettingsSyncOutputPresetsTests.MemoryPreferences());
-            Add(a, "Mobile", "mobile");
-        }));
-
-        Add(b, "Archive", "archive");
-
-        OutputPresetService next = Start();
-        Assert.Multiple(() =>
-        {
-            Assert.That(next.Items.Select(item => item.Name.Value), Is.Unique);
-            Assert.That(next.Items, Has.Count.EqualTo(a!.Items.Count + 1), "A's presets, and the one B added");
-            Assert.That(next.Items.Select(item => item.Name.Value), Is.SupersetOf(new[] { "High Quality", "Mobile", "Archive" }));
-            Assert.That(b.Items.Select(item => item.Name.Value), Does.Contain("High Quality").And.Not.Contain("Mobile"));
-        });
-    }
-
-    // A file saved before the platform presets had keys: each start finds them by name, gives them their key and
-    // saves. A's start falls into B's, after B read the file.
-    [Test]
-    public void Two_instances_that_update_a_platform_preset_at_their_start_save_it_once()
-    {
-        new JsonArray(
-        [
-            Entry(Strings.Preset_YouTube_1080p60, "platform"),
-            .. PlatformEntries().Skip(1),
-            Entry("Web", "web"),
-        ]).JsonSave(FilePath);
-        OutputPresetService? a = null;
-        var b = new OutputPresetService(FilePath, new InterruptingPreferences(
-            () => a = new OutputPresetService(FilePath, new SettingsSyncOutputPresetsTests.MemoryPreferences())));
-
-        Add(b, "Archive", "archive");
-
-        JsonArray file = FileEntries();
-        Assert.Multiple(() =>
-        {
-            Assert.That(a!.Items[0].PresetKey, Is.EqualTo(s_platformKeys[0]), "A updated the preset first");
-            Assert.That(b.Items[0].PresetKey, Is.EqualTo(s_platformKeys[0]), "and so did B");
-            Assert.That(file.Select(entry => entry!["PresetKey"]?.GetValue<string>()).Where(key => key is not null),
-                Is.EqualTo(s_platformKeys));
-            Assert.That(UserEntries(file), Is.EqualTo(new[] { ("Web", "web"), ("Archive", "archive") }));
-        });
-    }
-
-    // Each instance that finds a platform preset missing at its start creates one, as when FFmpeg was installed since
-    // the last start, and the settings of the two have ids of their own.
+    // Two instances of an earlier version could each make a platform preset, with settings that have ids of their own.
     [Test]
     public void A_platform_preset_the_other_instance_created_as_well_is_not_added_again()
     {
@@ -638,9 +582,7 @@ public sealed class OutputPresetMergeOnSaveTests
         File.WriteAllText(FilePath, file.ToJsonString());
         var saves = new List<(string Step, byte[] Written, byte[] Whole)>();
 
-        // The load updates the old platform preset and saves.
         OutputPresetService service = Start();
-        saves.Add(Saved("load", service));
         Add(service, "Mobile", "mobile");
         saves.Add(Saved("add", service));
         Rename(service, Find(service, "Web"), "Web 1080p");
@@ -668,15 +610,30 @@ public sealed class OutputPresetMergeOnSaveTests
         });
     }
 
-    // The presets a home starts with hold what an encoder's settings do: numbers, nulls, ids and nested settings. A
-    // save compares the file with what this instance wrote last, and one that took a value's form in the file for
+    // The settings of a preset hold numbers, nulls, ids and nested objects. A save compares the file with what this instance wrote last, and one that took a value's form in the file for
     // another instance's change would write an edit, which leaves a new order out.
     [Test]
     public void One_instance_alone_on_a_new_home_writes_its_whole_list_as_before()
     {
         var saves = new List<(string Step, byte[] Written, byte[] Whole)>();
 
-        var service = new OutputPresetService(FilePath, new SettingsSyncOutputPresetsTests.MemoryPreferences());
+        var service = new OutputPresetService(FilePath);
+        service.Items.Add(new OutputPresetItem(
+            SceneOutputExtension.Instance,
+            new JsonObject
+            {
+                ["Marker"] = "settings",
+                ["VideoSettings"] = new JsonObject
+                {
+                    ["Id"] = Guid.NewGuid(),
+                    ["Bitrate"] = 45_000_000,
+                    ["Crf"] = 23.0,
+                    ["Profile"] = null,
+                    ["Options"] = new JsonArray(new JsonObject { ["Name"] = "level", ["Value"] = "5.2" }),
+                },
+            },
+            "Settings"));
+        service.SaveItems();
         Add(service, "Mobile", "mobile");
         saves.Add(Saved("add", service));
         MoveLastEntryFirst(service);
@@ -696,12 +653,12 @@ public sealed class OutputPresetMergeOnSaveTests
             }
 
             Assert.That(FileEntries()[1]!["Name"]!.GetValue<string>(), Is.EqualTo("Phone"));
-            Assert.That(Start().Items.Select(item => item.Name.Value), Does.Contain("High Quality"));
+            Assert.That(Start().Items.Select(item => item.Name.Value), Does.Contain("Settings"));
         });
     }
 
     // An instance that loads the file as it is now.
-    private OutputPresetService Start() => new(FilePath, Matched());
+    private OutputPresetService Start() => new(FilePath);
 
     // Two instances that load one file, which has the platform presets and then the entries.
     private (OutputPresetService A, OutputPresetService B) StartTwo(params JsonObject[] entries)
@@ -715,14 +672,6 @@ public sealed class OutputPresetMergeOnSaveTests
 
     private static JsonObject[] PlatformEntries()
         => [.. s_platformKeys.Select(key => Entry(key, "platform", presetKey: key))];
-
-    // The preferences of a home whose platform presets were matched by name already, as after its first start.
-    private static SettingsSyncOutputPresetsTests.MemoryPreferences Matched()
-    {
-        var preferences = new SettingsSyncOutputPresetsTests.MemoryPreferences();
-        preferences.Set(OutputPresetService.PlatformPresetNamesMatchedKey, true);
-        return preferences;
-    }
 
     private static JsonObject Entry(string name, string marker, string? presetKey = null, string? extension = null)
     {
@@ -826,21 +775,5 @@ public sealed class OutputPresetMergeOnSaveTests
         }
 
         throw new InvalidOperationException($"The entries have no preset named {name}.");
-    }
-
-    // Preferences whose first read runs an action. A load reads them after it read the file and before it saves,
-    // which is where the start or the save of another instance can fall.
-    private sealed class InterruptingPreferences(Action interrupt) : IPreferences
-    {
-        private readonly SettingsSyncOutputPresetsTests.MemoryPreferences _values = new();
-        private Action? _interrupt = interrupt;
-
-        public void Set<T>(string key, T value) => _values.Set(key, value);
-
-        public T Get<T>(string key, T defaultValue)
-        {
-            Interlocked.Exchange(ref _interrupt, null)?.Invoke();
-            return _values.Get(key, defaultValue);
-        }
     }
 }

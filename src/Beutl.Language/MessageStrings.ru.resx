@@ -139,9 +139,6 @@
   <data name="Scene3DAntiAliasingReduced" xml:space="preserve">
     <value>Сглаживание 3D снижено до {0}x из-за нехватки памяти GPU.</value>
   </data>
-  <data name="OutputException" xml:space="preserve">
-    <value>Во время экспорта произошло исключение.</value>
-  </data>
   <data name="PreviousSessionErrorTitle" xml:space="preserve">
     <value>Похоже, в прошлый раз работа завершилась с ошибкой.</value>
   </data>

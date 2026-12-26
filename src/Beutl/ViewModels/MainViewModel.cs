@@ -156,6 +156,11 @@ public sealed partial class MainViewModel : BasePageViewModel
             CreateSettingsDialog);
 
         EditorHost = new EditorHostViewModel(_projectService, _editorService);
+        ExportPanel = _editorService.SelectedTabItem
+            .Select(tab => tab?.Context ?? Observable.Return<IEditorContext?>(null))
+            .Switch()
+            .Select(context => (context as EditViewModel)?.ExportPanel)
+            .ToReadOnlyReactivePropertySlim();
         _idleUnloader = new ProjectIdleUnloader(
             _projectService,
             _editorService,
@@ -182,6 +187,9 @@ public sealed partial class MainViewModel : BasePageViewModel
     public TitleBarStatusViewModel Status { get; }
 
     public EditorHostViewModel EditorHost { get; }
+
+    // What the export button of the title bar opens, for the scene that shows. Null while none does.
+    internal ReadOnlyReactivePropertySlim<Export.ExportPanelViewModel?> ExportPanel { get; }
 
     public ProjectListViewModel ProjectList { get; }
 

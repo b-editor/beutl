@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve"><value>Dışa aktar</value></data>
+  <data name="Queue" xml:space="preserve"><value>Kuyruk</value></data>
+  <data name="Close" xml:space="preserve"><value>Kapat</value></data>
+  <data name="Export" xml:space="preserve"><value>Dışa aktar</value></data>
+  <data name="AddToQueue" xml:space="preserve"><value>Kuyruğa ekle</value></data>
+  <data name="ExportAll" xml:space="preserve"><value>Tümünü dışa aktar</value></data>
+  <data name="StopAll" xml:space="preserve"><value>Tümünü durdur</value></data>
+  <data name="StopAfterCurrent" xml:space="preserve"><value>Geçerli aktarımdan sonra durdur</value></data>
+  <data name="Completed" xml:space="preserve"><value>Dışa aktarma tamamlandı</value></data>
+  <data name="Failed" xml:space="preserve"><value>Dışa aktarma başarısız</value></data>
+  <data name="FailedTitle" xml:space="preserve"><value>Dışa aktarma başarısız oldu</value></data>
+  <data name="PercentAndRemaining" xml:space="preserve"><value>{0} · {1} kaldı</value></data>
+  <data name="Remaining" xml:space="preserve"><value>{0} kaldı</value></data>
+  <data name="Purpose_Vertical" xml:space="preserve"><value>Dikey</value></data>
+  <data name="Purpose_Audio" xml:space="preserve"><value>Yalnızca ses</value></data>
+  <data name="Purpose_Editing" xml:space="preserve"><value>Kurgu için</value></data>
+  <data name="Purpose_Mp4_Tip" xml:space="preserve"><value>Hemen her cihazda oynatılır.</value></data>
+  <data name="Purpose_YouTube_Tip" xml:space="preserve"><value>YouTube'un önerdiği ayarlarla dışa aktarır.</value></data>
+  <data name="Purpose_X_Tip" xml:space="preserve"><value>X'in önerdiği ayarlarla dışa aktarır. Sınır 2:20'dir.</value></data>
+  <data name="Purpose_Vertical_Tip" xml:space="preserve"><value>TikTok, Reels ve Shorts için.</value></data>
+  <data name="Purpose_Discord_Tip" xml:space="preserve"><value>Dosya boyutunu sınırın içinde tutar.</value></data>
+  <data name="Purpose_Audio_Tip" xml:space="preserve"><value>Sesi görüntü olmadan dışa aktarır.</value></data>
+  <data name="Purpose_Gif_Tip" xml:space="preserve"><value>Döngü halinde oynayan sessiz görüntü.</value></data>
+  <data name="Purpose_Editing_Tip" xml:space="preserve"><value>Diğer kurgu yazılımları için az kayıplı ProRes.</value></data>
+  <data name="FileName" xml:space="preserve"><value>Dosya adı</value></data>
+  <data name="Folder" xml:space="preserve"><value>Kayıt yeri</value></data>
+  <data name="FrameSize" xml:space="preserve"><value>Kare boyutu</value></data>
+  <data name="CustomSize" xml:space="preserve"><value>Özel boyut</value></data>
+  <data name="Quality" xml:space="preserve"><value>Kalite</value></data>
+  <data name="AspectRatio" xml:space="preserve"><value>En boy oranı</value></data>
+  <data name="SizeAdjustment" xml:space="preserve"><value>Sığdırma</value></data>
+  <data name="SizeLimit" xml:space="preserve"><value>Boyut sınırı</value></data>
+  <data name="CustomSizeLimit" xml:space="preserve"><value>Özel sınır</value></data>
+  <data name="Format" xml:space="preserve"><value>Biçim</value></data>
+  <data name="AudioQuality" xml:space="preserve"><value>Ses kalitesi</value></data>
+  <data name="FrameRate" xml:space="preserve"><value>Kare hızı</value></data>
+  <data name="Custom" xml:space="preserve"><value>Özel</value></data>
+  <data name="Low" xml:space="preserve"><value>Düşük</value></data>
+  <data name="Standard" xml:space="preserve"><value>Standart</value></data>
+  <data name="High" xml:space="preserve"><value>Yüksek</value></data>
+  <data name="Highest" xml:space="preserve"><value>En yüksek</value></data>
+  <data name="Crop" xml:space="preserve"><value>Kırp</value></data>
+  <data name="ShowAll" xml:space="preserve"><value>Tümünü göster</value></data>
+  <data name="Small" xml:space="preserve"><value>Küçük</value></data>
+  <data name="Medium" xml:space="preserve"><value>Orta</value></data>
+  <data name="Large" xml:space="preserve"><value>Büyük</value></data>
+  <data name="Size_Same_Tip" xml:space="preserve"><value>{0}. Sahneyle aynı.</value></data>
+  <data name="Size_Larger_Tip" xml:space="preserve"><value>{0}. Sahneden büyük.</value></data>
+  <data name="Size_Smaller_Tip" xml:space="preserve"><value>{0}. Sahneden küçük.</value></data>
+  <data name="Quality_Low_Tip" xml:space="preserve"><value>Kontrol veya gönderim için küçük dosya.</value></data>
+  <data name="Quality_Standard_Tip" xml:space="preserve"><value>Yayımlama ve saklama için.</value></data>
+  <data name="Quality_High_Tip" xml:space="preserve"><value>Çok hareketli sahnelerde kaliteyi korur.</value></data>
+  <data name="Quality_Highest_Tip" xml:space="preserve"><value>Neredeyse kayıpsız. Dosya büyük olur.</value></data>
+  <data name="Crop_Tip" xml:space="preserve"><value>İki yanı kırpar.</value></data>
+  <data name="ShowAll_Tip" xml:space="preserve"><value>Kalan alanı bulanık görüntüyle doldurur.</value></data>
+  <data name="SizeLimit_Tip" xml:space="preserve"><value>Bit hızı, dosya sınırı aşmayacak şekilde hesaplanır.</value></data>
+  <data name="FrameRate_Same_Tip" xml:space="preserve"><value>Sahneyle aynı.</value></data>
+  <data name="Details" xml:space="preserve"><value>Ayrıntılar</value></data>
+  <data name="Video" xml:space="preserve"><value>Video</value></data>
+  <data name="Audio" xml:space="preserve"><value>Ses</value></data>
+  <data name="Other" xml:space="preserve"><value>Diğer</value></data>
+  <data name="Encoder" xml:space="preserve"><value>Kodlayıcı</value></data>
+  <data name="Supersampling" xml:space="preserve"><value>Süper örnekleme</value></data>
+  <data name="Reset" xml:space="preserve"><value>Sıfırla</value></data>
+  <data name="EstimatedTime" xml:space="preserve"><value>Tahmini süre  {0}</value></data>
+  <data name="About" xml:space="preserve"><value>yaklaşık {0}</value></data>
+  <data name="AtMost" xml:space="preserve"><value>en fazla {0}</value></data>
+  <data name="Seconds" xml:space="preserve"><value>{0} sn</value></data>
+  <data name="Minutes" xml:space="preserve"><value>{0} dk</value></data>
+  <data name="MinutesAndSeconds" xml:space="preserve"><value>{0} dk {1} sn</value></data>
+  <data name="MissingMedia" xml:space="preserve"><value>Dışa aktarma başlatılamıyor. Eksik medya: {0}.</value></data>
+  <data name="Relink" xml:space="preserve"><value>Yeniden bağla</value></data>
+  <data name="EmptyEnd" xml:space="preserve"><value>Aralığın son {0} bölümü boş.</value></data>
+  <data name="ExcludeFromRange" xml:space="preserve"><value>Aralıktan çıkar</value></data>
+  <data name="SameName" xml:space="preserve"><value>Bu adda bir dosya var. Dışa aktarma onun yerini alacak.</value></data>
+  <data name="SameNameInQueue" xml:space="preserve"><value>Kuyrukta bu adda bir dışa aktarma var. Bu, onun yerini alacak.</value></data>
+  <data name="AddNumber" xml:space="preserve"><value>Numara ekle</value></data>
+  <data name="NeedsFFmpeg" xml:space="preserve"><value>Bu dışa aktarma için FFmpeg gerekir.</value></data>
+  <data name="Install" xml:space="preserve"><value>Kur</value></data>
+  <data name="Installing" xml:space="preserve"><value>Kuruluyor…</value></data>
+  <data name="TooLongForX" xml:space="preserve"><value>X en fazla 2:20 uzunluğunda video kabul eder.</value></data>
+  <data name="LowQualityForLength" xml:space="preserve"><value>{0} uzunlukta görüntü kalitesi çok düşer.</value></data>
+  <data name="LongGif" xml:space="preserve"><value>GIF uzadıkça dosya boyutu büyür.</value></data>
+  <data name="ShortenTo" xml:space="preserve"><value>{0} olarak kısalt</value></data>
+  <data name="FileNameInvalid" xml:space="preserve"><value>Bir dosya adı girin.</value></data>
+  <data name="SceneEmpty" xml:space="preserve"><value>Sahnede öğe yok.</value></data>
+  <data name="Waiting" xml:space="preserve"><value>Bekliyor</value></data>
+  <data name="Stopped" xml:space="preserve"><value>Durduruldu</value></data>
+  <data name="Finishing" xml:space="preserve"><value>Tamamlanıyor…</value></data>
+  <data name="History" xml:space="preserve"><value>Geçmiş</value></data>
+  <data name="RemoveFromQueue" xml:space="preserve"><value>Kuyruktan kaldır</value></data>
+  <data name="Stop" xml:space="preserve"><value>Durdur</value></data>
+  <data name="EditSettings" xml:space="preserve"><value>Ayarları düzenle</value></data>
+  <data name="ExportAgain" xml:space="preserve"><value>Yeniden dışa aktar</value></data>
+  <data name="Retry" xml:space="preserve"><value>Yeniden dene</value></data>
+  <data name="EmptyQueue" xml:space="preserve"><value>Kuyruğa eklediğiniz dışa aktarmalar burada görünür.</value></data>
+  <data name="Today" xml:space="preserve"><value>Bugün {0}</value></data>
+  <data name="Yesterday" xml:space="preserve"><value>Dün {0}</value></data>
+  <data name="OpenFolder" xml:space="preserve"><value>Klasörü aç</value></data>
+  <data name="CopyFile" xml:space="preserve"><value>Dosyayı kopyala</value></data>
+  <data name="OtherFormat" xml:space="preserve"><value>Başka biçimde dışa aktar</value></data>
+  <data name="ShowQueue" xml:space="preserve"><value>Kuyruğu göster</value></data>
+  <data name="ChangeFolder" xml:space="preserve"><value>Klasörü değiştir</value></data>
+  <data name="Play" xml:space="preserve"><value>Oynat</value></data>
+  <data name="Preset" xml:space="preserve"><value>Ön ayar</value></data>
+  <data name="NoPreset" xml:space="preserve"><value>Yok</value></data>
+  <data name="SaveAsPreset" xml:space="preserve"><value>Ön ayar olarak kaydet</value></data>
+  <data name="Stereo" xml:space="preserve"><value>Stereo</value></data>
+  <data name="Mono" xml:space="preserve"><value>Mono</value></data>
+  <data name="Channels" xml:space="preserve"><value>{0} kanal</value></data>
+  <data name="Colors256" xml:space="preserve"><value>256 renk</value></data>
+  <data name="SameAsScene" xml:space="preserve">
+    <value>Sahneyle aynı</value>
+  </data>
+  <data name="KeyframeInterval" xml:space="preserve">
+    <value>Anahtar kare aralığı</value>
+  </data>
+  <data name="Bitrate" xml:space="preserve">
+    <value>Bit hızı</value>
+  </data>
+  <data name="SampleRate" xml:space="preserve">
+    <value>Örnekleme hızı</value>
+  </data>
+  <data name="AudioChannels" xml:space="preserve">
+    <value>Kanallar</value>
+  </data>
+  <data name="FrameUnit" xml:space="preserve">
+    <value>kare</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>Otomatik</value>
+  </data>
+  <data name="Surround" xml:space="preserve">
+    <value>{0} surround</value>
+  </data>
+  <data name="Failure_Denied" xml:space="preserve">
+    <value>Beutl'un bu klasöre yazma izni yok.</value>
+  </data>
+  <data name="Failure_NoFolder" xml:space="preserve">
+    <value>Klasör yok.</value>
+  </data>
+  <data name="Failure_DiskFull" xml:space="preserve">
+    <value>Dosya için yeterli boş alan yok.</value>
+  </data>
+  <data name="ShowDetails" xml:space="preserve">
+    <value>Ayrıntıları göster</value>
+  </data>
+  <data name="HideDetails" xml:space="preserve">
+    <value>Ayrıntıları gizle</value>
+  </data>
+  <data name="ExportAllAgain" xml:space="preserve">
+    <value>Tümünü tekrar dışa aktar</value>
+  </data>
+  <data name="WaitingAbout" xml:space="preserve">
+    <value>Bekliyor · {0}</value>
+  </data>
+  <data name="Color" xml:space="preserve">
+    <value>Renk</value>
+  </data>
+  <data name="CustomColor" xml:space="preserve">
+    <value>Özel renk</value>
+  </data>
+  <data name="PresetName" xml:space="preserve">
+    <value>Ön ayar adı</value>
+  </data>
+  <data name="SavePreset" xml:space="preserve">
+    <value>Kaydet</value>
+  </data>
+  <data name="DeletePreset" xml:space="preserve">
+    <value>Ön ayarı sil</value>
+  </data>
+  <data name="More" xml:space="preserve">
+    <value>Diğer işlemler</value>
+  </data>
+  <data name="Background" xml:space="preserve">
+    <value>Arka plan</value>
+  </data>
+  <data name="Opaque" xml:space="preserve">
+    <value>Opak</value>
+  </data>
+  <data name="Transparent" xml:space="preserve">
+    <value>Saydam</value>
+  </data>
+  <data name="Opaque_Tip" xml:space="preserve">
+    <value>Boş alanlar siyah olur.</value>
+  </data>
+  <data name="Transparent_Tip" xml:space="preserve">
+    <value>Boş alanlar saydam kalır. Dosya daha büyük olur.</value>
+  </data>
+  <data name="Failure_AboveLimit" xml:space="preserve">
+    <value>Dosya {0} sınırına sığmıyor. Aralığı kısaltın.</value>
+  </data>
+  <data name="NoEncoder" xml:space="preserve">
+    <value>Hiçbir kodlayıcı bu biçimi yazamıyor.</value>
+  </data>
+  <data name="NotEnoughSpace" xml:space="preserve">
+    <value>Dosya için yeterli boş alan olmayabilir. Dosya yaklaşık {0} yer kaplar, boş alan: {1}.</value>
+  </data>
+  <data name="Others" xml:space="preserve">
+    <value>Diğer dışa aktarmalar</value>
+  </data>
+  <data name="Command" xml:space="preserve">
+    <value>Dışa aktar…</value>
+  </data>
+  <data name="Command_Description" xml:space="preserve">
+    <value>Sahneyi dışa aktarma panelini açar.</value>
+  </data>
+  <data name="Separator" xml:space="preserve">
+    <value>·</value>
+  </data>
+  <data name="Queue_Unreadable" xml:space="preserve">
+    <value>"{0}" konumundaki dışa aktarma kuyruğu okunamadı. Dosya düzeltilip sahne yeniden açılana veya kuyruğu sıfırlayana kadar kuyruktaki değişiklikler kaydedilmez. Sıfırlama, dosyayı bir kopya olarak saklar.</value>
+  </data>
+  <data name="Queue_Reset" xml:space="preserve">
+    <value>Dışa aktarma kuyruğu sıfırlandı. Okunamayan dosya "{0}" olarak saklandı.</value>
+  </data>
+  <data name="Queue_ResetFailed" xml:space="preserve">
+    <value>"{0}" sıfırlanamadı: {1}</value>
+  </data>
+</root>
