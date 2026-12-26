@@ -62,10 +62,11 @@ internal sealed class GroupLayout
             bool isEmpty = members[element].Count == 0 && !span.Group.HasContentOfItsOwn;
             long rows = span.LastLayer - span.Layer;
             if (rows == 0 && isEmpty && !scene.ElementIndex.Intersects(span.Layer + 1, span.Range, drag?.Elements)) rows = 1;
+            // An empty group shows one row in any case.
+            bool hasSpareRows = drag is null && span.Group.CanResize && !span.Group.Fits(members[element]) && !(isEmpty && rows == 1);
             boxes[element] = new GroupBoxLayout(
                 span.Layer, (int)Math.Min(rows, int.MaxValue), (int)(span.Group.GetContentEnd(members[element]) - span.Group.Layer),
-                CountContent(element, members), isEmpty,
-                drag is null && span.Group.CanResize && !span.Group.Fits(members[element]));
+                CountContent(element, members), isEmpty, hasSpareRows);
         }
 
         return new GroupLayout(boxes, GetTimeOutside(spans, members, drag));
