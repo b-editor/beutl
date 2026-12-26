@@ -9,10 +9,9 @@ namespace Beutl.Editor.Services;
 /// <param name="Layer">The row of the group itself.</param>
 /// <param name="Rows">The rows its box covers below it. An empty group shows one to drop on, where that is free.</param>
 /// <param name="ContentRows">The rows from the group to the last one with something in it.</param>
-/// <param name="Count">The elements in it, down through the groups in it, which do not count themselves.</param>
 /// <param name="IsEmpty">Whether nothing at all is in it.</param>
 /// <param name="HasSpareRows">Whether rows are left below its content that it can do without.</param>
-internal readonly record struct GroupBoxLayout(int Layer, int Rows, int ContentRows, int Count, bool IsEmpty, bool HasSpareRows)
+internal readonly record struct GroupBoxLayout(int Layer, int Rows, int ContentRows, bool IsEmpty, bool HasSpareRows)
 {
     /// <summary>Whether the group has a row to drop on, instead of content.</summary>
     public bool ShowsDropRow => IsEmpty && Rows > 0;
@@ -56,7 +55,7 @@ internal sealed class GroupLayout
             bool hasSpareRows = drag is null && span.Group.CanResize && !span.Group.Fits(members[element]) && !(isEmpty && rows == 1);
             boxes[element] = new GroupBoxLayout(
                 span.Layer, (int)Math.Min(rows, int.MaxValue), (int)(span.Group.GetContentEnd(members[element]) - span.Group.Layer),
-                CountContent(element, members), isEmpty, hasSpareRows);
+                isEmpty, hasSpareRows);
         }
 
         return new GroupLayout(boxes, GetTimeOutside(spans, members, drag));
@@ -79,24 +78,6 @@ internal sealed class GroupLayout
         }
 
         return members;
-    }
-
-    private static int CountContent(Element group, Dictionary<Element, List<Element>> members)
-    {
-        var counted = new HashSet<Element>();
-        var open = new Queue<Element>([group]);
-        int count = 0;
-        while (open.TryDequeue(out Element? element))
-        {
-            foreach (Element member in members[element])
-            {
-                if (!counted.Add(member)) continue;
-                if (members.ContainsKey(member)) open.Enqueue(member);
-                else count++;
-            }
-        }
-
-        return count;
     }
 
     // What the element brings itself: objects ahead of its portal, or in the object that works on the content.

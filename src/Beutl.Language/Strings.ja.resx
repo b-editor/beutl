@@ -1140,12 +1140,6 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>要素のリンクを解除</value>
   </data>
-  <data name="Group_Count" xml:space="preserve">
-    <value>{0}個</value>
-  </data>
-  <data name="Group_Empty" xml:space="preserve">
-    <value>要素なし</value>
-  </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>要素をここにドラッグ</value>
   </data>

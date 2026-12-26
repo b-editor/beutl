@@ -82,7 +82,7 @@ public sealed class TimelineGroupTests
     }
 
     [AvaloniaTest]
-    public async Task The_box_covers_the_rows_of_the_group_and_its_bar_says_how_much_is_in_it()
+    public async Task The_box_covers_the_rows_of_the_group()
     {
         using TimelineTestHost host = await CreateAsync();
         ElementView bar = View(host, "group");
@@ -93,10 +93,8 @@ public sealed class TimelineGroupTests
             Assert.That(box.Margin.Top, Is.EqualTo(RowHeight));
             Assert.That(box.Height, Is.EqualTo(3 * RowHeight), "the bar's own row and the two below it");
             Assert.That(box.Width, Is.EqualTo(MediaTime.FromSeconds(3).TimeToPixel(1)));
-            Assert.That(Part<TextBlock>(bar, "groupCount").Text, Is.EqualTo(string.Format(Strings.Group_Count, 2)));
-            Assert.That(Part<Control>(bar, "groupCount").IsVisible, Is.True);
+            Assert.That(Part<TextBlock>(bar, "textBlock").FontWeight, Is.EqualTo(Part<TextBlock>(View(host, "first"), "textBlock").FontWeight));
             Assert.That(Part<Control>(bar, "groupIcon").IsVisible, Is.False, "a group of pictures needs no icon");
-            Assert.That(Part<Control>(View(host, "first"), "groupCount").IsVisible, Is.False);
             Assert.That(host.Model.LayerHeaders.Take(6).Select(header => header.IsInGroup.Value),
                 Is.EqualTo(new[] { false, false, true, true, false, false }));
         });
@@ -105,7 +103,6 @@ public sealed class TimelineGroupTests
         Find(host, "group").Objects.OfType<PortalObject>().Single().Count.Value = 1;
         HeadlessTestHelpers.Render(4);
         Assert.That(box.Height, Is.EqualTo(2 * RowHeight));
-        Assert.That(Part<TextBlock>(bar, "groupCount").Text, Is.EqualTo(string.Format(Strings.Group_Count, 1)));
         Assert.That(host.Model.LayerHeaders[3].IsInGroup.Value, Is.False);
     }
 
@@ -122,7 +119,6 @@ public sealed class TimelineGroupTests
             Assert.That(Hint(host), Is.EqualTo(string.Format(Strings.Group_PutInto, "group")));
             Assert.That(Box(host).Height, Is.EqualTo(4 * RowHeight), "the box makes room at once");
             Assert.That(RowsOf(host), Is.EqualTo(2), "but nothing is written before the release");
-            Assert.That(Part<TextBlock>(View(host, "group"), "groupCount").Text, Is.EqualTo(string.Format(Strings.Group_Count, 3)));
         });
         HeadlessCapture.SaveIfRequested(host.Window, nameof(TimelineGroupTests), "drag-in");
 
@@ -224,7 +220,6 @@ public sealed class TimelineGroupTests
             Assert.That(Box(host).Height, Is.EqualTo(2 * RowHeight));
             Assert.That(Box(host).Children.OfType<Rectangle>().Single().StrokeDashArray, Is.Not.Null);
             Assert.That(ShowsMessage(), Is.True);
-            Assert.That(Part<TextBlock>(View(host, "group"), "groupCount").Text, Is.EqualTo(Strings.Group_Empty));
             Assert.That(Part<Control>(View(host, "group"), "flowInputWarningIcon").IsVisible, Is.False, "the box says what to do");
         });
 
