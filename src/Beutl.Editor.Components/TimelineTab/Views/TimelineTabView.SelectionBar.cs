@@ -11,7 +11,8 @@ public sealed partial class TimelineTabView
 
     private Point? _pointerPressedAt;
 
-    // Tells the view model while the pointer drags something: elements, their edges, or a rectangle that selects elements.
+    // Tells the view model while the pointer drags something: elements, their edges, a rectangle that selects elements,
+    // or what comes from another tab or program.
     private void TrackPointerDrag()
     {
         TimelinePanel.AddHandler(PointerPressedEvent, (_, e) => _pointerPressedAt = e.GetPosition(this), RoutingStrategies.Tunnel, true);
@@ -24,6 +25,17 @@ public sealed partial class TimelineTabView
                 viewModel.IsPointerDragging.Value = true;
         }, RoutingStrategies.Tunnel, true);
         TimelinePanel.AddHandler(PointerReleasedEvent, (_, _) => EndPointerDrag(), RoutingStrategies.Tunnel, true);
+        TimelinePanel.AddHandler(PointerCaptureLostEvent, (_, _) => EndPointerDrag(), RoutingStrategies.Direct, true);
+
+        TimelinePanel.AddHandler(DragDrop.DragEnterEvent, OnDraggedOver, handledEventsToo: true);
+        TimelinePanel.AddHandler(DragDrop.DragOverEvent, OnDraggedOver, handledEventsToo: true);
+        TimelinePanel.AddHandler(DragDrop.DragLeaveEvent, (_, _) => EndPointerDrag(), handledEventsToo: true);
+        TimelinePanel.AddHandler(DragDrop.DropEvent, (_, _) => EndPointerDrag(), handledEventsToo: true);
+    }
+
+    private void OnDraggedOver(object? sender, DragEventArgs e)
+    {
+        if (ViewModel is { } viewModel) viewModel.IsPointerDragging.Value = true;
     }
 
     private void EndPointerDrag()
