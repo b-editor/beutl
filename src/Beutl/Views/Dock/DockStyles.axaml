@@ -13,7 +13,8 @@
     <Styles.Resources>
         <!--
             Dock's tab menu (ToolTabStripItem.axaml in Dock.Avalonia.Themes.Fluent) with "Pin Tab" on top for
-            tools that can be pinned to their target. "Dock as Document" is left out: no Beutl dockable allows it.
+            tools that can be pinned to their target. "Dock as Document" is left out: no Beutl dockable allows it. In a
+            floating window "Dock" puts the tab back into the dock, and "Float" is there where it gives another window.
         -->
         <ContextMenu x:Key="ToolTabStripItemContextMenu"
                      x:CompileBindings="True"
@@ -39,6 +40,10 @@
                             <Binding FallbackValue="{x:True}" Path="((core:IDock)Owner).CanCloseLastDockable" />
                             <Binding FallbackValue="0" Path="((core:IDock)Owner).VisibleDockables.Count" />
                         </MultiBinding>
+                        <MultiBinding Converter="{x:Static local:FloatingTabConverters.CanFloatAway}">
+                            <Binding FallbackValue="{x:False}" Path="$parent[HostWindow].ToolChromeControlsWholeWindow" />
+                            <Binding FallbackValue="0" Path="((core:IDock)Owner).VisibleDockables.Count" />
+                        </MultiBinding>
                     </MultiBinding>
                 </MenuItem.IsVisible>
             </MenuItem>
@@ -57,19 +62,29 @@
                             <Binding FallbackValue="{x:True}" Path="((core:IDock)Owner).CanCloseLastDockable" />
                             <Binding FallbackValue="0" Path="((core:IDock)Owner).VisibleDockables.Count" />
                         </MultiBinding>
+                        <Binding Converter="{x:Static BoolConverters.Not}"
+                                 FallbackValue="{x:True}"
+                                 Path="$parent[HostWindow].ToolChromeControlsWholeWindow" />
                     </MultiBinding>
                 </MenuItem.IsVisible>
             </MenuItem>
+            <MenuItem Command="{Binding Owner.((dockVm:BeutlDockFactory)Factory).DockBack}"
+                      CommandParameter="{Binding}"
+                      Header="{DynamicResource ToolTabStripItemDockString}"
+                      IsVisible="{Binding $parent[HostWindow], Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
             <MenuItem Command="{Binding Owner.Factory.PinDockable}"
                       CommandParameter="{Binding}"
                       Header="{DynamicResource ToolTabStripItemDockString}"
                       IsEnabled="{Binding OriginalOwner, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
                 <MenuItem.IsVisible>
-                    <MultiBinding Converter="{x:Static converters:DockCapabilityConverters.CanPinMultiConverter}">
-                        <Binding />
-                        <Binding Path="CanPin" />
-                        <Binding Path="DockCapabilityOverrides.CanPin" />
-                        <Binding Path="((core:IDock)Owner).DockCapabilityPolicy.CanPin" />
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <MultiBinding Converter="{x:Static converters:DockCapabilityConverters.CanPinMultiConverter}">
+                            <Binding />
+                            <Binding Path="CanPin" />
+                            <Binding Path="DockCapabilityOverrides.CanPin" />
+                            <Binding Path="((core:IDock)Owner).DockCapabilityPolicy.CanPin" />
+                        </MultiBinding>
+                        <Binding Converter="{x:Static ObjectConverters.IsNull}" Path="$parent[HostWindow]" />
                     </MultiBinding>
                 </MenuItem.IsVisible>
             </MenuItem>
@@ -357,9 +372,9 @@
         </ControlTheme>
 
         <!--
-            What the pointer carries along: the name of the tab, and beside it that it would float where it is now. Where it
-            would dock is what the highlight shows. Dock keeps the size that this has at first for the window around it, so
-            the second column takes its room all the time and only the surface grows.
+            What the pointer carries along: the name of the tab, and beside it that it would float where it is now, or the key
+            that floats it there as well (see TabDrag). Where it would dock is what the highlight shows. Dock keeps the size
+            that this has at first for the window around it, so the two texts take the room of the longer one.
         -->
         <ControlTheme x:Key="{x:Type DragPreviewControl}" TargetType="DragPreviewControl">
             <Setter Property="ContentTemplate">
@@ -378,6 +393,7 @@
                           TextElement.FontSize="{DynamicResource DockFontSizeNormal}"
                           TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}">
                         <Border x:Name="PART_Surface"
+                                Grid.ColumnSpan="2"
                                 Background="{DynamicResource FlyoutPresenterBackground}"
                                 BorderBrush="{DynamicResource DockBorderStrongBrush}"
                                 BorderThickness="1"
@@ -386,30 +402,44 @@
                                           VerticalAlignment="Center"
                                           Content="{TemplateBinding DataContext}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}" />
-                        <StackPanel x:Name="PART_Float"
-                                    Grid.Column="1"
+                        <StackPanel Grid.Column="1"
                                     Margin="0,0,12,0"
-                                    Opacity="0"
                                     Orientation="Horizontal"
                                     Spacing="12">
                             <Rectangle Width="1"
                                        Height="14"
                                        Fill="{DynamicResource DockBorderStrongBrush}" />
-                            <TextBlock VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                       Text="{DynamicResource DragPreviewControlFloatString}" />
+                            <Panel VerticalAlignment="Center">
+                                <TextBlock x:Name="PART_Float"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                           Opacity="0"
+                                           Text="{DynamicResource DragPreviewControlFloatString}" />
+                                <TextBlock x:Name="PART_FloatKey"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Text="{x:Static lang:DockStrings.DragPreviewControlFloatKeyString}" />
+                            </Panel>
                         </StackPanel>
                     </Grid>
                 </ControlTemplate>
             </Setter>
 
-            <Style Selector="^[Status=Float] /template/ Border#PART_Surface">
-                <Setter Property="Grid.ColumnSpan" Value="2" />
-            </Style>
-            <Style Selector="^[Status=Float] /template/ StackPanel#PART_Float">
+            <Style Selector="^[Status=Float] /template/ TextBlock#PART_Float">
                 <Setter Property="Opacity" Value="1" />
             </Style>
+            <Style Selector="^[Status=Float] /template/ TextBlock#PART_FloatKey">
+                <Setter Property="Opacity" Value="0" />
+            </Style>
         </ControlTheme>
+
+        <!--  Dock's template for the window of a tool (HostWindow.axaml), with the buttons of the window over the row of the tabs.  -->
+        <DataTemplate x:Key="FloatingWindowContentTemplate" DataType="dmc:IRootDock">
+            <Panel Margin="{Binding $parent[HostWindow].OffScreenMargin}">
+                <OverlayHost VisualTreeLifecycleBehavior.IsEnabled="True">
+                    <DockControl Layout="{Binding}" />
+                </OverlayHost>
+                <local:FloatingWindowButtons HorizontalAlignment="Right" VerticalAlignment="Top" />
+            </Panel>
+        </DataTemplate>
 
         <!--  Dock's template (RootDockControl.axaml), with edge strips that open for the first tool that hides there.  -->
         <ControlTheme x:Key="{x:Type RootDockControl}"
@@ -770,10 +800,14 @@
         <Setter Property="RenderTransform" Value="scaleY(2)" />
     </Style>
 
+    <!--  It stays over the main window, which owns it, but not over other applications and dialogs.  -->
     <Style Selector="HostWindow">
         <Setter Property="WindowDecorations" Value="BorderOnly" />
+        <Setter Property="ExtendClientAreaToDecorationsHint" Value="True" />
+        <Setter Property="MinWidth" Value="240" />
+        <Setter Property="MinHeight" Value="120" />
+        <Setter Property="ContentTemplate" Value="{StaticResource FloatingWindowContentTemplate}" />
         <Setter Property="Background" Value="{DynamicResource DockSurfaceWorkbenchBrush}" />
-        <Setter Property="Topmost" Value="True" />
         <!--
             Dock's theme gives the window its tab strip's text (DockFontSizeNormal in DockTabForegroundBrush, with
             no font family), so a floated tool's labels shrank and dimmed. Give it the main window's text, as
@@ -783,11 +817,13 @@
         <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
     </Style>
+    <!--  Dock's theme sets both again for this state.  -->
     <Style Selector="HostWindow:toolwindow">
+        <Setter Property="ContentTemplate" Value="{StaticResource FloatingWindowContentTemplate}" />
         <Setter Property="Background" Value="{DynamicResource DockSurfaceWorkbenchBrush}" />
     </Style>
     <!--
-        Force the ToolChrome grip bar hidden on docked (non-floating) tools.
+        Force the ToolChrome grip bar hidden, in floating windows too: the tabs are their title bar.
         The default Dock Fluent theme re-shows the grip on :pointerover when
         GripMode=AutoHide, and some transitions can leak into GripMode=Hidden
         state, so we override it explicitly.
@@ -802,7 +838,7 @@
 
         <Style Selector="^ /template/ Button#PART_MenuButton,
                          ^ /template/ Button#PART_PinButton,
-                         ^ /template/ Button#PART_MaximumRestoreButton,
+                         ^ /template/ Button#PART_MaximizeRestoreButton,
                          ^ /template/ Button#PART_CloseButton">
             <Setter Property="IsHitTestVisible" Value="False" />
             <Setter Property="Opacity" Value="0" />
@@ -820,26 +856,9 @@
             <Setter Property="IsVisible" Value="False" />
         </Style>
     </Style>
-    <!--  In floating windows, DO show the grip so users can drag/move the window.  -->
-    <Style Selector="HostWindow ToolChromeControl">
-        <Style Selector="^ /template/ Border#PART_Border">
-            <Setter Property="Margin" Value="0" />
-            <Setter Property="Opacity" Value="1" />
-            <Setter Property="IsVisible" Value="True" />
-            <Setter Property="ZIndex" Value="0" />
-            <!--  The grip's title inherited Dock's tab color from the window; keep it dim while the tool is inactive.  -->
-            <Setter Property="(TextElement.Foreground)" Value="{DynamicResource DockTabForegroundBrush}" />
-        </Style>
-        <Style Selector="^ /template/ Button#PART_MenuButton,
-                         ^ /template/ Button#PART_PinButton,
-                         ^ /template/ Button#PART_MaximumRestoreButton,
-                         ^ /template/ Button#PART_CloseButton">
-            <Setter Property="IsHitTestVisible" Value="True" />
-            <Setter Property="Opacity" Value="1" />
-        </Style>
-        <Style Selector="^:pointerover /template/ Border#PART_Border">
-            <Setter Property="IsVisible" Value="True" />
-        </Style>
+    <!--  A press on the free part of the tab row moves a floating window, and Dock must not take it for a drag of the pane.  -->
+    <Style Selector="ToolChromeControl:floating /template/ Grid#PART_Grip">
+        <Setter Property="(DockProperties.IsDragArea)" Value="False" />
     </Style>
 
     <Style Selector="ContentPresenter.toolTabIcon">

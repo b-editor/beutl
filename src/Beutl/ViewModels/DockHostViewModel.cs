@@ -315,9 +315,17 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         BuiltInDockLayout builtIn = _builtInLayout ?? BeutlDockFactory.DefaultLayoutFor(_editViewModel.Scene);
         var layout = Factory.CreateLayout(builtIn);
         Factory.InitLayout(layout);
-        Layout.Value = layout;
+        ShowLayout(layout);
         _builtInLayout = builtIn;
         _layoutInitialized = true;
+    }
+
+    // The floating windows of the layout before go with it, as its tools do.
+    private void ShowLayout(IRootDock layout)
+    {
+        IRootDock previous = Layout.Value;
+        Layout.Value = layout;
+        previous.ExitWindows.Execute(null);
     }
 
     /// <summary>
@@ -333,7 +341,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
 
         var root = Factory.CreateLayout(layout);
         Factory.InitLayout(root);
-        Layout.Value = root;
+        ShowLayout(root);
         _builtInLayout = layout;
         _layoutInitialized = true;
 
@@ -375,6 +383,9 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         {
             Factory.CloseDockable(dockable);
         }
+
+        // One with the preview is still open.
+        Layout.Value.ExitWindows.Execute(null);
     }
 
     public void WriteToJson(JsonObject json)
@@ -401,7 +412,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
                 {
                     Factory.SetRootDock(rootDock);
                     Factory.InitLayout(rootDock);
-                    Layout.Value = rootDock;
+                    ShowLayout(rootDock);
                     _builtInLayout = null;
                     _layoutInitialized = true;
                 }
@@ -556,7 +567,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
 
         Factory.SetRootDock(restored);
         Factory.InitLayout(restored);
-        Layout.Value = restored;
+        ShowLayout(restored);
         _builtInLayout = null;
         _layoutInitialized = true;
 

@@ -57,4 +57,7 @@
   <data name="DragPreviewControlFloatString" xml:space="preserve">
     <value>Float</value>
   </data>
+  <data name="DragPreviewControlFloatKeyString" xml:space="preserve">
+    <value>Ctrl to float</value>
+  </data>
 </root>

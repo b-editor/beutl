@@ -151,7 +151,7 @@
     <value>入力が必要</value>
   </data>
   <data name="ChooseOption" xml:space="preserve">
-    <value>選択肢を選ぶ</value>
+    <value>選択してください</value>
   </data>
   <data name="YourAnswer" xml:space="preserve">
     <value>回答を入力</value>
@@ -205,10 +205,10 @@
     <value>編集を残して再生成</value>
   </data>
   <data name="EditFromHereRevertingScene" xml:space="preserve">
-    <value>シーンもこの発言の前に戻して編集</value>
+    <value>シーンをこのメッセージの前に戻して編集</value>
   </data>
   <data name="EditFromHereKeepingScene" xml:space="preserve">
-    <value>シーンはそのままで編集</value>
+    <value>シーンを維持して編集</value>
   </data>
   <data name="TurnEditsToUndo" xml:space="preserve">
     <value>{0} ターン分、{1} 件の編集を元に戻します</value>
@@ -289,13 +289,13 @@
     <value>再生位置のフレームを確認して、構図を改善する案を提案してください。</value>
   </data>
   <data name="StarterSuggestCuts" xml:space="preserve">
-    <value>カット位置を探す</value>
+    <value>カット位置を提案</value>
   </data>
   <data name="StarterSuggestCutsPrompt" xml:space="preserve">
     <value>このシーンを確認して、テンポが良くなるカット位置を提案してください。</value>
   </data>
   <data name="StarterRefineTitle" xml:space="preserve">
-    <value>タイトルを整える</value>
+    <value>タイトルを調整</value>
   </data>
   <data name="StarterRefineTitlePrompt" xml:space="preserve">
     <value>冒頭のタイトルを確認して、配置とアニメーションの改善案を提案してください。</value>
@@ -457,13 +457,13 @@
     <value>修正メモ · {0}件</value>
   </data>
   <data name="RemoveAllReviewNotes" xml:space="preserve">
-    <value>すべて消す</value>
+    <value>すべて削除</value>
   </data>
   <data name="ReviewNotesPrompt" xml:space="preserve">
-    <value>メモの補足（なくても送れます）</value>
+    <value>メモの補足（任意）</value>
   </data>
   <data name="ReviewNotePlaceholder" xml:space="preserve">
-    <value>どう直しますか？</value>
+    <value>修正内容を入力</value>
   </data>
   <data name="AddReviewNote" xml:space="preserve">
     <value>メモを追加</value>
@@ -508,7 +508,7 @@
     <value>実行中に送ったメッセージ</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
-    <value>追加のメッセージをキューに入れる ({0})</value>
+    <value>メッセージをキューに追加 ({0})</value>
   </data>
   <data name="MentionScene" xml:space="preserve">
     <value>シーン</value>
@@ -732,7 +732,7 @@
     <value>CLAUDE.md に @AGENTS.md を追加する（このフォルダーでは、Claude Code は代わりに CLAUDE.md を読みます）</value>
   </data>
   <data name="DraftProjectInstructions" xml:space="preserve">
-    <value>エージェントに下書きを頼む</value>
+    <value>エージェントに下書きを依頼</value>
   </data>
   <data name="DraftProjectInstructionsPrompt" xml:space="preserve">
     <value>このプロジェクトの現状を調べて、エージェント向けの指示を AGENTS.md に書いてください。フォント、配色、タイトルの見た目と動き、文章のトーン、要素の名前の付け方、変えてはいけないものなどです。短くまとめ、プロジェクトから読み取れないことは書かないでください。</value>
@@ -858,7 +858,7 @@
     <value>1週間の上限</value>
   </data>
   <data name="UsageLimitUsed" xml:space="preserve">
-    <value>{0}の{1}を使いました</value>
+    <value>{0}の{1}を使用しました</value>
   </data>
   <data name="UsageLimitReached" xml:space="preserve">
     <value>{0}の{1}に達しました</value>
@@ -870,16 +870,16 @@
     <value>{0}にリセットされます（あと{1}）</value>
   </data>
   <data name="UsageLimitStopped" xml:space="preserve">
-    <value>前のメッセージは利用上限のため止まりました</value>
+    <value>利用上限に達したため、前のメッセージは中断されました</value>
   </data>
   <data name="UsageLimitChooseModel" xml:space="preserve">
-    <value>別のモデルを選ぶ</value>
+    <value>別のモデルを選択</value>
   </data>
   <data name="UsageLimitSendAt" xml:space="preserve">
-    <value>{0}に送る</value>
+    <value>{0}に送信</value>
   </data>
   <data name="UsageLimitSendAgain" xml:space="preserve">
-    <value>もう一度送る</value>
+    <value>再送信</value>
   </data>
   <data name="UsageLimitContinue" xml:space="preserve">
     <value>続きから進めてください。</value>
@@ -930,13 +930,13 @@
     <value>エージェントの実行環境をダウンロードできませんでした</value>
   </data>
   <data name="NodeRetry" xml:space="preserve">
-    <value>もう一度試す</value>
+    <value>再試行</value>
   </data>
   <data name="SendToAgent" xml:space="preserve">
-    <value>エージェントに送る</value>
+    <value>エージェントに送信</value>
   </data>
   <data name="SendFrameToAgent" xml:space="preserve">
-    <value>現在のフレームをエージェントに送る</value>
+    <value>現在のフレームをエージェントに送信</value>
   </data>
   <data name="MentionObject" xml:space="preserve">
     <value>オブジェクト</value>
