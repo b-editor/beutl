@@ -395,11 +395,13 @@ public class PreviewRenderDuringPlaybackTests
             var frameIndex = new KeyFrameAnimation<float>();
             frameIndex.KeyFrames.Add(new KeyFrame<float>
             {
-                KeyTime = { Value = T(0) }, Value = { Value = 0 }
+                KeyTime = { Value = T(0) },
+                Value = { Value = 0 }
             });
             frameIndex.KeyFrames.Add(new KeyFrame<float>
             {
-                KeyTime = { Value = T(FrameCount) }, Value = { Value = FrameCount }
+                KeyTime = { Value = T(FrameCount) },
+                Value = { Value = FrameCount }
             });
             drawable.FrameIndex.SetKeyFrameAnimation(frameIndex);
             drawable.FilterEffect.Value = new ColorGrading { Exposure = { Value = 2 } };
