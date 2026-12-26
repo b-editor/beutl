@@ -1145,12 +1145,6 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>Разорвать связь выбранных элементов</value>
   </data>
-  <data name="Group_Count" xml:space="preserve">
-    <value>{0} внутри</value>
-  </data>
-  <data name="Group_Empty" xml:space="preserve">
-    <value>Пусто</value>
-  </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>Перетащите элементы сюда</value>
   </data>

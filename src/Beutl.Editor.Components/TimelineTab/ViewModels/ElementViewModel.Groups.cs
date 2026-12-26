@@ -24,8 +24,6 @@ public sealed partial class ElementViewModel
 
     internal ReadOnlyReactivePropertySlim<bool> IsGroup { get; private set; } = null!;
 
-    internal ReadOnlyReactivePropertySlim<string?> GroupCountText { get; private set; } = null!;
-
     // The row that an empty group has to drop on says what to do in place of the mark. The tooltip has the details.
     internal ReadOnlyReactivePropertySlim<bool> ShowsFlowInputWarning { get; private set; } = null!;
 
@@ -100,8 +98,6 @@ public sealed partial class ElementViewModel
         IsDragged.DisposeWith(_disposables);
 
         IsGroup = Group.Select(group => group is not null).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        GroupCountText = Group.Select(group => group is { } box ? ElementKind.FormatCount(box.Count, box.IsEmpty) : null)
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         ShowsFlowInputWarning = _flowInputWarning.CombineLatest(Group,
                 (warning, group) => !string.IsNullOrEmpty(warning) && group is not { ShowsDropRow: true })
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);

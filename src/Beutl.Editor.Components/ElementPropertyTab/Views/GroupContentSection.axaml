@@ -63,13 +63,13 @@
                                         <SolidColorBrush Color="{Binding Color.Value}" />
                                     </Border.Background>
                                 </Border>
-                                <!--  One text, so that the end of the line is what a narrow panel cuts off.  -->
                                 <TextBlock Grid.Column="1"
                                            Margin="8,0"
                                            VerticalAlignment="Center"
                                            Classes.off="{Binding !IsEnabled.Value}"
                                            TextTrimming="CharacterEllipsis"
-                                           TextWrapping="NoWrap"><Run Text="{Binding Name.Value, Mode=OneWay}" /><Run Text="{x:Static local:ElementHeadView.Gap}" /><Run FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding CountText.Value, Mode=OneWay}" /></TextBlock>
+                                           TextWrapping="NoWrap"
+                                           Text="{Binding Name.Value}" />
                                 <!--  Below the button of the title.  -->
                                 <ToggleButton Grid.Column="2"
                                               Padding="0"
