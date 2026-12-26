@@ -191,6 +191,31 @@ public sealed partial class PixelSortEffect : FilterEffect
             }
         }
 
+        // Returns the first position at or after `from` whose pixel is sortable (or an anchor), or lineLen when there is
+        // none. The workgroup checks WG_SIZE pixels at a time, so a search ends at the tile that holds the match.
+        int findInImage(int from, int lineLen, int lineIdx, bool sortable) {
+            int tid = int(gl_LocalInvocationID.x);
+            if (tid == 0) {
+                s_segBound = lineLen;
+            }
+            barrier();
+            int bound = lineLen;
+            for (int tile = from; tile < lineLen && bound == lineLen; tile += WG_SIZE) {
+                int pos = tile + tid;
+                if (pos < lineLen) {
+                    ivec2 coord = (sortDir == 0) ? ivec2(pos, lineIdx) : ivec2(lineIdx, pos);
+                    if ((imageLoad(indexImage, coord).r != 0u) == sortable) {
+                        atomicMin(s_segBound, pos);
+                    }
+                }
+                barrier();
+                bound = s_segBound;
+                // The next tile or search writes s_segBound, which must wait until every invocation has read it.
+                barrier();
+            }
+            return bound;
+        }
+
         void main() {
             ivec2 size = textureSize(srcTexture, 0);
             int lineCount = (sortDir == 0) ? size.y : size.x;
@@ -292,36 +317,12 @@ public sealed partial class PixelSortEffect : FilterEffect
 
                 int cursor = 0;
                 while (cursor < lineLen) {
-                    if (tid == 0) {
-                        s_segBound = lineLen;
-                    }
-                    barrier();
-                    for (int pos = cursor + tid; pos < lineLen; pos += WG_SIZE) {
-                        ivec2 coord = (sortDir == 0) ? ivec2(pos, lineIdx) : ivec2(lineIdx, pos);
-                        if (imageLoad(indexImage, coord).r != 0u) {
-                            atomicMin(s_segBound, pos);
-                            break;
-                        }
-                    }
-                    barrier();
-                    int segStart = s_segBound;
+                    int segStart = findInImage(cursor, lineLen, lineIdx, true);
                     if (segStart >= lineLen) {
                         break;
                     }
 
-                    if (tid == 0) {
-                        s_segBound = lineLen;
-                    }
-                    barrier();
-                    for (int pos = segStart + 1 + tid; pos < lineLen; pos += WG_SIZE) {
-                        ivec2 coord = (sortDir == 0) ? ivec2(pos, lineIdx) : ivec2(lineIdx, pos);
-                        if (imageLoad(indexImage, coord).r == 0u) {
-                            atomicMin(s_segBound, pos);
-                            break;
-                        }
-                    }
-                    barrier();
-                    int segEnd = s_segBound;
+                    int segEnd = findInImage(segStart + 1, lineLen, lineIdx, false);
                     int segLen = segEnd - segStart;
 
                     if (segLen > 1) {

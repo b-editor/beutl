@@ -86,8 +86,10 @@ public sealed class PixelSortComputeTests
     }
 
     [TestCase(PixelSortDirection.Horizontal, true, 0f, 100f)]
+    [TestCase(PixelSortDirection.Horizontal, false, 0f, 100f)]
     [TestCase(PixelSortDirection.Horizontal, false, 20f, 80f)]
     [TestCase(PixelSortDirection.Vertical, true, 0f, 100f)]
+    [TestCase(PixelSortDirection.Vertical, false, 0f, 100f)]
     [TestCase(PixelSortDirection.Vertical, false, 20f, 80f)]
     public void UltraWideScanline_ExceedingSharedMemory_MatchesCpuReference(
         PixelSortDirection direction,
@@ -121,6 +123,51 @@ public sealed class PixelSortComputeTests
                 ascending,
                 thresholdMin / 100f,
                 thresholdMax / 100f);
+
+            Assert.That(actual, Is.EqualTo(expected));
+        });
+    }
+
+    [TestCase(PixelSortDirection.Horizontal, true)]
+    [TestCase(PixelSortDirection.Vertical, false)]
+    public void UltraWideScanline_WithThousandsOfTinySegments_MatchesCpuReference(PixelSortDirection direction, bool ascending)
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            const int lineLen = 4100;
+            const int lineCount = 2;
+            int width = direction == PixelSortDirection.Horizontal ? lineLen : lineCount;
+            int height = direction == PixelSortDirection.Horizontal ? lineCount : lineLen;
+
+            using RenderTarget source = RenderTarget.Create(width, height)
+                ?? throw new InvalidOperationException($"Could not create {width}x{height} RenderTarget.");
+            var pixels = new Half[width * height * 4];
+            for (int line = 0; line < lineCount; line++)
+            {
+                for (int pos = 0; pos < lineLen; pos++)
+                {
+                    int x = direction == PixelSortDirection.Horizontal ? pos : line;
+                    int y = direction == PixelSortDirection.Horizontal ? line : pos;
+                    int offset = ((y * width) + x) * 4;
+
+                    // Anchors leave sortable runs of one, one and three pixels, over and over.
+                    bool isAnchor = pos % 8 is 1 or 3 or 7;
+                    pixels[offset] = (Half)(isAnchor ? 0.05f : 0.3f + (0.4f * ((pos * 13 + line) % 29) / 28f));
+                    pixels[offset + 1] = (Half)((pos % 64) / 63f);
+                    pixels[offset + 2] = (Half)((pos / 64) / 64f);
+                    pixels[offset + 3] = Half.One;
+                }
+            }
+
+            source.Texture!.Upload(MemoryMarshal.AsBytes(pixels.AsSpan()));
+
+            using RenderTarget result = ApplyPixelSort(
+                source, PixelSortKey.Red, direction, ascending, thresholdMin: 20f, thresholdMax: 80f);
+
+            byte[] actual = result.Texture!.DownloadPixels();
+            byte[] expected = SortOnCpu(
+                source, PixelSortKey.Red, direction, ascending, thresholdMin: 0.20f, thresholdMax: 0.80f);
 
             Assert.That(actual, Is.EqualTo(expected));
         });
