@@ -129,6 +129,47 @@ public class FittedFrameProviderTests
         });
     }
 
+    // It is halved a few times on its way down.
+    [Test]
+    public void A_frame_much_larger_than_the_output_is_scaled_down_over_its_background()
+    {
+        byte[] white = [255, 255, 255, 255];
+        byte[] black = [0, 0, 0, 255];
+        using Bitmap frame = Paint(1280, 720, (x, _) => x < 640 ? white : black);
+
+        using Bitmap fitted = FittedFrameProvider.Fit(frame, new PixelSize(90, 160), FrameFitMode.BlurredBackground);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(new PixelSize(fitted.Width, fitted.Height), Is.EqualTo(new PixelSize(90, 160)));
+            Assert.That((Pixel(fitted, 5, 80)[0], Pixel(fitted, 84, 80)[0]), Is.EqualTo((255, 0)), "the frame");
+            Assert.That(Enumerable.Range(0, 90).Count(x => Pixel(fitted, x, 80)[0] is > 0 and < 255), Is.LessThan(4), "its edge is sharp");
+            Assert.That(Pixel(fitted, 0, 0)[0], Is.InRange(140, 190), "the background");
+        });
+    }
+
+    // As the frames of an export in HDR are.
+    [Test]
+    public void A_blurred_background_keeps_what_is_brighter_than_white()
+    {
+        Half[] color = [(Half)4, (Half)2, (Half)0.5f, (Half)1];
+        using var frame = new Bitmap(160, 90, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+        for (int y = 0; y < frame.Height; y++)
+        {
+            Span<Half> row = frame.GetRow<Half>(y);
+            for (int x = 0; x < frame.Width; x++) color.CopyTo(row[(x * 4)..]);
+        }
+
+        using Bitmap fitted = FittedFrameProvider.Fit(frame, new PixelSize(160, 320), FrameFitMode.BlurredBackground);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fitted.ColorType, Is.EqualTo(BitmapColorType.RgbaF16));
+            Assert.That(fitted.GetRow<Half>(160).Slice(80 * 4, 4).ToArray(), Is.EqualTo(color), "the frame");
+            Assert.That((float)fitted.GetRow<Half>(20)[80 * 4], Is.InRange(2f, 3.5f), "the darker background");
+        });
+    }
+
     [Test]
     public async Task The_frames_of_the_source_are_fitted_until_it_ends()
     {

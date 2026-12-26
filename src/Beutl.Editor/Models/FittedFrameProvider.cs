@@ -1,4 +1,5 @@
 ﻿using System.Numerics;
+using System.Reactive.Disposables;
 using Beutl.Extensibility;
 using Beutl.Media;
 using SkiaSharp;
@@ -22,7 +23,7 @@ internal enum FrameFitMode
 internal sealed class FittedFrameProvider(IFrameProvider source, PixelSize output, FrameFitMode mode) : IFrameProvider
 {
     // The background is blurred at this width, which is enough for what is blurred that much, and quick.
-    private const int BackgroundWidth = 90;
+    private const int BackgroundWidth = 45;
 
     public long FrameCount => source.FrameCount;
 
@@ -64,53 +65,91 @@ internal sealed class FittedFrameProvider(IFrameProvider source, PixelSize outpu
         PixelSize size = GetSize(new PixelSize(frame.Width, frame.Height), output, mode);
         SKBitmap picture = frame.SKBitmap;
         var fitted = new SKBitmap(picture.Info.WithSize(size.Width, size.Height));
-        using (var canvas = new SKCanvas(fitted))
+        if (mode == FrameFitMode.Crop)
         {
-            if (mode == FrameFitMode.Crop)
-            {
-                using var copy = new SKPaint { BlendMode = SKBlendMode.Src };
-                canvas.DrawBitmap(picture, (size.Width - picture.Width) / 2, (size.Height - picture.Height) / 2, copy);
-            }
-            else
-            {
-                DrawOverItself(canvas, picture, size);
-            }
+            using var canvas = new SKCanvas(fitted);
+            using var copy = new SKPaint { BlendMode = SKBlendMode.Src };
+            canvas.DrawBitmap(picture, (size.Width - picture.Width) / 2, (size.Height - picture.Height) / 2, copy);
+        }
+        else
+        {
+            DrawOverItself(fitted, picture);
         }
 
         return Bitmap.FromFixedLayout(fitted);
     }
 
-    private static void DrawOverItself(SKCanvas canvas, SKBitmap picture, PixelSize size)
+    // Filters, mipmaps and cubic sampling take Skia many times as long as plain linear sampling, and every frame of the export waits
+    // for this. So only the tiny picture that is blurred gets a filter, and the large ones are scaled by no more than two at a time.
+    private static void DrawOverItself(SKBitmap fitted, SKBitmap picture)
     {
-        using SKImage image = SKImage.FromBitmap(picture);
-        SKImageInfo small = picture.Info.WithSize(
-            BackgroundWidth, Math.Max(1, (int)Math.Round((double)BackgroundWidth * size.Height / size.Width)));
-        using var background = new SKBitmap(small);
-        using (var blur = new SKCanvas(background))
-        using (var paint = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(4, 4, SKShaderTileMode.Clamp) })
+        var small = new SKSizeI(BackgroundWidth, Math.Max(1, (int)Math.Round((double)BackgroundWidth * fitted.Height / fitted.Width)));
+        SKRect place = Center(picture, fitted.Width, fitted.Height, Math.Min);
+        SKRect cover = Center(picture, small.Width, small.Height, Math.Max);
+        using SKPixmap pixels = picture.PeekPixels();
+        using SKImage whole = SKImage.FromPixels(pixels);
+        using var scaled = new CompositeDisposable();
+        SKImage frame = Halve(whole, place.Width);
+        using var blurred = new SKBitmap(picture.Info.WithSize(small.Width, small.Height));
+        using (var canvas = new SKCanvas(blurred))
+        using (var paint = new SKPaint
         {
-            blur.Clear(SKColors.Black);
-            blur.DrawImage(image, Cover(picture, small.Width, small.Height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
+            ImageFilter = SKImageFilter.CreateBlur(2, 2, SKShaderTileMode.Clamp),
+            ColorFilter = SKColorFilter.CreateBlendMode(new SKColor(0, 0, 0, 90), SKBlendMode.SrcOver),
+        })
+        {
+            canvas.Clear(SKColors.Black);
+            canvas.DrawImage(Halve(frame, cover.Width), cover, new SKSamplingOptions(SKFilterMode.Linear), paint);
         }
 
-        canvas.Clear(SKColors.Black);
-        using SKImage behind = SKImage.FromBitmap(background);
-        using (var dim = new SKPaint { ColorFilter = SKColorFilter.CreateBlendMode(new SKColor(0, 0, 0, 90), SKBlendMode.SrcOver) })
-            canvas.DrawImage(behind, new SKRect(0, 0, size.Width, size.Height), new SKSamplingOptions(SKCubicResampler.CatmullRom), dim);
+        using SKImage tiny = SKImage.FromBitmap(blurred);
+        SKImage behind = tiny;
+        while (behind.Width * 2 < fitted.Width) behind = Scale(behind, behind.Width * 2, behind.Height * 2);
+        Draw(fitted, behind, new SKRect(0, 0, fitted.Width, fitted.Height), SKColors.Black);
+        Draw(fitted, frame, place);
 
-        float scale = Math.Min((float)size.Width / picture.Width, (float)size.Height / picture.Height);
-        float width = picture.Width * scale;
-        float height = picture.Height * scale;
-        canvas.DrawImage(
-            image, SKRect.Create((size.Width - width) / 2, (size.Height - height) / 2, width, height),
-            new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        // Until it is less than twice as wide as it will show.
+        SKImage Halve(SKImage image, float width)
+        {
+            while (image.Width >= width * 2 && image.Height > 1) image = Scale(image, image.Width / 2, image.Height / 2);
+            return image;
+        }
+
+        SKImage Scale(SKImage image, int width, int height)
+        {
+            using var bitmap = new SKBitmap(image.Info.WithSize(width, height));
+            Draw(bitmap, image, new SKRect(0, 0, width, height), SKColors.Transparent);
+            // The image shares its pixels then.
+            bitmap.SetImmutable();
+            var result = SKImage.FromBitmap(bitmap);
+            scaled.Add(result);
+            return result;
+        }
     }
 
-    private static SKRect Cover(SKBitmap picture, float width, float height)
+    // The picture in the middle, as large as it is to be inside of the size or around it.
+    private static SKRect Center(SKBitmap picture, float width, float height, Func<float, float, float> pick)
     {
-        float scale = Math.Max(width / picture.Width, height / picture.Height);
+        float scale = pick(width / picture.Width, height / picture.Height);
         float w = picture.Width * scale;
         float h = picture.Height * scale;
         return SKRect.Create((width - w) / 2, (height - h) / 2, w, h);
+    }
+
+    // Over the color, or over what is there. Skia draws on one core, so each gets some of the rows.
+    private static void Draw(SKBitmap target, SKImage image, SKRect place, SKColor? ground = null)
+    {
+        const int Rows = 64;
+        SKImageInfo info = target.Info;
+        Parallel.For(0, (info.Height + Rows - 1) / Rows, part =>
+        {
+            int top = part * Rows;
+            using var rows = new SKBitmap();
+            rows.InstallPixels(info.WithSize(info.Width, Math.Min(Rows, info.Height - top)), target.GetAddress(0, top), target.RowBytes);
+            using var canvas = new SKCanvas(rows);
+            if (ground is { } color) canvas.Clear(color);
+            canvas.Translate(0, -top);
+            canvas.DrawImage(image, place, new SKSamplingOptions(SKFilterMode.Linear));
+        });
     }
 }
