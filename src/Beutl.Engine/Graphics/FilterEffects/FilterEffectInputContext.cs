@@ -8,6 +8,17 @@ namespace Beutl.Graphics.Effects;
 internal interface IContinuedInput : ISplittable
 {
     IProperty<MediaTime> ContinuedDuration { get; }
+
+    // Zero is reserved for unsplit inputs. Store a cut at or before the original start
+    // one flick below its signed displacement so another edit can recover the origin.
+    internal void MoveCut(MediaTime delta)
+    {
+        MediaTime stored = ContinuedDuration.Value;
+        if (delta == MediaTime.Zero) return;
+        MediaTime distance = stored < MediaTime.Zero ? new MediaTime(stored.Flicks + 1) : stored;
+        distance += delta;
+        ContinuedDuration.Value = distance > MediaTime.Zero ? distance : new MediaTime(distance.Flicks - 1);
+    }
 }
 
 /// <summary>The evaluated input immediately before one occurrence of an effect in a drawable's chain.</summary>

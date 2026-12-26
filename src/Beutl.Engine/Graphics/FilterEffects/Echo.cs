@@ -28,7 +28,7 @@ public sealed partial class Echo : FilterEffect, IContinuedInput
 
     void ISplittable.NotifySplitted(bool backward, MediaTime startDelta, MediaTime durationDelta)
     {
-        if (backward) ContinuedDuration.Value += startDelta;
+        if (backward) ((IContinuedInput)this).MoveCut(startDelta);
     }
 
     internal override bool EvaluatesInput => true;

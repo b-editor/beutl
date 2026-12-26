@@ -117,10 +117,17 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     private MediaTime CalculateVideoTime(MediaTime timeSpan, Resource resource, MediaTime from = default)
         => SpeedAdjustedTime.Map(Speed, resource.Speed, resource._speedIntegrator, from, timeSpan);
 
-    private MediaTime CalculateRequestedPosition(MediaTime time, Resource resource, MediaTime start)
+    private MediaTime CalculateRequestedPosition(MediaTime time, Resource resource, MediaTime start, bool continuesBeforeStart = false)
     {
         if (Speed.GetKeyFrameAnimation() is KeyFrameAnimation<float> animation)
         {
+            if (continuesBeforeStart && time < start && !animation.UseGlobalClock.Value && animation.KeyFrames.Count > 0)
+            {
+                // The split shifted the local keys along with the pictures before the cut.
+                resource._speedIntegrator.EnsureCache(animation);
+                return resource._speedIntegrator.IntegrateCached(MediaTime.Zero, time - start);
+            }
+
             return animation.UseGlobalClock.Value
                 ? CalculateVideoTime(time, resource, start)
                 : CalculateVideoTime(time - start, resource);
@@ -301,7 +308,7 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
         {
             // A time before the start that the uncut element showed is read from the offset; every other negative time
             // is read back from the end of the file.
-            RequestedPosition = NormalizeRequestedPosition(this, obj.CalculateRequestedPosition(time, this, start),
+            RequestedPosition = NormalizeRequestedPosition(this, obj.CalculateRequestedPosition(time, this, start, continuesBeforeStart),
                 OffsetPosition, normalizeReverse: !continuesBeforeStart || time >= start);
 
             if (RequestedPosition != RenderedPosition)

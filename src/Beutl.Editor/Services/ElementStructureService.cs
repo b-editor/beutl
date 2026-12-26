@@ -415,7 +415,7 @@ internal sealed class ElementStructureService : IElementStructureService
         return sources;
     }
 
-    private static Dictionary<ISplittable, SlippableMedia.Target> CollectSplitTargets(
+    internal static Dictionary<ISplittable, SlippableMedia.Target> CollectSplitTargets(
         Element element, IReadOnlyList<ISplittable> splittables, SplitBatch? batch, DecoderRegistry decoders)
     {
         var targets = new Dictionary<ISplittable, SlippableMedia.Target>(ReferenceEqualityComparer.Instance);
