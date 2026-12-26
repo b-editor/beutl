@@ -298,8 +298,9 @@ internal sealed partial class ExportPanelViewModel
         int type = Array.IndexOf(s_audioTypes, Path.GetExtension(name.Trim()).ToLowerInvariant());
         if (Purpose.Value == ExportPurpose.Audio && type >= 0 && type != Option(TypeChoice))
             Choices.Single(choice => choice.Id == TypeChoice).Options[type].Select();
-        Describe();
-        Check();
+        // A file for sound alone has settings of its own.
+        else
+            ApplyChoices();
     }
 
     // Shows the ending that the file gets, once the name has been typed.

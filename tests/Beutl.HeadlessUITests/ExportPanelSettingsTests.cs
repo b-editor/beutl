@@ -389,6 +389,21 @@ public sealed class ExportPanelSettingsTests
         Assert.That(harness.Panel.FileName.Value, Is.EqualTo(file));
     }
 
+    // FFmpeg takes other samples for AAC than for PCM.
+    [AvaloniaTest]
+    public async Task An_ending_for_sound_alone_brings_the_samples_of_its_format()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("panel-typed-wav");
+        UseFFmpeg(harness);
+        FFmpegAudioEncoderSettings.AudioFormat before = ((FFmpegAudioEncoderSettings)harness.Audio).Format.Value;
+
+        harness.Panel.FileName.Value = "song.wav";
+        await harness.SettleAsync();
+
+        Assert.That((before, ((FFmpegAudioEncoderSettings)harness.Audio).Format.Value, harness.Panel.Summary.Value),
+            Is.EqualTo((FFmpegAudioEncoderSettings.AudioFormat.Fltp, FFmpegAudioEncoderSettings.AudioFormat.Default, "WAV · PCM")));
+    }
+
     [AvaloniaTest]
     public async Task What_was_chosen_for_a_purpose_is_there_when_the_user_comes_back_to_it()
     {

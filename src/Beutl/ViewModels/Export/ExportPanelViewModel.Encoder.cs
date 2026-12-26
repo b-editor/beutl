@@ -196,9 +196,9 @@ internal sealed partial class ExportPanelViewModel
             Give(audio.Codec, Find(AudioCodecChoicesProvider.GetChoices(), "pcm_s16le"));
             Give(audio.Format, FFmpegAudioEncoderSettings.AudioFormat.S16);
         }
-        else if (Purpose.Value == ExportPurpose.Audio)
+        else if (Draft.Value.Controller.Value is { IsVideoEnabled: false })
         {
-            // Each format has samples of its own.
+            // Each format of sound alone has samples of its own.
             Give(audio.Format, FFmpegAudioEncoderSettings.AudioFormat.Default);
         }
         else if (Purpose.Value != ExportPurpose.Gif)

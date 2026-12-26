@@ -29,7 +29,10 @@ public sealed class ExportPanelNoticesTests
 
         foreach (string name in new[] { "", "  ", ".mp4" })
         {
+            harness.Panel.FileName.Value = "before.mp4";
+            await harness.SettleAsync();
             harness.Panel.FileName.Value = name;
+            Assert.That(harness.Panel.CanExport.Value, Is.False, "At once, as the button could be next.");
             await harness.SettleAsync();
             Assert.That((harness.Panel.CanExport.Value, harness.Notices.Single()), Is.EqualTo((false, ExportStrings.FileNameInvalid)), $"'{name}'");
         }

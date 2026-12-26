@@ -96,7 +96,7 @@ internal sealed class ExportDetailsViewModel : IDisposable
         var fields = new List<(bool IsCodec, ExportFieldViewModel Field)>();
         foreach (IProperty property in settings.Properties.Where(property => !known.Contains(property.Name) && !settings.IsOwnField(property)))
         {
-            var editors = new EncoderSettingsViewModel(settings, _editor.ExtensionProvider, _editor, candidate => candidate == property);
+            var editors = new EncoderSettingsViewModel(settings, _editor.ExtensionProvider, _editor, candidate => ReferenceEquals(candidate, property));
             if (editors.Properties.Count == 0)
             {
                 editors.Dispose();

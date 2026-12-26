@@ -250,6 +250,8 @@ internal sealed partial class ExportPanelViewModel
     private void Check(bool atOnce = false)
     {
         int version = ++_checkVersion;
+        // The settings keep the file of the last name that could be used, which nobody asked for.
+        if (Purpose.Value != ExportPurpose.Extension && !(HasName && IsNameAllowed)) CanExport.Value = false;
         if (IsOpen.Value) Checking = CheckAsync(version, atOnce);
     }
 
