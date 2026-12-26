@@ -442,6 +442,18 @@ public class ElementGroupServiceTests
     }
 
     [Test]
+    public void TheSceneReachesToTheEndOfWhatGoesIntoAGroup()
+    {
+        using var timeline = new GroupTestTimeline("g@0+1 50-58, a@1 50-58, x@4 0-9");
+        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.FromSeconds(55)), Is.True);
+        Assert.That(timeline.ToString(), Is.EqualTo("g@0+2 50-58, a@1 50-58, x@2 55-64"));
+        Assert.That(timeline.Scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(64)));
+
+        timeline.History.Undo();
+        Assert.That(timeline.Scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(60)));
+    }
+
+    [Test]
     public void AMatteThatGoesIntoAGroupWithItsSourceKeepsIt()
     {
         using var timeline = new GroupTestTimeline("g@0+1 0-4, a@1 0-4, other@2 0-9, source@4 0-4, matte@6 0-4");
