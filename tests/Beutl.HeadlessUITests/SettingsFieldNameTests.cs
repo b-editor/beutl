@@ -9,15 +9,21 @@ using Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
 using Beutl.Editor.Components.PreviewSettingsTab.Views;
 using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 using Beutl.Editor.Components.SceneSettingsTab.Views;
+using Beutl.Editor.VersionControl;
 using Beutl.Language;
+using Beutl.ProjectSystem;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using Beutl.ViewModels.Dialogs;
+using Beutl.Views.Dialogs;
+using FluentAvalonia.UI.Controls;
 
 namespace Beutl.HeadlessUITests;
 
-// The settings of a scene and of the preview have the names inside their fields, whose length changes with the language. A name
-// that is too long for half a row has a row of its own, and one that is too long even for that is in a tooltip.
+// The settings of a scene, of the preview and of a new project have the names inside their fields, whose length changes with
+// the language. A name that is too long for half a row has a row of its own, and one that is too long even for that is in a
+// tooltip.
 [NonParallelizable]
 [TestFixture]
 public sealed class SettingsFieldNameTests
@@ -43,6 +49,39 @@ public sealed class SettingsFieldNameTests
             using var model = new PreviewSettingsTabViewModel(editor);
             AssertNames(new PreviewSettingsTabView { DataContext = model }, "preview", culture);
             return Task.CompletedTask;
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_new_project_dialog_shows_its_names_whole_in_every_language()
+    {
+        string location = TestShell.NewWorkspace("projects");
+        await InEveryLanguageAsync(async culture =>
+        {
+            var window = new Window { Width = 1200, Height = 800 };
+            window.Show();
+            var dialog = new CreateNewProject
+            {
+                DataContext = new CreateNewProjectViewModel(
+                    TestShell.Project, new NoGit(), TestShell.Configuration, location, null, savedLayouts: [], windowWidth: 1200),
+            };
+            Task<FAContentDialogResult> shown = dialog.ShowAsync(window);
+            try
+            {
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return Names(dialog).Length == 6;
+                }, message: "The dialog did not show its fields.");
+                HeadlessCapture.SaveIfRequested(window, nameof(SettingsFieldNameTests), $"dialog-{culture.Name}");
+                Assert.That(Names(dialog).Where(IsCut).Select(name => name.Text), Is.Empty, culture.Name);
+            }
+            finally
+            {
+                dialog.Hide();
+                await shown;
+                window.Close();
+            }
         });
     }
 
@@ -95,4 +134,16 @@ public sealed class SettingsFieldNameTests
             .Where(name => name.IsEffectivelyVisible)];
 
     private static bool IsCut(TextBlock name) => name.TextLayout.TextLines.Any(line => line.HasCollapsed);
+
+    private sealed class NoGit : IProjectVersionControlInitializer
+    {
+        public Task<GitAvailability> GetAvailabilityAsync(CancellationToken cancellationToken)
+            => Task.FromResult(GitAvailability.NotInstalled);
+
+        public Task<bool> InitializeCurrentProjectAsync(Project expectedProject, CancellationToken cancellationToken)
+            => Task.FromResult(false);
+
+        public INewProjectVersionControlSetup BeginNewProject()
+            => throw new InvalidOperationException("Git is not available.");
+    }
 }
