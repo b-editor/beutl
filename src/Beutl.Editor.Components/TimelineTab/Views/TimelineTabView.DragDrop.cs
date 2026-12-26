@@ -57,7 +57,7 @@ public sealed partial class TimelineTabView
                     template,
                     viewModel.ClickedFrame,
                     viewModel.CalculateClickedLayer());
-                viewModel.AddElement.Execute(PlaceDrop(viewModel)(description));
+                viewModel.AddElement.Execute(PlaceDrop(viewModel, viewModel.ClickedFrame, viewModel.CalculateClickedLayer())(description));
             }
 
             e.Handled = true;
@@ -82,7 +82,8 @@ public sealed partial class TimelineTabView
         {
             string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
             AddEngineObjectAtClick(
-                viewModel, viewModel.GetRequiredService<Beutl.Services.LibraryService>(), libraryItemId, type, PlaceDrop(viewModel));
+                viewModel, viewModel.GetRequiredService<Beutl.Services.LibraryService>(), libraryItemId, type,
+                PlaceDrop(viewModel, viewModel.ClickedFrame, viewModel.CalculateClickedLayer()));
 
             e.Handled = true;
         }
@@ -96,15 +97,14 @@ public sealed partial class TimelineTabView
     private Task AddDroppedFilesAsync(TimelineTabViewModel viewModel, string[] files, StorageDragData? storage = null)
         => SceneFileDrop.AddAsync(
             viewModel.EditorContext, viewModel.Scene, files, viewModel.ClickedFrame, viewModel.CalculateClickedLayer(),
-            TimelinePanel, _captionTemplateChooser, viewModel, storage: storage, place: PlaceDrop(viewModel));
+            TimelinePanel, _captionTemplateChooser, viewModel, storage: storage,
+            place: PlaceDrop(viewModel, viewModel.ClickedFrame, viewModel.CalculateClickedLayer()));
 
     // What is dropped goes into the group that it is dropped in, or on whose folded bar.
-    private static Func<ElementDescription, ElementDescription> PlaceDrop(TimelineTabViewModel viewModel)
-    {
-        return viewModel.FindFoldedTarget(viewModel.CalculateClickedLayer(), viewModel.ClickedFrame) is { } folded
+    private static Func<ElementDescription, ElementDescription> PlaceDrop(TimelineTabViewModel viewModel, MediaTime start, int layer)
+        => viewModel.FindFoldedTarget(layer, start) is { } folded
             ? description => description with { Group = folded.Id.Value, TakesInNextLayer = false }
             : description => description with { JoinsGroups = true };
-    }
 
     // The file does not exist yet when the button is dropped: wait for the browser to save it, then add it where the
     // pointer landed.
@@ -114,7 +114,7 @@ public sealed partial class TimelineTabView
         if (await download.GetSavedFileAsync() is not { } file) return;
         await SceneFileDrop.AddAsync(
             viewModel.EditorContext, viewModel.Scene, [file], start, layer,
-            TimelinePanel, _captionTemplateChooser, viewModel, place: description => description with { JoinsGroups = true });
+            TimelinePanel, _captionTemplateChooser, viewModel, place: PlaceDrop(viewModel, start, layer));
     }
 
     // Shows which group the drop would go into, as for an element dragged on the timeline.

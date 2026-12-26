@@ -957,9 +957,9 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
         MediaTime start = anchor.Start.Value < target.Start.Value ? anchor.Start.Value : target.Start.Value;
         MediaTime end = anchor.Range.End > target.Range.End ? anchor.Range.End : target.Range.End;
-        int firstLayer = Math.Min(anchor.ZIndex.Value, target.ZIndex.Value);
-        int lastLayer = Math.Max(anchor.ZIndex.Value, target.ZIndex.Value);
-        SelectRange(TimeRange.FromRange(start, end), firstLayer, lastLayer,
+        int anchorLayer = _folding.GetShownRow(anchor);
+        int targetLayer = _folding.GetShownRow(target);
+        SelectRange(TimeRange.FromRange(start, end), Math.Min(anchorLayer, targetLayer), Math.Max(anchorLayer, targetLayer),
             additive ? _selection.SelectedElements.ToArray() : null);
         if (_selection.SelectedElements.Contains(target))
             _selection.Select(target);

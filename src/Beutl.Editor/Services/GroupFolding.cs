@@ -102,6 +102,9 @@ internal sealed class GroupFolding
     /// <summary>The row, or that of the bar which shows what is on it when it takes no room.</summary>
     public int GetShownRow(int row) => !_usedRows.Contains(row) && FindBarRow(row) is { } bar ? bar : row;
 
+    /// <summary>The row where the element shows: that of the bar for one that shows beside it.</summary>
+    public int GetShownRow(Element element) => Tails.GetValueOrDefault(element)?.Group.ZIndex.Value ?? element.ZIndex.Value;
+
     /// <summary>The lines that the bars on a row need below it, or none.</summary>
     public int GetLines(int row) => _lines.GetValueOrDefault(row);
 
