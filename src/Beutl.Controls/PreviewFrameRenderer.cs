@@ -130,18 +130,28 @@ internal static class PreviewFrameRenderer
         bool isLinear = image.ColorSpace?.GammaIsLinear == true;
         bool needsToneMapping = isLinear && tmOperator != UIToneMappingOperator.None && s_toneMappingEffect != null;
 
+        // Cubic image sampling clamps RGB to alpha before the tone mapper can see HDR values.
+        if (needsToneMapping && sampling.UseCubic)
+            sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
+
+        // Skia builds the mipmaps of an image in main memory on the CPU, hundreds of milliseconds for a 1920 x 1080
+        // half-float frame, and those of a texture on the GPU. The textures are made outside the cache's budget, so
+        // that a new frame does not push the window's other pictures out of the cache.
+        GRContext? context = sampling.Mipmap != SKMipmapMode.None && !image.IsTextureBacked
+            ? canvas.Context as GRContext : null;
+        using SKImage? upload = context is null ? null : image.ToTextureImage(context, mipmapped: false, budgeted: false);
+        using SKImage? texture = upload?.ToTextureImage(context!, mipmapped: true, budgeted: false);
+        SKImage drawn = texture ?? upload ?? image;
+
         if (needsToneMapping)
         {
-            // Cubic image sampling clamps RGB to alpha before the tone mapper can see HDR values.
-            if (sampling.UseCubic)
-                sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
             float scaleX = sourceRect.Width / destRect.Width;
             float scaleY = sourceRect.Height / destRect.Height;
             float transX = sourceRect.Left - destRect.Left * scaleX;
             float transY = sourceRect.Top - destRect.Top * scaleY;
             var localMatrix = SKMatrix.CreateScaleTranslation(1 / scaleX, 1 / scaleY, transX, transY);
 
-            using var imageShader = image.ToShader(
+            using var imageShader = drawn.ToShader(
                 SKShaderTileMode.Clamp, SKShaderTileMode.Clamp,
                 sampling, localMatrix);
             using var uniforms = new SKRuntimeEffectUniforms(s_toneMappingEffect!);
@@ -160,7 +170,7 @@ internal static class PreviewFrameRenderer
         else
         {
             using var paint = BitmapView.CreatePreviewPaint(isLinear ? s_linearToSrgb : null);
-            canvas.DrawImage(image, sourceRect, destRect, sampling, paint);
+            canvas.DrawImage(drawn, sourceRect, destRect, sampling, paint);
         }
     }
 }
