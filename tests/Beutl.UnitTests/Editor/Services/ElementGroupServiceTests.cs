@@ -5,6 +5,7 @@ using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics3D;
+using Beutl.Graphics3D.Lighting;
 using Beutl.Graphics3D.Primitives;
 using Beutl.ProjectSystem;
 using Beutl.UnitTests.TestInfrastructure;
@@ -175,7 +176,7 @@ public class ElementGroupServiceTests
         timeline.Add("sound@2 0-4", new SourceSound());
         timeline.Add("other@3 0-4", new SourceSound());
         timeline.Add("cube@5 6-9", new Cube3D());
-        timeline.Add("light@6 6-9", new Beutl.Graphics3D.Lighting.PointLight3D());
+        timeline.Add("light@6 6-9", new PointLight3D());
         timeline.History.Commit("Setup");
 
         EngineObject? Make(params string[] names)
@@ -297,6 +298,12 @@ public class ElementGroupServiceTests
 
         ((DrawableGroup)timeline["g"].Objects[1]).Children.Add(new RectShape());
         Assert.That(service.CanUngroup(timeline.Scene, timeline["g", "a"]), Is.False);
+
+        var scene3D = new Scene3D();
+        timeline.Add("3D@5+1 0-9", scene3D);
+        Assert.That(service.CanUngroup(timeline.Scene, [timeline["3D"]]), Is.True);
+        scene3D.Lights.Add(new PointLight3D());
+        Assert.That(service.CanUngroup(timeline.Scene, [timeline["3D"]]), Is.False, "the light would be lost");
     }
 
     [TestCase("g@0+5 0-9, a@1 0-5, b@3 0-5", "g@0+3 0-9, a@1 0-5, b@3 0-5")]

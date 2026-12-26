@@ -13,7 +13,7 @@ namespace Beutl.Editor.Components.ElementPropertyTab.Views;
 internal sealed partial class GroupContentSection : UserControl
 {
     // What is in a group of the group starts below the name of that one.
-    public static readonly IValueConverter Indent = new FuncValueConverter<int, Thickness>(depth => new Thickness(depth * 18, 0, 0, 0));
+    public static readonly IValueConverter Indent = new FuncValueConverter<int, Thickness>(depth => new Thickness(depth * 16, 0, 0, 0));
 
     public GroupContentSection()
     {
