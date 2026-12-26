@@ -29,14 +29,18 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
     public static readonly StyledProperty<string?> StaticMarkdownProperty =
         AvaloniaProperty.Register<AgentMarkdownRenderer, string?>(nameof(StaticMarkdown));
 
-    // Set on a task box that takes the place of its item's bullet, on that bullet and on the paragraph that
-    // holds the box. AgentMarkdownStyles then leaves the bullet undrawn and moves the box into its column,
+    // Set on a task box that takes the place of its item's bullet, on that bullet's marker and on the paragraph
+    // that holds the box. AgentMarkdownStyles then leaves the bullet undrawn and moves the box into its column,
     // as the composer draws such an item.
     private const string TaskBulletClass = "task-bullet";
 
     // The text block a list's bullet or number lines up with: the first block of the marker's item.
     private static readonly AttachedProperty<TextBlock?> MarkerTextProperty =
-        AvaloniaProperty.RegisterAttached<AgentMarkdownRenderer, TextBlock, TextBlock?>("MarkerText");
+        AvaloniaProperty.RegisterAttached<AgentMarkdownRenderer, MarkdownListMarker, TextBlock?>("MarkerText");
+
+    // On that text block, the marker to line up again when the block's font size changes.
+    private static readonly AttachedProperty<MarkdownListMarker?> TextMarkerProperty =
+        AvaloniaProperty.RegisterAttached<AgentMarkdownRenderer, TextBlock, MarkdownListMarker?>("TextMarker");
 
     private const int BaselineCacheLimit = 64;
     private static readonly Dictionary<(Typeface Typeface, double Size, double LineHeight, string Text), double> s_baselines = [];
@@ -80,16 +84,17 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
     // Code takes the composer's colors, so a prompt's code looks the same before and after it is sent.
     private void UpdateCodeTheme() => CodeBlockColorTheme = AgentComposerCodeHighlighter.ThemeFor(ActualThemeVariant);
 
-    // A list lays its items out in two columns, in each item's row: the bullet or number in column 0, and
-    // the item's blocks in column 1, its first paragraph first.
+    // A list holds a grid that lays its items out in two columns, in each item's row: the marker with the
+    // bullet or number in column 0, and in column 1 the item, whose content is a panel of its blocks, its first
+    // paragraph first.
     private static void UpdateListItems(NodeAfterUpdateContext<ListBlockNode> context)
     {
         if (context.Result != NodeUpdateResult.Applied
             || context.Update.MarkdownObject is not ListBlock list
-            || context.Element is not Panel grid)
+            || context.Element is not MarkdownList { Content: Panel grid })
             return;
 
-        var markers = new TextBlock?[list.Count];
+        var markers = new MarkdownListMarker?[list.Count];
         var texts = new MarkdownTextBlock?[list.Count];
         foreach (Control child in grid.Children)
         {
@@ -98,8 +103,8 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
                 continue;
 
             if (Grid.GetColumn(child) == 0)
-                markers[row] = child as TextBlock;
-            else if (child is Panel { Children: [MarkdownTextBlock text, ..] })
+                markers[row] = child as MarkdownListMarker;
+            else if (child is MarkdownListItem { Content: Panel { Children: [MarkdownTextBlock text, ..] } })
                 texts[row] = text;
         }
 
@@ -120,35 +125,73 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
     }
 
     // LiveMarkdown sets a bullet or number in its own font at the top of the item's row, while the item's
-    // text is centered lower in its taller line. The marker is moved down until its baseline is the text's,
-    // which also centers a bullet on the text's lowercase letters. The fonts are known once the marker is
-    // styled, so a marker that has not loaded yet is lined up when it loads.
-    private static void AlignMarker(TextBlock marker, TextBlock? text)
+    // text is centered lower in its taller line. The marker's glyphs are moved down until their baseline is the
+    // text's, which also centers a bullet on the text's lowercase letters. The glyphs are a text block of the
+    // marker's template, styled once it is there, so a marker that has no template yet is lined up when the
+    // template is applied, and again when it loads.
+    private static void AlignMarker(MarkdownListMarker marker, TextBlock? text)
     {
-        marker.SetValue(MarkerTextProperty, text);
-        marker.Loaded -= OnMarkerLoaded;
-        marker.Loaded += OnMarkerLoaded;
-        if (marker.IsLoaded)
-            AlignMarker(marker);
+        FollowText(marker, text);
+        marker.TemplateApplied -= OnMarkerReady;
+        marker.TemplateApplied += OnMarkerReady;
+        marker.Loaded -= OnMarkerReady;
+        marker.Loaded += OnMarkerReady;
+        AlignGlyphs(marker);
     }
 
-    private static void OnMarkerLoaded(object? sender, RoutedEventArgs e)
+    // A text block takes its font size from its place in the tree, so it can still have the default size when
+    // the marker's template is applied. The marker follows the block's size: each block has one handler, for
+    // its current marker, and a marker that moves to another block leaves none behind.
+    private static void FollowText(MarkdownListMarker marker, TextBlock? text)
     {
-        if (sender is TextBlock marker)
-            AlignMarker(marker);
-    }
-
-    private static void AlignMarker(TextBlock marker)
-    {
-        if (marker.GetValue(MarkerTextProperty) is not { } text || marker.Text is not { Length: > 0 } glyphs)
+        if (marker.GetValue(MarkerTextProperty) is { } previous && previous != text
+            && previous.GetValue(TextMarkerProperty) == marker)
         {
-            marker.RenderTransform = null;
+            previous.PropertyChanged -= OnMarkerTextChanged;
+            previous.ClearValue(TextMarkerProperty);
+        }
+
+        marker.SetValue(MarkerTextProperty, text);
+        if (text is null)
+            return;
+
+        text.SetValue(TextMarkerProperty, marker);
+        text.PropertyChanged -= OnMarkerTextChanged;
+        text.PropertyChanged += OnMarkerTextChanged;
+    }
+
+    private static void OnMarkerTextChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == TextBlock.FontSizeProperty && sender is TextBlock text
+            && text.GetValue(TextMarkerProperty) is { } marker)
+        {
+            AlignGlyphs(marker);
+        }
+    }
+
+    private static void OnMarkerReady(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MarkdownListMarker marker)
+            AlignGlyphs(marker);
+    }
+
+    private static void AlignGlyphs(MarkdownListMarker marker)
+    {
+        if (marker.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(block => block.Name == "PART_Marker")
+            is not { } glyphs)
+        {
             return;
         }
 
-        double offset = text.Margin.Top + FirstBaseline(text, "x") - marker.Margin.Top - FirstBaseline(marker, glyphs);
-        if (marker.RenderTransform is not TranslateTransform { X: 0 } current || current.Y != offset)
-            marker.RenderTransform = new TranslateTransform(0, offset);
+        if (marker.GetValue(MarkerTextProperty) is not { } text || glyphs.Text is not { Length: > 0 } shown)
+        {
+            glyphs.RenderTransform = null;
+            return;
+        }
+
+        double offset = text.Margin.Top + FirstBaseline(text, "x") - glyphs.Margin.Top - FirstBaseline(glyphs, shown);
+        if (glyphs.RenderTransform is not TranslateTransform { X: 0 } current || current.Y != offset)
+            glyphs.RenderTransform = new TranslateTransform(0, offset);
     }
 
     // Where the first line's baseline sits in a text block, as its own layout would put it.
