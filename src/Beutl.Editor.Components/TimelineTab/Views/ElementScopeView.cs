@@ -134,11 +134,10 @@ public sealed class ElementScopeView : Panel
         if (right == left) (left, right) = (0, finalSize.Width);
         TimelineTabViewModel timeline = parent.Timeline;
         // The rows of an empty group are all spare, but the hint has the first one while the button is there.
-        double spareTop = timeline.CalculateLayerTop(group.Layer + (group.ShowsDropRow ? 1 : group.ContentRows) + 1)
-                          - timeline.CalculateLayerTop(group.Layer);
+        double spareTop = GetRowTop((group.ShowsDropRow ? 1 : group.ContentRows) + 1);
         if (_dropHint.IsVisible)
         {
-            double top = timeline.LayerRowHeight.Value;
+            double top = GetRowTop(1);
             double bottom = _fit.IsVisible ? spareTop : finalSize.Height;
             double height = _dropHint.DesiredSize.Height;
             _dropHint.Arrange(new Rect(left, (top + bottom - height) / 2, right - left, height));
@@ -153,6 +152,9 @@ public sealed class ElementScopeView : Panel
         }
 
         return finalSize;
+
+        // From the top of the bar, whose row is higher while it shows animations.
+        double GetRowTop(int row) => timeline.CalculateLayerTop(group.Layer + row) - timeline.CalculateLayerTop(group.Layer);
     }
 
     private void OnFitClick(object? sender, RoutedEventArgs e)
