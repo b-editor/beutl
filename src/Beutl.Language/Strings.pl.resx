@@ -1172,6 +1172,24 @@
   <data name="Group_Ungroup" xml:space="preserve">
     <value>Rozgrupuj</value>
   </data>
+  <data name="Group_Make" xml:space="preserve">
+    <value>Grupuj</value>
+  </data>
+  <data name="AlignTime" xml:space="preserve">
+    <value>Wyrównaj</value>
+  </data>
+  <data name="AlignTime_Start" xml:space="preserve">
+    <value>Wyrównaj początek</value>
+  </data>
+  <data name="AlignTime_End" xml:space="preserve">
+    <value>Wyrównaj koniec</value>
+  </data>
+  <data name="AlignTime_Playhead" xml:space="preserve">
+    <value>Wyrównaj do głowicy odtwarzania</value>
+  </data>
+  <data name="AlignTime_Sequence" xml:space="preserve">
+    <value>Ułóż kolejno</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Zgadzam się</value>
   </data>

@@ -91,6 +91,7 @@ public sealed partial class TimelineTabView : UserControl
         TimelinePanel.AddHandler(PointerCaptureLostEvent, RangeSelectionCaptureLost, RoutingStrategies.Direct, true);
         TimelinePanel.AddHandler(PointerMovedEvent, OnElementPointerMoved, RoutingStrategies.Tunnel, true);
         TimelinePanel.PointerExited += OnElementPointerExited;
+        TrackPointerDrag();
 
         TimelinePanel.AddHandler(DragDrop.DragOverEvent, TimelinePanel_DragOver);
         TimelinePanel.AddHandler(DragDrop.DropEvent, TimelinePanel_Drop);

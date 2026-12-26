@@ -1099,6 +1099,8 @@ public sealed class TimelineVirtualizationTests
     {
         private readonly TimelineOptionsProviderImpl _options;
         private readonly EditorClockImpl _clock;
+        private readonly Beutl.Editor.HistoryManager _history = new(new Beutl.Editor.OperationSequenceGenerator());
+
         public ViewportHost(Scene scene, float scale = 1)
         {
             _options = new TimelineOptionsProviderImpl(scene);
@@ -1120,6 +1122,8 @@ public sealed class TimelineVirtualizationTests
             context.Setup(x => x.GetService(typeof(IBufferStatus))).Returns(buffer.Object);
             context.Setup(x => x.GetService(typeof(Beutl.Services.LibraryService))).Returns(TestShell.Library);
             context.Setup(x => x.GetService(typeof(Beutl.Editor.Services.ObjectTemplateService))).Returns(TestShell.Templates);
+            context.Setup(x => x.GetService(typeof(IElementGroupService))).Returns(
+                new ElementGroupService(_history, TestShell.Configuration.EditorConfig));
             context.Setup(x => x.GetService(typeof(Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService))).Returns(TestShell.Thumbnails);
             Model = new TimelineTabViewModel(context.Object);
             View = new TimelineTabView { DataContext = Model };
@@ -1157,6 +1161,7 @@ public sealed class TimelineVirtualizationTests
             Selection.Dispose();
             _clock.Dispose();
             _options.Dispose();
+            _history.Dispose();
             if (count >= 20_000)
                 TestContext.Out.WriteLine($"Close: view {viewMs:F1} ms, model {modelMs:F1} ms.");
         }

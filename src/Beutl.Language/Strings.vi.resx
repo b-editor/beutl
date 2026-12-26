@@ -1172,6 +1172,24 @@
   <data name="Group_Ungroup" xml:space="preserve">
     <value>Bỏ nhóm</value>
   </data>
+  <data name="Group_Make" xml:space="preserve">
+    <value>Nhóm lại</value>
+  </data>
+  <data name="AlignTime" xml:space="preserve">
+    <value>Căn chỉnh</value>
+  </data>
+  <data name="AlignTime_Start" xml:space="preserve">
+    <value>Căn điểm bắt đầu</value>
+  </data>
+  <data name="AlignTime_End" xml:space="preserve">
+    <value>Căn điểm kết thúc</value>
+  </data>
+  <data name="AlignTime_Playhead" xml:space="preserve">
+    <value>Căn theo đầu phát</value>
+  </data>
+  <data name="AlignTime_Sequence" xml:space="preserve">
+    <value>Đặt nối tiếp</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Đồng ý</value>
   </data>

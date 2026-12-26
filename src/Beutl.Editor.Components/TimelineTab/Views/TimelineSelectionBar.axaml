@@ -1,0 +1,101 @@
+<UserControl x:Class="Beutl.Editor.Components.TimelineTab.Views.TimelineSelectionBar"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:services="using:Beutl.Editor.Services"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:Beutl.Editor.Components.TimelineTab.ViewModels"
+             x:CompileBindings="True"
+             x:DataType="vm:TimelineTabViewModel">
+    <UserControl.Styles>
+        <!--  The keys of the timeline keep working after a click, so nothing here takes the focus.  -->
+        <Style Selector="Button">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="13,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <Style Selector="StackPanel.label">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="Spacing" Value="6" />
+        </Style>
+        <Style Selector="StackPanel.label > icons|FluentIcon">
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+        <Style Selector="StackPanel.label > TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <!--  A narrow timeline leaves the texts to the tooltips.  -->
+        <Style Selector="Border.compact StackPanel.label > TextBlock">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.icon, Border.compact Button">
+            <Setter Property="Padding" Value="8,0" />
+        </Style>
+    </UserControl.Styles>
+    <Border x:Name="card"
+            Height="44"
+            Padding="5,0"
+            HorizontalAlignment="Center"
+            controls:RevealMotion.From="0,12"
+            controls:RevealMotion.IsShown="{Binding ShowsSelectionBar.Value}"
+            controls:RevealMotion.Mode="Slide"
+            Classes="OverlayCard"
+            IsVisible="False">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+            <Button x:Name="groupButton"
+                    AutomationProperties.Name="{x:Static lang:Strings.Group_Make}"
+                    Classes="accent"
+                    Click="GroupClick"
+                    IsEnabled="{Binding CanGroupSelected.Value}">
+                <StackPanel Classes="label">
+                    <icons:FluentIcon Icon="Group" />
+                    <TextBlock Text="{x:Static lang:Strings.Group_Make}" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="alignButton"
+                    AutomationProperties.Name="{x:Static lang:Strings.AlignTime}"
+                    IsEnabled="{Binding CanMoveSelected.Value}"
+                    Theme="{StaticResource TransparentButton}">
+                <Button.Flyout>
+                    <ui:FAMenuFlyout Placement="Top">
+                        <ui:FAMenuFlyoutItem Click="AlignClick"
+                                             Tag="{x:Static services:ElementAlignment.Start}"
+                                             Text="{x:Static lang:Strings.AlignTime_Start}" />
+                        <ui:FAMenuFlyoutItem Click="AlignClick"
+                                             Tag="{x:Static services:ElementAlignment.End}"
+                                             Text="{x:Static lang:Strings.AlignTime_End}" />
+                        <ui:FAMenuFlyoutItem Click="AlignClick"
+                                             Tag="{x:Static services:ElementAlignment.Playhead}"
+                                             Text="{x:Static lang:Strings.AlignTime_Playhead}" />
+                        <ui:FAMenuFlyoutItem Click="AlignClick"
+                                             Tag="{x:Static services:ElementAlignment.Sequence}"
+                                             Text="{x:Static lang:Strings.AlignTime_Sequence}" />
+                    </ui:FAMenuFlyout>
+                </Button.Flyout>
+                <StackPanel Classes="label">
+                    <icons:FluentIcon Icon="AlignLeft" />
+                    <TextBlock Text="{x:Static lang:Strings.AlignTime}" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="duplicateButton"
+                    AutomationProperties.Name="{x:Static lang:Strings.Duplicate}"
+                    Classes="icon"
+                    Click="DuplicateClick"
+                    IsEnabled="{Binding CanDuplicateSelected.Value}"
+                    Theme="{StaticResource TransparentButton}">
+                <icons:FluentIcon FontSize="16" Icon="Copy" />
+            </Button>
+            <Button x:Name="deleteButton"
+                    AutomationProperties.Name="{x:Static lang:Strings.Delete}"
+                    Classes="icon"
+                    Click="DeleteClick"
+                    IsEnabled="{Binding CanDeleteSelected.Value}"
+                    Theme="{StaticResource TransparentButton}">
+                <icons:FluentIcon FontSize="16" Icon="Delete" />
+            </Button>
+        </StackPanel>
+    </Border>
+</UserControl>

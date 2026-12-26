@@ -65,6 +65,9 @@
   <data name="FitGroupToContent" xml:space="preserve">
     <value>Vừa nhóm với nội dung</value>
   </data>
+  <data name="AlignElements" xml:space="preserve">
+    <value>Căn chỉnh phần tử</value>
+  </data>
   <data name="LinkElements" xml:space="preserve">
     <value>Liên kết các phần tử</value>
   </data>

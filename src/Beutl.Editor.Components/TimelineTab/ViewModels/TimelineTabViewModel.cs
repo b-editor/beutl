@@ -121,6 +121,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
                     RaiseCanExecuteChanged();
                 })
             .AddTo(_disposables);
+        TrackSelectionBar();
 
         FitAll = new ReactiveCommandSlim().WithSubscribe(FitScene).DisposeWith(_disposables);
         FrameSelection.Skip(1).Subscribe(_ => RaiseCanExecuteChanged()).DisposeWith(_disposables);
