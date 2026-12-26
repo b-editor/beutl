@@ -60,6 +60,7 @@
     <!-- No newer than the compiler in the .NET SDK (11.0.10x has 5.12): it skips analyzers and generators built against a newer Roslyn (CS9057). -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="5.12.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.DependencyModel" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="11.0.1" />

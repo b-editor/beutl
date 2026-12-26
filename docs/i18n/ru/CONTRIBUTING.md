@@ -24,11 +24,11 @@ Beutl собирается сразу для двух целей: `net11.0` и `
 ```bash
 dotnet build Beutl.slnx                                            # build
 dotnet test Beutl.slnx -f net11.0 --settings coverlet.runsettings  # test
-dotnet format Beutl.slnx                                           # format
+dotnet run build/format.cs                                         # format
 ./build.sh <Target>                                                # Nuke (same as CI)
 ```
 
-`dotnet format` проверяется в CI ([Format check](../../../.github/workflows/format-check.yml)),
+`dotnet run build/format.cs` проверяется в CI ([Format check](../../../.github/workflows/format-check.yml)),
 поэтому запускайте его перед отправкой изменений.
 
 ### Запуск и отладка

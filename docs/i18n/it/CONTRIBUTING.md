@@ -27,11 +27,11 @@ framework.
 ```bash
 dotnet build Beutl.slnx                                            # build
 dotnet test Beutl.slnx -f net11.0 --settings coverlet.runsettings  # test
-dotnet format Beutl.slnx                                           # formattazione
+dotnet run build/format.cs                                         # formattazione
 ./build.sh <Target>                                                # Nuke (come la CI)
 ```
 
-`dotnet format` è imposto dalla CI ([controllo del formato](../../../.github/workflows/format-check.yml)),
+`dotnet run build/format.cs` è imposto dalla CI ([controllo del formato](../../../.github/workflows/format-check.yml)),
 quindi eseguirlo prima del push.
 
 ### Esecuzione / debug
