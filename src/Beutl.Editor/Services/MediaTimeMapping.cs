@@ -211,9 +211,17 @@ internal sealed partial class MediaTimeMapping
         bool partiallyContinuesBeforeStart = false;
         foreach (Controller controller in _controllers)
         {
-            range = controller.Map(range, elementRange, out bool continued, out bool partial);
-            continuesBeforeStart |= continued;
-            partiallyContinuesBeforeStart |= partial;
+            range = controller.Map(range, elementRange, out bool continued, out bool partial, out bool replaces);
+            if (replaces)
+            {
+                continuesBeforeStart = continued;
+                partiallyContinuesBeforeStart = partial;
+            }
+            else
+            {
+                continuesBeforeStart |= continued;
+                partiallyContinuesBeforeStart |= partial;
+            }
         }
 
         TimeRange sourceRange = _sourceClock.GetRange(elementRange);
@@ -444,23 +452,28 @@ internal sealed partial class MediaTimeMapping
             return moment;
         }
 
-        public Interval Map(Interval time, TimeRange elementRange) => Map(time, elementRange, out _, out _);
+        public Interval Map(Interval time, TimeRange elementRange) => Map(time, elementRange, out _, out _, out _);
 
         public Interval Map(Interval time, TimeRange elementRange, out bool continuesBeforeStart)
-            => Map(time, elementRange, out continuesBeforeStart, out _);
+            => Map(time, elementRange, out continuesBeforeStart, out _, out _);
 
         // continuesBeforeStart: the interval reaches the target before its start where the uncut clip had reached it.
         // partiallyContinues: only some of its negative times continue, the rest read back from the source's end.
-        public Interval Map(Interval time, TimeRange elementRange, out bool continuesBeforeStart, out bool partiallyContinues)
+        // replacesInherited: a GridOffset above zero places the uncut time before the target, so this answer replaces
+        // the outer controller's instead of adding to it.
+        public Interval Map(Interval time, TimeRange elementRange, out bool continuesBeforeStart,
+            out bool partiallyContinues, out bool replacesInherited)
         {
             continuesBeforeStart = false;
             partiallyContinues = false;
+            replacesInherited = false;
             if (MapBeforeFrames(time, elementRange) is not ({ } local, var targetStart))
                 return time;
             if (_frameRate > 0)
                 local = new Interval(Quantize(local.Min), Quantize(local.Max));
             if (_gridOffset > MediaTime.Zero && local.Min < MediaTime.Zero)
             {
+                replacesInherited = true;
                 if (local.Min + _gridOffset >= RoundingSlack)
                 {
                     continuesBeforeStart = true;

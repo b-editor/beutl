@@ -299,8 +299,8 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
 
         private void UpdatePosition(SourceVideo obj, MediaTime time, MediaTime start, bool continuesBeforeStart)
         {
-            // A time before the start that the clip this one was split from showed reads back from the end only when the
-            // uncut clip had not begun; a preview start moves the boundary the same way it moves the source start.
+            // A time before the start that the uncut element showed is read from the offset; every other negative time
+            // is read back from the end of the file.
             RequestedPosition = NormalizeRequestedPosition(this, obj.CalculateRequestedPosition(time, this, start),
                 OffsetPosition, normalizeReverse: !continuesBeforeStart || time >= start);
 

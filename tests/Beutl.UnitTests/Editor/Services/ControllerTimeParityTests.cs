@@ -153,6 +153,42 @@ public class ControllerTimeParityTests
         }
     }
 
+    [Test]
+    public void TheEditorMapsNestedControllersWithNegativeOffsetsAsTheEngineDoes()
+    {
+        var video = CreateVideo(durationSeconds: 20);
+        var inner = new DrawableTimeController
+        {
+            Target = { Value = video },
+            OffsetPosition = { Value = Seconds(-1) },
+            GridOffset = { Value = Seconds(1.5) },
+        };
+        var outer = new DrawableTimeController
+        {
+            Target = { Value = inner },
+            OffsetPosition = { Value = Seconds(-1) },
+            GridOffset = { Value = Seconds(1.5) },
+        };
+        var element = new Element { Start = { Value = Seconds(2) }, Length = { Value = Seconds(6) } };
+        element.AddObject(outer);
+        element.AddObject(inner);
+        element.AddObject(video);
+        var mapping = new MediaTimeMapping(element, video, video.Speed,
+            [new(outer, inner), new(inner, video)], sampleRate: 60, sourceDuration: Seconds(20));
+
+        foreach (double local in new[] { 0, 0.3, 0.6, 1.5, 2.0, 4.9 })
+        {
+            var context = new CompositionContext(element.Start.Value + Seconds(local)) { Decoders = _decoders };
+            using var resource = (DrawableTimeController.Resource)outer.ToResource(context);
+            var source = (SourceVideo.Resource)((DrawableTimeController.Resource)resource.Target!).Target!;
+            MediaTime played = source.RequestedPosition + source.OffsetPosition;
+            MediaTime mapped = mapping.Range(Seconds(local), Seconds(local),
+                extrapolate: false, conservative: false).Min;
+
+            Assert.That(mapped.Flicks, Is.EqualTo(played.Flicks).Within(1), $"nested at {local}s");
+        }
+    }
+
     private static void SetExpression<T>(object property)
         => ((IExpressionProperty<T>)property).Expression = Expression.Create<T>("0");
 }
