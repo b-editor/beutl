@@ -4638,6 +4638,12 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="ColorRange" xml:space="preserve">
     <value>Цветовой диапазон</value>
   </data>
+  <data name="ColorRange_Limited" xml:space="preserve">
+    <value>Ограниченный</value>
+  </data>
+  <data name="ColorRange_Full" xml:space="preserve">
+    <value>Полный</value>
+  </data>
   <data name="Automatic" xml:space="preserve">
     <value>Автоматически</value>
   </data>

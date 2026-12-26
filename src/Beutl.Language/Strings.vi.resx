@@ -4638,6 +4638,12 @@ khi bật ghi lịch sử.</value>
   <data name="ColorRange" xml:space="preserve">
     <value>Dải màu</value>
   </data>
+  <data name="ColorRange_Limited" xml:space="preserve">
+    <value>Giới hạn</value>
+  </data>
+  <data name="ColorRange_Full" xml:space="preserve">
+    <value>Đầy đủ</value>
+  </data>
   <data name="Automatic" xml:space="preserve">
     <value>Tự động</value>
   </data>

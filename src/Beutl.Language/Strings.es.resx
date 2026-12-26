@@ -4639,6 +4639,12 @@ cuando el registro del historial está activado.</value>
   <data name="ColorRange" xml:space="preserve">
     <value>Rango de color</value>
   </data>
+  <data name="ColorRange_Limited" xml:space="preserve">
+    <value>Limitado</value>
+  </data>
+  <data name="ColorRange_Full" xml:space="preserve">
+    <value>Completo</value>
+  </data>
   <data name="Automatic" xml:space="preserve">
     <value>Automático</value>
   </data>

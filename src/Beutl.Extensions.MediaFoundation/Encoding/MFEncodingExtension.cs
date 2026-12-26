@@ -37,9 +37,16 @@ public sealed class MFVideoEncoderSettings : VideoEncoderSettings
     // The file that Auto follows.
     internal string? OutputFile { get; init; }
 
-    private MFVideoCodec ActualCodec => Codec.Value == MFVideoCodec.Auto && OutputFile is { } file
-        ? MFEncodingFormat.FromFile(file).VideoCodecs.FirstOrDefault(MFVideoCodec.None)
-        : Codec.Value;
+    private MFVideoCodec ActualCodec
+    {
+        get
+        {
+            if (OutputFile is not { } file) return Codec.Value;
+
+            MFVideoCodec first = MFEncodingFormat.FromFile(file).VideoCodecs.FirstOrDefault(MFVideoCodec.None);
+            return Codec.Value == MFVideoCodec.Auto || first == MFVideoCodec.None ? first : Codec.Value;
+        }
+    }
 
     // RGB32 goes into the file as it is.
     public override bool IsUsed(IProperty property) => property == Codec || ActualCodec switch

@@ -39,16 +39,17 @@ public sealed class AVFAudioEncoderSettings : AudioEncoderSettings
             : !isLossless || (property != Bitrate && property != Quality);
     }
 
+    public override int GetClosestBitrate(int bitrate) => GetClosestBitrate(bitrate, SampleRate.Value);
+
     // The AAC of the system takes no more than this, as kAudioConverterApplicableEncodeBitRates tells it. An export with more
     // would fail.
-    public override int GetClosestBitrate(int bitrate)
+    internal int GetClosestBitrate(int bitrate, int sampleRate)
     {
         if (Format.Value != AudioFormatType.MPEG4AAC) return bitrate;
 
-        (int mono, int stereo, int surround) = SampleRate.Value switch
+        (int mono, int stereo, int surround) = sampleRate switch
         {
-            // The rate of the scene, when none is set.
-            <= 0 or >= 44100 => (256_000, 320_000, 768_000),
+            >= 44100 => (256_000, 320_000, 768_000),
             >= 32000 => (96_000, 192_000, 448_000),
             _ => (64_000, 128_000, 320_000),
         };

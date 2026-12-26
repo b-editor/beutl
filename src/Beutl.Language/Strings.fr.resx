@@ -4638,6 +4638,12 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="ColorRange" xml:space="preserve">
     <value>Plage de couleurs</value>
   </data>
+  <data name="ColorRange_Limited" xml:space="preserve">
+    <value>Limitée</value>
+  </data>
+  <data name="ColorRange_Full" xml:space="preserve">
+    <value>Complète</value>
+  </data>
   <data name="Automatic" xml:space="preserve">
     <value>Automatique</value>
   </data>

@@ -411,6 +411,8 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
             // An output of another aspect ratio gets the whole frame with black bars rather than a stretched one.
             float scale = Math.Min((float)size.Width / converted.Width, (float)size.Height / converted.Height);
             float width = converted.Width * scale, height = converted.Height * scale;
+            // Sizes are rounded, and what that takes needs no bars.
+            if (size.Width - width <= 2 && size.Height - height <= 2) (width, height) = (size.Width, size.Height);
             canvas.DrawBitmap(source, SKRect.Create((size.Width - width) / 2, (size.Height - height) / 2, width, height),
                 new SKSamplingOptions(SKFilterMode.Linear));
         }

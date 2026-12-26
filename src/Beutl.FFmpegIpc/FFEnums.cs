@@ -94,6 +94,6 @@ public enum FFColorSpace
 public enum FFColorRange
 {
     [Display(Name = nameof(Strings.Automatic), ResourceType = typeof(Strings))] UNSPECIFIED = 0,
-    [Display(Name = "Limited")] MPEG = 1,
-    [Display(Name = "Full")] JPEG = 2,
+    [Display(Name = nameof(Strings.ColorRange_Limited), ResourceType = typeof(Strings))] MPEG = 1,
+    [Display(Name = nameof(Strings.ColorRange_Full), ResourceType = typeof(Strings))] JPEG = 2,
 }

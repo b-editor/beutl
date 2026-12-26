@@ -99,6 +99,26 @@ public sealed class EncodingExportFormatTests
         }
     }
 
+    // As they are when a GIF takes the place of an MP4.
+    [Test]
+    public async Task A_gif_leaves_the_settings_of_other_formats_aside()
+    {
+        RequireEncoder("gif");
+        FFmpegEncodingController controller = FFmpegTestHelpers.CreateController(
+            Path.Combine(_directory, "other.gif"), new PixelSize(16, 16), new Rational(10), 44100, 2);
+        controller.VideoSettings.Codec.Value = new CodecRecord("libx264", "libx264");
+        controller.VideoSettings.Format.Value = FFPixelFormat.YUV420P;
+        controller.VideoSettings.Options.Value = [new AdditionalOption("preset", "medium"), new AdditionalOption("tune", "film")];
+        using var frames = new GradientFrameProvider(3, new Rational(10), 16, 16);
+        using var samples = new EmptySampleProvider();
+
+        await controller.Encode(frames, samples, CancellationToken.None);
+
+        using var reader = OpenVideo(controller.OutputFile);
+        Assert.That(reader.VideoInfo.NumFrames, Is.EqualTo(3));
+        Assert.That(controller.Warnings, Is.Empty);
+    }
+
     [Test]
     public async Task ProRes_4444_keeps_alpha_apart_from_the_colors()
     {

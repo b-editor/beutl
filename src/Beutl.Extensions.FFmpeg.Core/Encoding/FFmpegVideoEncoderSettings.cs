@@ -124,8 +124,17 @@ public sealed class FFmpegVideoEncoderSettings : VideoEncoderSettings
     // GIF has colors and a timing of its own.
     private bool IsGif => Path.GetExtension(OutputFile)?.Equals(".gif", StringComparison.OrdinalIgnoreCase) == true;
 
+    // ProRes and the like have the bits for HDR already. HEVC takes the place of H.264, which has none.
+    private bool NeedsHevcForHdr => Codec.Value.Name is "Default" or "libx264" or "libx265";
+
+    // Some builds of FFmpeg have no encoder for it.
+    private static CodecRecord? FindHevc()
+        => VideoCodecChoicesProvider.GetChoices().OfType<CodecRecord>().FirstOrDefault(codec => codec.Name == "libx265");
+
     public override IReadOnlyList<VideoDynamicRange> DynamicRanges
-        => IsGif ? [] : [VideoDynamicRange.Sdr, VideoDynamicRange.Hdr10, VideoDynamicRange.Hlg];
+        => IsGif ? []
+            : NeedsHevcForHdr && FindHevc() is null ? [VideoDynamicRange.Sdr]
+            : [VideoDynamicRange.Sdr, VideoDynamicRange.Hdr10, VideoDynamicRange.Hlg];
 
     public override VideoDynamicRange? GetDynamicRange() => ColorTrc.Value switch
     {
@@ -139,6 +148,10 @@ public sealed class FFmpegVideoEncoderSettings : VideoEncoderSettings
     {
         bool isHdr = range != VideoDynamicRange.Sdr;
         bool wasHdr = GetDynamicRange() is VideoDynamicRange.Hdr10 or VideoDynamicRange.Hlg;
+        bool changesCodec = NeedsHevcForHdr;
+        CodecRecord? hevc = isHdr && changesCodec ? FindHevc() : null;
+        if (isHdr && changesCodec && hevc is null) return;
+
         ColorTrc.Value = range switch
         {
             VideoDynamicRange.Hdr10 => FFColorTransfer.SMPTE2084,
@@ -148,14 +161,10 @@ public sealed class FFmpegVideoEncoderSettings : VideoEncoderSettings
         ColorPrimaries.Value = isHdr ? FFColorPrimaries.BT2020 : FFColorPrimaries.UNSPECIFIED;
         ColorSpace.Value = isHdr ? FFColorSpace.BT2020_NCL : FFColorSpace.UNSPECIFIED;
         ColorRange.Value = isHdr ? FFColorRange.MPEG : FFColorRange.UNSPECIFIED;
-        // ProRes and the like have the bits for HDR already, and stay as they are.
-        if (Codec.Value.Name is not ("Default" or "libx264" or "libx265")) return;
-        if (!isHdr && !wasHdr) return;
+        if (!changesCodec || (!isHdr && !wasHdr)) return;
 
         Format.Value = isHdr ? FFPixelFormat.YUV420P10LE : FFPixelFormat.None;
-        Codec.Value = isHdr
-            ? VideoCodecChoicesProvider.GetChoices().OfType<CodecRecord>().FirstOrDefault(codec => codec.Name == "libx265") ?? CodecRecord.Default
-            : CodecRecord.Default;
+        Codec.Value = hevc ?? CodecRecord.Default;
         var options = Options.Value.Where(option => option.Name.Value is not ("profile" or X265Params)).ToList();
         options.Add(new AdditionalOption("profile", isHdr ? "main10" : "high"));
         if (isHdr) options.Add(new AdditionalOption(X265Params, range == VideoDynamicRange.Hdr10 ? PqParams : HlgParams));

@@ -74,6 +74,11 @@ public class CodecPickerViewModelTests
         viewModel.SearchText.Value = "prores";
 
         Assert.That(Names(viewModel), Is.EqualTo(new[] { "prores_ks" }));
+
+        // The one that is left to the container, by the name that shows.
+        viewModel.SearchText.Value = Strings.Automatic;
+
+        Assert.That(Codec(viewModel.SelectedItem.Value), Is.EqualTo(CodecRecord.Default));
     }
 
     [Test]
