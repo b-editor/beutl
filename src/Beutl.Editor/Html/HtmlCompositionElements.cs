@@ -231,7 +231,10 @@ internal static class HtmlCompositionElements
     }
 
     /// <summary>An element of a scene and what ties it to a composition.</summary>
-    internal sealed record TiedElement(Element Element, HtmlClip Tie, string ClipId, HtmlElementContent Content);
+    /// <param name="IsOfAnotherPiece">
+    /// Whether it is the sound of a video that does not belong to the picture that follows the file. It is left alone, as a copy is.
+    /// </param>
+    internal sealed record TiedElement(Element Element, HtmlClip Tie, string ClipId, HtmlElementContent Content, bool IsOfAnotherPiece = false);
 }
 
 /// <summary>The elements that a composition's file asks for, made and not yet in a scene.</summary>
