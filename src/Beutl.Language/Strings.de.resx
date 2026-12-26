@@ -1166,9 +1166,6 @@
   <data name="Group_AddElement" xml:space="preserve">
     <value>Element hinzufügen</value>
   </data>
-  <data name="Group_SelectElement" xml:space="preserve">
-    <value>Element auswählen</value>
-  </data>
   <data name="Group_ShowMore" xml:space="preserve">
     <value>{0} weitere anzeigen</value>
   </data>

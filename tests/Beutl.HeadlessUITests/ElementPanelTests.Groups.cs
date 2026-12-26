@@ -12,6 +12,7 @@ using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics3D;
+using Beutl.Graphics3D.Lighting;
 using Beutl.Graphics3D.Primitives;
 using Beutl.Language;
 using Beutl.ProjectSystem;
@@ -96,9 +97,7 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task What_is_in_a_group_of_the_group_comes_below_it_and_a_click_selects_the_element(bool onButton)
+    public async Task What_is_in_a_group_of_the_group_comes_below_it_and_a_click_selects_the_element()
     {
         using Panel_ panel = await OpenGroupAsync(() => new DrawableGroup(), () => new DrawableGroup(), () => new RectShape());
         panel.Elements[1].Objects.OfType<PortalObject>().Single().Count.Value = 1;
@@ -110,11 +109,28 @@ public sealed partial class ElementPanelTests
         }));
         Assert.That(Content(panel).Items.Select(item => item.Depth.Value), Is.EqualTo(new[] { 0, 1 }));
 
-        Button row = MemberButtons(panel)[1];
-        HeadlessTestHelpers.Click(onButton ? row.GetVisualDescendants().OfType<Button>().First(button => button is not ToggleButton) : row);
+        HeadlessTestHelpers.Click(MemberButtons(panel)[1]);
         HeadlessTestHelpers.Render(2);
         Assert.That(Selection(panel).SelectedObject.Value, Is.SameAs(panel.Elements[2]));
         Assert.That(Selection(panel).SelectedElements, Is.EqualTo(new[] { panel.Elements[2] }));
+    }
+
+    [AvaloniaTest]
+    public async Task The_list_stands_on_the_lines_of_the_panel()
+    {
+        using Panel_ panel = await OpenGroupAsync(() => new Scene3D(),
+            [() => new Scene3D(), () => new PointLight3D(), .. Enumerable.Repeat<Func<EngineObject>>(() => new Cube3D(), 10)]);
+        panel.Elements[1].Objects.OfType<PortalObject>().Single().Count.Value = 1;
+        await panel.RestAsync();
+        Button[] rows = MemberButtons(panel);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Content(panel).Items.Select(item => item.Depth.Value).Take(3), Is.EqualTo(new[] { 0, 1, 0 }));
+            Assert.That(Content(panel).HiddenCount.Value, Is.Positive);
+            Assert.That(OffTheLines(panel.View), Is.Empty);
+            Assert.That(rows.Select(row => (row.TranslatePoint(default, panel.View)!.Value.X, row.Bounds.Width)),
+                Is.All.EqualTo((Edge, panel.View.Bounds.Width - (2 * Edge))), "a row is as wide as the fields");
+        });
     }
 
     [AvaloniaTest]
@@ -182,7 +198,7 @@ public sealed partial class ElementPanelTests
 
         using Panel_ scene = await OpenGroupAsync(() => new Scene3D());
         offered = await OfferedAsync(scene);
-        Assert.That(offered, Does.Contain(typeof(Cube3D)));
+        Assert.That(offered, Does.Contain(typeof(Cube3D)).And.Contain(typeof(PointLight3D)));
         Assert.That(offered.Where(type => type.IsAssignableTo(typeof(Drawable))), Is.Empty);
 
         static async Task<Type[]> OfferedAsync(Panel_ panel)
@@ -305,6 +321,24 @@ public sealed partial class ElementPanelTests
 
         panel.Element.RemoveObject(Portal(panel));
         Assert.That(fields.Sections[0], Is.InstanceOf<FieldsSectionViewModel>(), "without a portal it holds only what is put into it");
+    }
+
+    // Its lights are elements in it as its objects are.
+    [AvaloniaTest]
+    public async Task The_lists_of_a_3D_scene_itself_show_while_there_is_something_in_them()
+    {
+        using Panel_ panel = await OpenGroupAsync(() => new Scene3D(), () => new Cube3D(), () => new PointLight3D());
+        var scene = (Scene3D)panel.Element.Objects[1];
+        ObjectFieldsViewModel fields = panel.Tab.Items[1].Fields;
+        Assert.That(Rows(panel), Has.Length.EqualTo(2));
+        Assert.That(new[] { scene.Objects.Name, scene.Lights.Name }.Select(name => fields.Find(scene, name)), Is.All.Null);
+        Assert.That(fields.Find(scene, scene.Camera.Name), Is.Not.Null);
+
+        scene.Lights.Add(new PointLight3D());
+        await panel.RestAsync();
+        Assert.That(fields.Find(scene, scene.Lights.Name), Is.Not.Null);
+        Assert.That(fields.Find(scene, scene.Objects.Name), Is.Null);
+        Assert.That(panel.View.FindControl<Button>("ungroupButton")!.IsVisible, Is.False, "the light would be lost with the scene");
     }
 
     [AvaloniaTest]

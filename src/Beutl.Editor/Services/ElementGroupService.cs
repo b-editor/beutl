@@ -85,7 +85,7 @@ internal sealed class ElementGroupService : IElementGroupService
         [
             .. groups.Where(group => !scene.IsElementLocked(group.Element)
                                      && !groups.Any(outer => outer.Holds(group.Element))
-                                     && !group.Element.Objects.Any(obj => obj is IFlowInputOperator { HasNestedInput: true }))
+                                     && !group.HoldsOwnInput)
         ];
     }
 
